@@ -54,18 +54,19 @@ export function FooterSection() {
                 <div className="pt-6 border-t border-[#E6E8E5] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#4B5B56]">
                     <span>{FOOTER_CONTENT.copyright}</span>
                     <a
-                        href="https://nodexsolucoes.com.br"
+                        href="https://daxxys.com.br/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 hover:opacity-80 transition-opacity"
+                        aria-label="Desenvolvido por Daxxys"
+                        className="inline-flex items-center gap-2 min-h-[44px] px-1 rounded-md hover:opacity-80 active:opacity-70 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E4B] focus-visible:ring-offset-2"
                     >
                         <span>Desenvolvido por</span>
                         <Image
-                            src="/nodex-logo.png"
-                            alt="Nodex Soluções"
-                            width={76}
-                            height={22}
-                            className="h-5 w-auto rounded bg-[#0F1F1B] px-1.5 py-0.5"
+                            src="/daxxys-logo.png"
+                            alt="Daxxys"
+                            width={28}
+                            height={28}
+                            className="h-7 w-7 rounded-full object-contain shrink-0"
                         />
                     </a>
                 </div>

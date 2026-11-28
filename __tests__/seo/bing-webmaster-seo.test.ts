@@ -103,4 +103,22 @@ describe('Auditoria SEO/GEO e correções do Bing Webmaster Tools', () => {
             expect(scriptContent).toContain(`https://\${HOST}${pathOnly}`)
         }
     })
+
+    it('rodapés públicos exibem Desenvolvido por com link https://daxxys.com.br/ e logo /daxxys-logo.png', () => {
+        const footerFiles = [
+            path.join(ROOT, 'components', 'preview-home', 'FooterSection.tsx'),
+            path.join(ROOT, 'components', 'marketing', 'EditorialShell.tsx'),
+        ]
+
+        expect(fs.existsSync(path.join(ROOT, 'public', 'daxxys-logo.png'))).toBe(true)
+
+        for (const file of footerFiles) {
+            const content = fs.readFileSync(file, 'utf8')
+            expect(content).toContain('href="https://daxxys.com.br/"')
+            expect(content).toContain('src="/daxxys-logo.png"')
+            expect(content).toContain('Desenvolvido por')
+            expect(content).not.toContain('nodexsolucoes.com.br')
+            expect(content).not.toContain('/nodex-logo.png')
+        }
+    })
 })

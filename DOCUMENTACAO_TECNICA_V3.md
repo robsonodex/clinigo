@@ -10,6 +10,17 @@
 
 ## Módulos
 
+### [28/11/2026] - Atualização do Crédito Institucional no Rodapé do Site (`Desenvolvido por` → Daxxys `https://daxxys.com.br/`)
+- **Data**: 28/11/2026
+- **Escopo**: Rodapé institucional da Home (`https://clinigo.app`) e de todas as subpáginas públicas (`EditorialShell`). Sem alterações de banco de dados, RLS, APIs ou fluxos internos das clínicas.
+- **Módulos / Caminhos**:
+  - **Ativo visual**: `public/daxxys-logo.png` (logo circular oficial Daxxys otimizado em `256x256` RGBA, `43 KB`).
+  - **Componentes de rodapé**: `components/preview-home/FooterSection.tsx` e `components/marketing/EditorialShell.tsx` (substituição do link `https://nodexsolucoes.com.br` e imagem `/nodex-logo.png` por `https://daxxys.com.br/` com logo clicável `/daxxys-logo.png`, alvo de toque `min-h-[44px]` e foco acessível `focus-visible`).
+  - **Teste de regressão**: `__tests__/seo/bing-webmaster-seo.test.ts`.
+- **Como reverter**: `git revert` do commit correspondente (ponto de restauração anterior: `798d5fc858565342e1461a251dc18178def4e32e`).
+
+---
+
 ### [28/11/2026] - Correção Técnica de SEO/GEO e Bing Webmaster Tools (Sitemap, Crawl Budget, Noindex em Rotas de Autenticação, Canonical Raiz e Conteúdo SSR)
 - **Data**: 28/11/2026
 - **Escopo**: Páginas públicas institucionais e metadados de indexação em `https://clinigo.app`. Sem alterações em banco de dados, RLS, APIs ou `middleware.ts`, e sem impacto operacional nas clínicas clientes.
