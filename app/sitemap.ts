@@ -68,18 +68,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
             priority: 0.65,
         },
         {
-            url: `${baseUrl}/clinica`,
-            lastModified,
-            changeFrequency: 'monthly',
-            priority: 0.6,
-        },
-        {
-            url: `${baseUrl}/medico`,
-            lastModified,
-            changeFrequency: 'monthly',
-            priority: 0.6,
-        },
-        {
             url: `${baseUrl}/termos`,
             lastModified,
             changeFrequency: 'yearly',

@@ -37,6 +37,7 @@ const URLS = [
     `https://${HOST}/contato`,
     `https://${HOST}/site`,
     `https://${HOST}/help`,
+    `https://${HOST}/termos`,
 ]
 
 async function main() {

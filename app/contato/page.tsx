@@ -5,8 +5,10 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import {
     ArrowLeft,
+    ArrowRight,
     Check,
     CheckCircle,
+    ChevronDown,
     Clock,
     Copy,
     ExternalLink,
@@ -82,6 +84,46 @@ const ASSUNTOS = [
     'Dúvida técnica',
     'Parceria comercial',
     'Outro assunto',
+]
+
+const ONBOARDING_PILLARS = [
+    {
+        code: '01',
+        title: 'Diagnóstico da rotina clínica',
+        description:
+            'Entendemos o porte da clínica, especialidades atendidas (Psicologia, ABA, Fonoaudiologia, TO, Psicomotricidade e Fisioterapia), volume de sessões recorrentes e operadoras TISS.',
+    },
+    {
+        code: '02',
+        title: 'Implantação estruturada e treinamento',
+        description:
+            'Orientamos a parametrização de agendas, salas sensoriais, permissões por perfil (RBAC), modelos de evolução e regras de repasse, com apoio do Guia de Uso integrado por perfil.',
+    },
+    {
+        code: '03',
+        title: 'Suporte contínuo e governança LGPD',
+        description:
+            'Clínicas em produção dispõem de atendimento técnico direto em horário comercial estendido, acompanhamento de incidentes e canal dedicado do Encarregado (DPO) para privacidade.',
+    },
+]
+
+const CONTATO_FAQS = [
+    {
+        question: 'Qual o prazo de retorno da equipe comercial e do suporte técnico?',
+        answer: 'Solicitações enviadas pelo formulário ou e-mail recebem retorno em até 1 dia útil. Clínicas ativas contam com atendimento prioritário pelo WhatsApp oficial para incidentes operacionais.',
+    },
+    {
+        question: 'O CliniGo atende clínicas fora do Rio de Janeiro?',
+        answer: 'Sim. Embora a sede administrativa esteja no Rio de Janeiro, a plataforma em nuvem, a implantação e o suporte técnico atendem clínicas de terapias multidisciplinares em todos os estados do Brasil.',
+    },
+    {
+        question: 'Como funciona a implantação e migração de dados de pacientes?',
+        answer: 'Nossa equipe orienta a configuração inicial de especialidades, salas, grade recorrente, regras de repasse e convênios TISS, além da importação assistida de cadastros de pacientes em planilhas estruturadas.',
+    },
+    {
+        question: 'Existe canal específico para solicitações de privacidade e LGPD?',
+        answer: 'Sim. Requisições relacionadas à proteção de dados, termos de tratamento e auditoria de privacidade são tratadas diretamente pelo Encarregado (DPO) no endereço dpo.lgpd@clinigo.app.',
+    },
 ]
 
 export default function ContatoPage() {
@@ -461,6 +503,101 @@ export default function ContatoPage() {
                                     </div>
                                 </div>
                             </div>
+
+                            {/* Como funciona atendimento e implantação */}
+                            <section
+                                aria-labelledby="contato-onboarding-heading"
+                                className="mt-14 pt-12 border-t border-[#E6E8E5]"
+                            >
+                                <div className="max-w-3xl mb-8">
+                                    <p className="font-tech-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#155E4B] mb-2">
+                                        IMPLANTAÇÃO E SUPORTE
+                                    </p>
+                                    <h2
+                                        id="contato-onboarding-heading"
+                                        className="text-2xl sm:text-3xl font-semibold text-[#0F1F1B] tracking-tight mb-3"
+                                    >
+                                        Como conduzimos o atendimento e a entrada em produção
+                                    </h2>
+                                    <p className="text-sm sm:text-base text-[#4B5B56] leading-relaxed">
+                                        Do primeiro alinhamento comercial ao suporte diário da recepção e coordenação técnica, o processo é direto e documentado.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                                    {ONBOARDING_PILLARS.map((pillar) => (
+                                        <article
+                                            key={pillar.code}
+                                            className="bg-white border border-[#E6E8E5] rounded-xl p-6"
+                                        >
+                                            <span className="inline-block font-tech-mono text-[11px] font-semibold text-[#155E4B] bg-[#E6F2EE] px-2.5 py-1 rounded-md mb-3">
+                                                ETAPA {pillar.code}
+                                            </span>
+                                            <h3 className="text-base font-semibold text-[#0F1F1B] mb-2">
+                                                {pillar.title}
+                                            </h3>
+                                            <p className="text-sm text-[#4B5B56] leading-relaxed">
+                                                {pillar.description}
+                                            </p>
+                                        </article>
+                                    ))}
+                                </div>
+                            </section>
+
+                            {/* Perguntas frequentes de atendimento */}
+                            <section
+                                aria-labelledby="contato-faq-heading"
+                                className="mt-14 pt-12 border-t border-[#E6E8E5]"
+                            >
+                                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                                    <div className="lg:col-span-4 space-y-4">
+                                        <p className="font-tech-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#155E4B]">
+                                            PERGUNTAS FREQUENTES
+                                        </p>
+                                        <h2
+                                            id="contato-faq-heading"
+                                            className="text-2xl sm:text-3xl font-semibold text-[#0F1F1B] tracking-tight"
+                                        >
+                                            Respostas rápidas sobre suporte e implantação
+                                        </h2>
+                                        <p className="text-sm text-[#4B5B56] leading-relaxed">
+                                            Consulte os principais detalhes sobre atendimento técnico, migração e privacidade antes de iniciar sua solicitação.
+                                        </p>
+                                        <div className="flex flex-wrap gap-3 pt-2">
+                                            <Link
+                                                href="/trial"
+                                                className="min-h-[44px] px-4 rounded-md bg-[#155E4B] hover:bg-[#0F493A] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E4B] focus-visible:ring-offset-2"
+                                            >
+                                                Testar 7 dias grátis
+                                                <ArrowRight className="w-3.5 h-3.5" />
+                                            </Link>
+                                            <Link
+                                                href="/help"
+                                                className="min-h-[44px] px-4 rounded-md border border-[#E6E8E5] bg-white hover:bg-[#F2F5F3] text-[#0F1F1B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E4B] focus-visible:ring-offset-2"
+                                            >
+                                                Central de Ajuda
+                                            </Link>
+                                        </div>
+                                    </div>
+
+                                    <div className="lg:col-span-8 space-y-3">
+                                        {CONTATO_FAQS.map((faq) => (
+                                            <details
+                                                key={faq.question}
+                                                className="group bg-white border border-[#E6E8E5] rounded-xl open:border-[#155E4B]/40 transition-colors"
+                                            >
+                                                <summary className="list-none cursor-pointer min-h-[48px] px-5 py-4 flex items-center justify-between gap-4 text-sm sm:text-base font-semibold text-[#0F1F1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E4B] focus-visible:ring-inset rounded-xl">
+                                                    <span>{faq.question}</span>
+                                                    <ChevronDown className="w-4 h-4 text-[#4B5B56] shrink-0 transition-transform duration-150 group-open:rotate-180" />
+                                                </summary>
+                                                <div className="px-5 pb-4 pt-1 text-sm text-[#4B5B56] leading-relaxed border-t border-[#F2F5F3]">
+                                                    {faq.answer}
+                                                </div>
+                                            </details>
+                                        ))}
+                                    </div>
+                                </div>
+                            </section>
                         </>
                     )}
                 </div>

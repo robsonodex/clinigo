@@ -30,6 +30,72 @@ export const metadata: Metadata = {
     },
 }
 
+const trialJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+        {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Início', item: 'https://clinigo.app' },
+                { '@type': 'ListItem', position: 2, name: 'Teste Grátis 7 Dias', item: 'https://clinigo.app/trial' },
+            ],
+        },
+        {
+            '@type': 'FAQPage',
+            mainEntity: [
+                {
+                    '@type': 'Question',
+                    name: 'É necessário cadastrar cartão de crédito para iniciar o teste de 7 dias?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Não. A avaliação de 7 dias é liberada imediatamente após o preenchimento do formulário, sem solicitação de cartão de crédito e sem renovação automática.',
+                    },
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Quais especialidades podem ser avaliadas durante o período gratuito?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'A clínica pode testar os fluxos de Psicologia, ABA e Neurodesenvolvimento, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia, incluindo agenda recorrente, co-terapia e prontuário por especialidade.',
+                    },
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Os dados cadastrados durante o teste ficam protegidos pela LGPD?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Sim. Cada conta de avaliação opera em ambiente isolado por clínica no banco de dados (RLS) e controle de acesso por perfil (RBAC), preservando o sigilo de evoluções clínicas.',
+                    },
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Posso convidar recepção e terapeutas da equipe durante os 7 dias?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Sim. O administrador da clínica pode cadastrar profissionais e recepcionistas com permissões individuais para validar a rotina real de agendamento, atendimento e repasse.',
+                    },
+                },
+                {
+                    '@type': 'Question',
+                    name: 'O que acontece quando os 7 dias terminam?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Ao final do período de avaliação, o gestor escolhe o plano adequado ao número de licenças da unidade (Básico, Avançado ou Professional) mantendo todo o ambiente já configurado, ou encerra sem cobrança.',
+                    },
+                },
+            ],
+        },
+    ],
+}
+
 export default function TrialLayout({ children }: { children: React.ReactNode }) {
-    return <>{children}</>
+    return (
+        <>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(trialJsonLd) }}
+            />
+            {children}
+        </>
+    )
 }

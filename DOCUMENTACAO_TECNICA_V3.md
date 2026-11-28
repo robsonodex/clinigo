@@ -10,6 +10,21 @@
 
 ## Módulos
 
+### [28/11/2026] - Correção Técnica de SEO/GEO e Bing Webmaster Tools (Sitemap, Crawl Budget, Noindex em Rotas de Autenticação, Canonical Raiz e Conteúdo SSR)
+- **Data**: 28/11/2026
+- **Escopo**: Páginas públicas institucionais e metadados de indexação em `https://clinigo.app`. Sem alterações em banco de dados, RLS, APIs ou `middleware.ts`, e sem impacto operacional nas clínicas clientes.
+- **Módulos / Caminhos**:
+  - **Metadados e Canonical Raiz**: `app/layout.tsx` (removido `alternates.canonical` fixo na raiz para impedir herança indevida em rotas filhas; a Home preserva o canonical explícito em `app/page.tsx`).
+  - **Crawl Budget e Sitemap**: `app/robots.ts` (bloqueio de rotas utilitárias, autenticação e tokens `/login`, `/cadastro`, `/sign-up`, `/recuperar-senha`, `/redefinir-senha/`, `/ativar-conta/`, `/aguardando-aprovacao`, `/entrar`, `/registro`, `/agendar`, `/meu-painel`, `/historico`, `/clinica`, `/medico`, `/buscar`, `/reschedule/`, `/sign/`, `/survey/`, `/video/`, `/assinar/`, `/familia/`, `/pre-cadastro/`, `/apresentacao/`, `/painel-tv/` e `/terminal`; remoção de `/clinica` e `/medico` de `PUBLIC_ALLOW`) e `app/sitemap.ts` (remoção das telas de login `/clinica` e `/medico`, mantendo 27 URLs comerciais/editoriais ricas).
+  - **Isolamento `noindex, nofollow` e Metadados Únicos**: criação de `app/(auth)/layout.tsx` e `app/(patient)/layout.tsx`; adição de `robots: { index: false, follow: false }` em `app/clinica/layout.tsx`, `app/medico/layout.tsx` e `app/(public)/buscar/layout.tsx` (com canonical próprio `https://clinigo.app/buscar`).
+  - **Enriquecimento Editorial SSR e Schema JSON-LD**: `app/trial/page.tsx` + `app/trial/layout.tsx` (roteiro prático de avaliação de 7 dias em 4 etapas, 5 perguntas frequentes acessíveis em `<details>` e JSON-LD `BreadcrumbList` + `FAQPage`) e `app/contato/page.tsx` + `app/contato/layout.tsx` (3 etapas de atendimento/implantação, 4 perguntas frequentes acessíveis e JSON-LD `BreadcrumbList` + `ContactPage` + `FAQPage`).
+  - **IndexNow e Testes Automatizados**: `scripts/ping-indexnow.mjs` (paridade 1:1 com as 27 URLs do `sitemap.xml`, incluindo `/termos`) e `__tests__/seo/bing-webmaster-seo.test.ts`.
+- **O que mudou**:
+  - Eliminadas as causas técnicas apontadas pelo Microsoft Bing Webmaster Tools: telas de login/auth não duplicam mais a `<meta name="description">` nem o `<link rel="canonical">` da Home, não consomem *Crawl Capacity* nem geram alerta de conteúdo insuficiente; `/trial` e `/contato` entregam conteúdo editorial completo no SSR; e o IndexNow notifica imediatamente o Bing/Copilot sobre todas as 27 URLs indexáveis.
+- **Como reverter**: `git revert` do commit correspondente (ponto de restauração anterior: `5077b2a33ba14857fed5e0ce7762cc5dfef5608b`).
+
+---
+
 ### [27/11/2026] - Automação Comercial de Disparo B2B em Lote (Hostinger `contato@clinigo.app`), Cadência D+0/D+3/D+7 e Visualizador Rastreável de PDF (`/apresentacao/[token]`)
 - **Data**: 27/11/2026
 - **Escopo**: Exclusivo Super Admin (`/system-master-hub/prospeccao` — aba **Campanhas de E-mail**) e página pública não-indexável `/apresentacao/[token]`. Sem impacto em dados ou fluxos de clínicas clientes.

@@ -3,7 +3,7 @@
 > **Finalidade deste documento:** Catálogo funcional completo, atualizado e objetivo de **todas** as funcionalidades reais em produção no **CliniGo**, organizado módulo por módulo e item por item.  
 > **Uso estratégico:** Documento de referência oficial para análise comparativa de mercado (benchmarking), evolução de roadmap e avaliação assistida por outras IAs.  
 > **Regra de manutenção:** Atualizado obrigatoriamente ao final de **toda** nova implantação, melhoria ou correção funcional (Protocolo Global de Execução CliniGo v6.0 — Seção 17).  
-> **Última atualização:** 27/11/2026
+> **Última atualização:** 28/11/2026
 
 ---
 
@@ -561,12 +561,12 @@
 - **Valor competitivo:** Menor superfície de ataque, economia superior a 60% em CPU de borda e navegação administrativa mais enxuta.
 - **Acesso:** `/[clinic_slug]/agendar` (rota legada `/dashboard/configuracoes/pagina-publica` redireciona automaticamente para `/dashboard/configuracoes`)
 
-#### 11.2 Diretório Público de Busca e Páginas Institucionais
+#### 11.2 Páginas Institucionais, SEO/GEO Técnico e Indexação Bing/Google
 - **Status:** Em Produção
-- **Perfis:** Público externo
-- **O que faz:** Portal de descoberta de clínicas e especialidades (`/buscar`), páginas de soluções por segmento (`/solucoes/[slug]`), comparativo e blog educativo.
-- **Valor competitivo:** Canal adicional de descoberta orgânica e posicionamento de marca.
-- **Acesso:** `/buscar`, `/solucoes`, `/blog`, `/comparativo`
+- **Perfis:** Público externo e mecanismos de busca/IA
+- **O que faz:** Conjunto de páginas comerciais e técnicas indexáveis (`/`, `/solucoes`, `/solucoes/[slug]`, `/comparativo`, `/planos`, `/trial`, `/blog`, `/blog/[slug]`, `/sobre`, `/site`, `/contato`, `/help`, `/termos`) com `sitemap.xml` limpo (27 URLs), `robots.txt` otimizado para preservar *Crawl Capacity* bloqueando rotas de autenticação/tokens, isolamento `noindex` e metadados próprios em fluxos privados (`(auth)`, `(patient)`, `/clinica`, `/medico`, `/buscar`), roteiros/FAQs editoriais com Schema JSON-LD e notificação ativa via protocolo **IndexNow** (`scripts/ping-indexnow.mjs`).
+- **Valor competitivo:** Maximiza descoberta orgânica em buscadores tradicionais e motores generativos (Google, Bing, ChatGPT Search e Copilot) sem desperdício de cota de rastreamento nem páginas de baixa densidade indexadas.
+- **Acesso:** `/sitemap.xml`, `/robots.txt`, `/solucoes`, `/blog`, `/comparativo`, `/trial`, `/contato`
 
 #### 11.3 Landing Page Comercial de Alta Conversão (`clinigo.app`)
 - **Status:** Em Produção
@@ -705,6 +705,7 @@
 
 | Data | Módulo / Pilar | O que foi adicionado ou aprimorado |
 |---|---|---|
+| **28/11/2026** | Pilar 11 (SEO/GEO, `/robots.txt`, `/sitemap.xml`, `/trial` e `/contato`) | **Otimização Técnica para Bing Webmaster Tools e Indexação Orgânica:** removido `canonical` raiz herdado indevidamente em `app/layout.tsx`; bloqueadas rotas utilitárias/autenticação em `app/robots.ts` para preservar *Crawl Capacity*; removidas telas de login (`/clinica`, `/medico`) do `sitemap.xml`; aplicados `noindex, nofollow` e metadados exclusivos em `(auth)`, `(patient)`, `/clinica`, `/medico` e `/buscar`; adicionados roteiro de avaliação, FAQs acessíveis e JSON-LD (`FAQPage`/`ContactPage`) em `/trial` e `/contato`; e sincronizado o envio do **IndexNow** (`27` URLs). |
 | **27/11/2026** | Pilar 14 (`/system-master-hub/prospeccao` e `/apresentacao/[token]`) | **Automação Comercial de Disparo B2B em Lote (Hostinger `contato@clinigo.app`):** adicionada aba **Campanhas de E-mail** com upload inteligente de TXT/CSV/colar lista, validação DNS MX anti-bounce, sincronização automática com o CRM (`sales_prospects`), anexo PDF direto do Cofre (com upload na mesma tela), assinatura HTML oficial **Robson Oliveira — Diretor · CliniGO**, disparo em gotejamento humanizado via `pg_cron` gate, cadência automática D+0/D+3/D+7 com parada ao responder, página rastreável `/apresentacao/[token]` que destaca Leads Quentes ao abrir o PDF, descadastro LGPD 1 clique e botão WhatsApp contextual por contato. |
 | **27/11/2026** | Pilar 14 (Bot Clin Railway + `/api/chatbot`) | **Correção do Número do Especialista (`21 96696-0684`), Blindagem contra LID Falso, Pausa Automática em Resposta Humana e E-mail Comercial Próprio:** substituído o número antigo morto `21 96553-2247` por `21 96696-0684` no alerta `NOVO LEAD QUALIFICADO NO BOT CLIN` (Railway) e na assinatura comercial; adicionada resolução de WhatsApp LID (`contacts` + `lidMapping`) e bloqueio definitivo de LIDs em `extractWhatsappDigits` (nunca mais fabrica números falsos de 16 dígitos como `+5542696420929732`); adicionada pausa automática de 12h quando o atendimento humano responde direto no WhatsApp; e criado e-mail comercial próprio (`[CliniGo Comercial]`) eliminando o cabeçalho errado `TESTE DE MONITORAMENTO · SENTINELA 24/7`. |
 | **27/11/2026** | Pilar 14 (`/api/chatbot` e `/system-master-hub/prospeccao`) | **Correção de Sync CRM Bot Clin (`sales_prospects` `23502`) + Filtro de Saudação:** corrigida a gravação automática de leads qualificados do Bot Clin em `sales_prospects` (`estimated_professionals` 1..500 com padrão 5, `funnel_status: 'RESPONDEU'` e strings vazias em vez de `null` nas colunas `NOT NULL`) e adicionado filtro de saudações soltas (`Bom dia`/`Olá`) no fluxo de nova contratação para nunca gravar saudação como nome de clínica. |

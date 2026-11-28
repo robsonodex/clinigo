@@ -7,6 +7,14 @@ export const metadata: Metadata = {
     alternates: {
         canonical: 'https://clinigo.app/clinica',
     },
+    robots: {
+        index: false,
+        follow: false,
+        googleBot: {
+            index: false,
+            follow: false,
+        },
+    },
     openGraph: {
         title: 'Portal da Clínica | CliniGo',
         description:

@@ -21,9 +21,6 @@ export const metadata: Metadata = {
         template: '%s | CliniGo',
     },
     description: 'Sistema de gestão clínica e operacional para clínicas de terapias multidisciplinares: Psicologia, ABA, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia. Agenda recorrente, TISS, biometria facial e LGPD. Teste 7 dias grátis.',
-    alternates: {
-        canonical: 'https://clinigo.app',
-    },
     keywords: [
         'sistema para clínica de terapias',
         'sistema para clínica multidisciplinar',

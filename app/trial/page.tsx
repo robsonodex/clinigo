@@ -9,6 +9,7 @@ import {
     Building2,
     Calendar,
     Check,
+    ChevronDown,
     Clock,
     Copy,
     Eye,
@@ -55,6 +56,56 @@ const SPECIALTIES = [
     'Terapia Ocupacional',
     'Psicomotricidade',
     'Fisioterapia',
+]
+
+const EVALUATION_ROADMAP = [
+    {
+        step: 'DIA 1',
+        title: 'Estrutura da unidade, especialidades e salas',
+        description:
+            'Cadastre os terapeutas, configure as durações reais de sessão (40, 45, 50 ou 120 minutos) e defina salas físicas como Sala Sensorial, AVD e consultórios individuais.',
+    },
+    {
+        step: 'DIAS 2 E 3',
+        title: 'Agenda recorrente, co-terapia e confirmações',
+        description:
+            'Monte séries semanais para cada paciente sem retrabalho manual, teste atendimentos em dupla (co-terapia) e valide os lembretes de presença para reduzir faltas.',
+    },
+    {
+        step: 'DIAS 4 E 5',
+        title: 'Prontuário por especialidade, ABA e sigilo RBAC',
+        description:
+            'Registre evoluções clínicas nos workspaces dedicados, avalie o registro estruturado de planos ABA/PEI e comprove o isolamento de sigilo por perfil (CRP, CRFa e CREFITO).',
+    },
+    {
+        step: 'DIAS 6 E 7',
+        title: 'Repasse por profissional, presença e faturamento TISS',
+        description:
+            'Simule regras individuais de repasse por terapeuta ou convênio, teste o check-in digital e revise a organização de guias e lotes TISS para operadoras.',
+    },
+]
+
+const TRIAL_FAQS = [
+    {
+        question: 'É necessário cadastrar cartão de crédito para iniciar o teste de 7 dias?',
+        answer: 'Não. A avaliação de 7 dias é liberada imediatamente após o preenchimento do formulário, sem solicitação de cartão de crédito e sem renovação automática.',
+    },
+    {
+        question: 'Quais especialidades podem ser avaliadas durante o período gratuito?',
+        answer: 'A clínica pode testar os fluxos de Psicologia, ABA e Neurodesenvolvimento, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia, incluindo agenda recorrente, co-terapia e prontuário por especialidade.',
+    },
+    {
+        question: 'Os dados cadastrados durante o teste ficam protegidos pela LGPD?',
+        answer: 'Sim. Cada conta de avaliação opera em ambiente isolado por clínica no banco de dados (RLS) e controle de acesso por perfil (RBAC), preservando o sigilo de evoluções clínicas.',
+    },
+    {
+        question: 'Posso convidar recepção e terapeutas da equipe durante os 7 dias?',
+        answer: 'Sim. O administrador da clínica pode cadastrar profissionais e recepcionistas com permissões individuais para validar a rotina real de agendamento, atendimento e repasse.',
+    },
+    {
+        question: 'O que acontece quando os 7 dias terminam?',
+        answer: 'Ao final do período de avaliação, o gestor escolhe o plano adequado ao número de licenças da unidade (Básico, Avançado ou Professional) mantendo todo o ambiente já configurado, ou encerra sem cobrança.',
+    },
 ]
 
 function maskPhone(value: string): string {
@@ -644,6 +695,103 @@ export default function TrialPage() {
                             </div>
                         </div>
                     </div>
+
+                    {/* Roteiro técnico de avaliação em 7 dias */}
+                    <section
+                        aria-labelledby="trial-roadmap-heading"
+                        className="mt-14 pt-12 border-t border-[#E6E8E5]"
+                    >
+                        <div className="max-w-3xl mb-8">
+                            <p className="font-tech-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#155E4B] mb-2">
+                                ROTEIRO DE AVALIAÇÃO PRÁTICA
+                            </p>
+                            <h2
+                                id="trial-roadmap-heading"
+                                className="text-2xl sm:text-3xl font-semibold text-[#0F1F1B] tracking-tight mb-3"
+                            >
+                                O que validar na sua clínica durante os 7 dias gratuitos
+                            </h2>
+                            <p className="text-sm sm:text-base text-[#4B5B56] leading-relaxed">
+                                Para avaliar se o CliniGo atende a rotina operacional e clínica da sua equipe multidisciplinar, siga este roteiro objetivo em quatro etapas.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                            {EVALUATION_ROADMAP.map((item) => (
+                                <article
+                                    key={item.step}
+                                    className="bg-white border border-[#E6E8E5] rounded-xl p-5 flex flex-col justify-between"
+                                >
+                                    <div>
+                                        <span className="inline-block font-tech-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#155E4B] bg-[#E6F2EE] px-2.5 py-1 rounded-md mb-3">
+                                            {item.step}
+                                        </span>
+                                        <h3 className="text-base font-semibold text-[#0F1F1B] leading-snug mb-2">
+                                            {item.title}
+                                        </h3>
+                                        <p className="text-sm text-[#4B5B56] leading-relaxed">
+                                            {item.description}
+                                        </p>
+                                    </div>
+                                </article>
+                            ))}
+                        </div>
+                    </section>
+
+                    {/* Perguntas frequentes sobre o período de teste */}
+                    <section
+                        aria-labelledby="trial-faq-heading"
+                        className="mt-14 pt-12 border-t border-[#E6E8E5]"
+                    >
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                            <div className="lg:col-span-4 space-y-4">
+                                <p className="font-tech-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#155E4B]">
+                                    DÚVIDAS FREQUENTES
+                                </p>
+                                <h2
+                                    id="trial-faq-heading"
+                                    className="text-2xl sm:text-3xl font-semibold text-[#0F1F1B] tracking-tight"
+                                >
+                                    Informações técnicas antes de criar sua conta
+                                </h2>
+                                <p className="text-sm text-[#4B5B56] leading-relaxed">
+                                    Transparência comercial e técnica sobre segurança de dados, acesso da equipe e continuidade após o teste.
+                                </p>
+                                <div className="flex flex-wrap gap-3 pt-2">
+                                    <Link
+                                        href="/comparativo"
+                                        className="min-h-[44px] px-4 rounded-md border border-[#E6E8E5] bg-white hover:bg-[#F2F5F3] text-[#0F1F1B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E4B] focus-visible:ring-offset-2"
+                                    >
+                                        Ver comparativo técnico
+                                        <ArrowRight className="w-3.5 h-3.5 text-[#155E4B]" />
+                                    </Link>
+                                    <Link
+                                        href="/solucoes"
+                                        className="min-h-[44px] px-4 rounded-md border border-[#E6E8E5] bg-white hover:bg-[#F2F5F3] text-[#0F1F1B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E4B] focus-visible:ring-offset-2"
+                                    >
+                                        Explorar especialidades
+                                    </Link>
+                                </div>
+                            </div>
+
+                            <div className="lg:col-span-8 space-y-3">
+                                {TRIAL_FAQS.map((faq) => (
+                                    <details
+                                        key={faq.question}
+                                        className="group bg-white border border-[#E6E8E5] rounded-xl open:border-[#155E4B]/40 transition-colors"
+                                    >
+                                        <summary className="list-none cursor-pointer min-h-[48px] px-5 py-4 flex items-center justify-between gap-4 text-sm sm:text-base font-semibold text-[#0F1F1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#155E4B] focus-visible:ring-inset rounded-xl">
+                                            <span>{faq.question}</span>
+                                            <ChevronDown className="w-4 h-4 text-[#4B5B56] shrink-0 transition-transform duration-150 group-open:rotate-180" />
+                                        </summary>
+                                        <div className="px-5 pb-4 pt-1 text-sm text-[#4B5B56] leading-relaxed border-t border-[#F2F5F3]">
+                                            {faq.answer}
+                                        </div>
+                                    </details>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
                 </div>
             </main>
         </EditorialShell>
