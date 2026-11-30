@@ -327,6 +327,7 @@ export async function middleware(request: NextRequest) {
         '/api/webhooks',
         '/api/chatbot',
         '/api/cron/',
+        '/api/send-email',
     ]
 
     if (AUTH_API_ROUTES.some(route => pathname.startsWith(route)) || FAST_BYPASS_ROUTES.some(route => pathname.startsWith(route))) {
@@ -1164,7 +1165,7 @@ export async function middleware(request: NextRequest) {
                 if (!resolvedTargetUser) {
                     const fallbackRole =
                         impersonationTargetRole &&
-                        ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'FINANCIAL', 'READONLY'].includes(impersonationTargetRole)
+                            ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'FINANCIAL', 'READONLY'].includes(impersonationTargetRole)
                             ? impersonationTargetRole
                             : 'CLINIC_ADMIN'
                     const { data: roleUser } = await supabase
@@ -1189,7 +1190,7 @@ export async function middleware(request: NextRequest) {
                 } else {
                     const safeRole =
                         impersonationTargetRole &&
-                        ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'FINANCIAL', 'READONLY'].includes(impersonationTargetRole)
+                            ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'FINANCIAL', 'READONLY'].includes(impersonationTargetRole)
                             ? impersonationTargetRole
                             : 'CLINIC_ADMIN'
                     requestHeaders.set('x-user-role', safeRole)
