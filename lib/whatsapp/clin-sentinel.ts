@@ -79,7 +79,8 @@ export function diagnoseRailwayFailure(status: number, data: any): string {
         return `Erro interno no container do Railway (HTTP ${status}).`
     }
     if (data?.status && data.status !== 'connected') {
-        return `Sessão WhatsApp do Bot Clin desconectada (status atual: ${data.status}). Pode exigir reconexão por QR Code.`
+        const detail = data?.last_connection_error ? ` [detalhe: ${data.last_connection_error}]` : ''
+        return `Sessão WhatsApp do Bot Clin desconectada (status atual: ${data.status})${detail}. Pode exigir reconexão por QR Code.`
     }
     return `Bot Clin indisponível (HTTP ${status}).`
 }
@@ -313,14 +314,14 @@ export async function runClinBotSentinelCheck(options?: { forceAlert?: boolean; 
         }
     }
 
-    // Passo 2: Se o Railway respondeu 200 mas WhatsApp está desconectado -> Auto-Cura (POST /clin/connect sem force)
+    // Passo 2: Se o Railway respondeu 200 mas WhatsApp está desconectado -> Auto-Cura preservando credenciais (preserveAuth=true)
     if (statusRes.ok && statusRes.data?.connected !== true) {
-        await logSentinelEvent(supabase, 'AUTO_HEAL_ATTEMPT', 'warning', 'Bot desconectado no Railway. Tentando reconexão automática (auto-cura)...', {
+        await logSentinelEvent(supabase, 'AUTO_HEAL_ATTEMPT', 'warning', 'Bot desconectado no Railway. Tentando reconexão automática preservando sessão (auto-cura)...', {
             status_before: statusRes.data,
             source: options?.source || 'cron',
         })
 
-        await fetchRailwayJson('/clin/connect', 'POST', undefined, 8000)
+        await fetchRailwayJson('/clin/connect?preserveAuth=true', 'POST', { preserveAuth: true }, 8000)
         await new Promise((r) => setTimeout(r, 6000))
         const afterHeal = await fetchRailwayJson('/clin/status', 'GET', undefined, 8000)
 

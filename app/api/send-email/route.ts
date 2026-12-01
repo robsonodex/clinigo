@@ -1,7 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
 import nodemailer from 'nodemailer'
 
+export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+
+function isTransientSmtpConnectionError(error: any): boolean {
+    const code = String(error?.code || '').toUpperCase()
+    const msg = String(error?.message || '').toLowerCase()
+    if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'ECONNRESET', 'EPIPE', 'EDNS'].includes(code)) {
+        return true
+    }
+    return (
+        msg.includes('connection closed unexpectedly') ||
+        msg.includes('greeting never received') ||
+        msg.includes('socket close') ||
+        msg.includes('timeout')
+    )
+}
+
+function buildSmtpAttempts(primaryPort: number): Array<{ port: number; secure: boolean; requireTLS: boolean }> {
+    const normalize = (port: number) =>
+        port === 465
+            ? { port: 465, secure: true, requireTLS: false }
+            : { port, secure: false, requireTLS: true }
+
+    const primary = normalize(primaryPort)
+    const fallback = primaryPort === 465 ? normalize(587) : normalize(465)
+    return [primary, fallback, { port: 465, secure: true, requireTLS: false }]
+}
 
 export async function POST(request: NextRequest) {
     try {
@@ -56,24 +82,17 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        const host = process.env.SMTP_HOST || 'smtp.hostinger.com'
+        const host = (process.env.SMTP_HOST || 'smtp.hostinger.com').trim()
         const port = parseInt(process.env.SMTP_PORT || '587', 10)
-        const user = process.env.SMTP_USER || 'contato@clinigo.app'
+        const user = (process.env.SMTP_USER || 'contato@clinigo.app').trim()
         const pass = process.env.SMTP_PASSWORD
-        const isSecure = port === 465
 
-        const transporter = nodemailer.createTransport({
-            host,
-            port,
-            secure: isSecure,
-            auth: {
-                user,
-                pass,
-            },
-            tls: {
-                rejectUnauthorized: false
-            }
-        })
+        if (!pass) {
+            return NextResponse.json(
+                { success: false, error: 'Credencial SMTP não configurada no servidor.' },
+                { status: 500 }
+            )
+        }
 
         const mailOptions: nodemailer.SendMailOptions = {
             from,
@@ -87,13 +106,64 @@ export async function POST(request: NextRequest) {
             attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
         }
 
-        const info = await transporter.sendMail(mailOptions)
+        const attempts = buildSmtpAttempts(Number.isFinite(port) ? port : 587)
+        let lastError: any = null
+        let info: nodemailer.SentMessageInfo | null = null
+        let usedPort = port
+
+        for (let i = 0; i < attempts.length; i++) {
+            const attempt = attempts[i]
+            const transporter = nodemailer.createTransport({
+                host,
+                port: attempt.port,
+                secure: attempt.secure,
+                requireTLS: attempt.requireTLS,
+                auth: {
+                    user,
+                    pass,
+                },
+                connectionTimeout: 15000,
+                greetingTimeout: 12000,
+                socketTimeout: 25000,
+                tls: {
+                    rejectUnauthorized: false,
+                    minVersion: 'TLSv1.2',
+                },
+            })
+
+            try {
+                info = await transporter.sendMail(mailOptions)
+                usedPort = attempt.port
+                break
+            } catch (err: any) {
+                lastError = err
+                const retryable = isTransientSmtpConnectionError(err)
+                console.warn(
+                    `[API Send-Email] Tentativa ${i + 1}/${attempts.length} falhou (porta ${attempt.port}, code=${err?.code || 'unknown'}): ${err?.message || 'erro desconhecido'}`
+                )
+                if (!retryable || i === attempts.length - 1) {
+                    throw err
+                }
+                await new Promise((resolve) => setTimeout(resolve, i === 0 ? 400 : 800))
+            } finally {
+                try {
+                    transporter.close()
+                } catch {
+                    // noop
+                }
+            }
+        }
+
+        if (!info) {
+            throw lastError || new Error('Falha ao enviar e-mail via SMTP.')
+        }
 
         return NextResponse.json({
             success: true,
             message: 'E-mail enviado com sucesso via Hostinger SMTP.',
             messageId: info.messageId,
             response: info.response,
+            port: usedPort,
         })
     } catch (error: any) {
         console.error('[API Send-Email Error]:', error)

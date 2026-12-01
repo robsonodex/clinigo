@@ -277,7 +277,8 @@ export async function getPartnerClinics(partnerId: string): Promise<PartnerClini
                 id,
                 name,
                 plan_type,
-                subscription_status
+                payment_status,
+                is_active
             )
         `)
         .eq('partner_id', partnerId)
@@ -288,7 +289,15 @@ export async function getPartnerClinics(partnerId: string): Promise<PartnerClini
         return []
     }
 
-    return (data || []) as PartnerClinic[]
+    return (data || []).map((row: any) => ({
+        ...row,
+        clinic: row.clinic
+            ? {
+                ...row.clinic,
+                subscription_status: row.clinic.payment_status ?? (row.clinic.is_active ? 'ACTIVE' : 'INACTIVE'),
+            }
+            : row.clinic,
+    })) as PartnerClinic[]
 }
 
 /**

@@ -10,6 +10,19 @@
 
 ## Módulos
 
+### [30/11/2026] - Correção Definitiva de 3 Incidentes em Produção: Bot Clin Railway (`405 Connection Failure` / QR Code), Cron de Comissões (`42703`) e Resiliência SMTP `/api/send-email` (`ECONNECTION`)
+- **Data**: 30/11/2026
+- **Escopo**: Infraestrutura global (microserviço Railway `robsonodex/clinigo-clin-bot`, cron mensal `/api/cron/calculate-commissions`, endpoint SMTP `/api/send-email` e Sentinela 24/7 `/system-master-hub/clin-whatsapp`). Sem alterações de banco de dados, migrações ou telas de clínicas clientes.
+- **Módulos / Caminhos**:
+  - **Railway (`robsonodex/clinigo-clin-bot` — commit `e839a5c`)**: `package.json` (`@whiskeysockets/baileys` atualizado de `^6.7.16` para `^6.7.24`) e `src/clin-chatbot.ts` (`resolveWhatsAppWebVersion()` usando `fetchLatestWaWebVersion({})` ao vivo com fallback para `fetchLatestBaileysVersion()`, suporte a `preserveAuth: true` em `POST /clin/connect` para impedir que a auto-cura do Sentinela apague `.clin-auth`, e exposição de `last_connection_error` em `/clin/status` e `/clin/qr`).
+  - **Comissões e Parceiros**: `lib/services/commission.service.ts` e `lib/services/partner.service.ts` — removida a coluna inexistente `clinics.subscription_status` (causadora do erro PostgreSQL `42703` no cron `/api/cron/calculate-commissions`) e substituída pelas colunas reais `payment_status` e `is_active` (com mapeamento retrocompatível em `getPartnerClinics`).
+  - **Resiliência SMTP Hostinger**: `app/api/send-email/route.ts` — definido `runtime = 'nodejs'`, normalização TLS explícita (`587` STARTTLS com `requireTLS: true` / `465` SSL implícito), timeouts (`15s`/`12s`/`25s`), fechamento explícito de socket (`transporter.close()`) e retry automático com fallback de porta (`587` → `465`) em falhas transitórias (`ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `ECONNRESET`, `Connection closed unexpectedly`).
+  - **Sentinela 24/7 e Diagnóstico de QR Code**: `lib/whatsapp/clin-sentinel.ts` (auto-cura enviando `preserveAuth: true` e inclusão de `last_connection_error` no diagnóstico), `lib/whatsapp/service.ts` (`connectClinSession` enviando `{ preserveAuth: false }` no clique manual de novo QR e propagando `last_error`) e `app/api/clin-whatsapp/connect/route.ts` (retorno HTTP `502` com o detalhe real do Railway quando não há QR).
+  - **Testes automatizados**: `__tests__/api/production-fixes-2026-11-30.test.ts` (e regressão em `__tests__/super-admin/commercial-contracts-and-sentinel.test.ts`).
+- **Como reverter**: `git revert` no commit de `clinigo` (ponto de restauração anterior: `e4843b44`) e `git revert e839a5c` em `robsonodex/clinigo-clin-bot` (ponto de restauração anterior: `b5ffe2e`).
+
+---
+
 ### [28/11/2026] - Atualização do Crédito Institucional no Rodapé do Site (`Desenvolvido por` → Daxxys `https://daxxys.com.br/`)
 - **Data**: 28/11/2026
 - **Escopo**: Rodapé institucional da Home (`https://clinigo.app`) e de todas as subpáginas públicas (`EditorialShell`). Sem alterações de banco de dados, RLS, APIs ou fluxos internos das clínicas.

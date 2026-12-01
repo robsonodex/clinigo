@@ -77,7 +77,8 @@ export async function calculateMonthlyCommissions(): Promise<{
                     id,
                     name,
                     plan_type,
-                    subscription_status
+                    payment_status,
+                    is_active
                 ),
                 partner:partners(
                     id,

@@ -1088,11 +1088,14 @@ const CLIN_BOT_SERVICE_URL =
 export async function connectClinSession(force: boolean = false): Promise<{
   qr_code: string | null
   status: 'connecting' | 'connected'
+  last_error?: string | null
 }> {
   if (force) {
     console.log('[connectClinSession] Forçando reconexão no Railway...')
     const connectRes = await fetch(`${CLIN_BOT_SERVICE_URL}/clin/connect`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preserveAuth: false }),
       cache: 'no-store'
     })
     if (connectRes.status === 404) {
@@ -1101,7 +1104,7 @@ export async function connectClinSession(force: boolean = false): Promise<{
     if (!connectRes.ok) {
       throw new Error(`Falha ao iniciar conexão no serviço do Railway (HTTP ${connectRes.status}).`)
     }
-    await new Promise(r => setTimeout(r, 1000))
+    await new Promise(r => setTimeout(r, 1800))
   }
 
   // Buscar QR Code no endpoint GET /clin/qr do Railway
@@ -1116,6 +1119,7 @@ export async function connectClinSession(force: boolean = false): Promise<{
   return {
     qr_code: data.qr || null,
     status: data.status === 'connected' ? 'connected' : 'connecting',
+    last_error: data.last_connection_error || null,
   }
 }
 

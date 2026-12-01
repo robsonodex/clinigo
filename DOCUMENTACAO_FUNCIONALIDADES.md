@@ -3,7 +3,7 @@
 > **Finalidade deste documento:** Catálogo funcional completo, atualizado e objetivo de **todas** as funcionalidades reais em produção no **CliniGo**, organizado módulo por módulo e item por item.  
 > **Uso estratégico:** Documento de referência oficial para análise comparativa de mercado (benchmarking), evolução de roadmap e avaliação assistida por outras IAs.  
 > **Regra de manutenção:** Atualizado obrigatoriamente ao final de **toda** nova implantação, melhoria ou correção funcional (Protocolo Global de Execução CliniGo v6.0 — Seção 17).  
-> **Última atualização:** 28/11/2026
+> **Última atualização:** 30/11/2026
 
 ---
 
@@ -705,6 +705,7 @@
 
 | Data | Módulo / Pilar | O que foi adicionado ou aprimorado |
 |---|---|---|
+| **30/11/2026** | Pilar 14 (Bot Clin Railway, Comissões de Parceiros e Integração SMTP `/api/send-email`) | **Estabilidade do Bot Clin (`405` / QR Code), Cron de Comissões e Resiliência SMTP:** atualizado o microserviço Railway do Bot Clin para resolver ao vivo a versão atual do WhatsApp Web (`fetchLatestWaWebVersion`) com Baileys `6.7.24` (eliminando `405 Connection Failure` e restaurando geração instantânea de QR Code) e blindada a auto-cura do Sentinela 24/7 com `preserveAuth` para não apagar a sessão autenticada; corrigido o erro `42703` (`clinics.subscription_status`) no cálculo mensal de comissões e listagem de clínicas de parceiros; adicionados timeouts, TLS explícito e fallback automático `587 → 465` contra `ECONNECTION` em `/api/send-email`. |
 | **28/11/2026** | Pilar 11 (Rodapé institucional `clinigo.app`) | **Atualização do crédito de rodapé para Daxxys (`https://daxxys.com.br/`):** substituído o link e logotipo anterior no bloco `Desenvolvido por` da Home (`FooterSection`) e das subpáginas públicas (`EditorialShell`) pelo logotipo circular oficial clicável da **Daxxys** (`/daxxys-logo.png`) direcionando para `https://daxxys.com.br/`. |
 | **28/11/2026** | Pilar 11 (SEO/GEO, `/robots.txt`, `/sitemap.xml`, `/trial` e `/contato`) | **Otimização Técnica para Bing Webmaster Tools e Indexação Orgânica:** removido `canonical` raiz herdado indevidamente em `app/layout.tsx`; bloqueadas rotas utilitárias/autenticação em `app/robots.ts` para preservar *Crawl Capacity*; removidas telas de login (`/clinica`, `/medico`) do `sitemap.xml`; aplicados `noindex, nofollow` e metadados exclusivos em `(auth)`, `(patient)`, `/clinica`, `/medico` e `/buscar`; adicionados roteiro de avaliação, FAQs acessíveis e JSON-LD (`FAQPage`/`ContactPage`) em `/trial` e `/contato`; e sincronizado o envio do **IndexNow** (`27` URLs). |
 | **27/11/2026** | Pilar 14 (`/system-master-hub/prospeccao` e `/apresentacao/[token]`) | **Automação Comercial de Disparo B2B em Lote (Hostinger `contato@clinigo.app`):** adicionada aba **Campanhas de E-mail** com upload inteligente de TXT/CSV/colar lista, validação DNS MX anti-bounce, sincronização automática com o CRM (`sales_prospects`), anexo PDF direto do Cofre (com upload na mesma tela), assinatura HTML oficial **Robson Oliveira — Diretor · CliniGO**, disparo em gotejamento humanizado via `pg_cron` gate, cadência automática D+0/D+3/D+7 com parada ao responder, página rastreável `/apresentacao/[token]` que destaca Leads Quentes ao abrir o PDF, descadastro LGPD 1 clique e botão WhatsApp contextual por contato. |

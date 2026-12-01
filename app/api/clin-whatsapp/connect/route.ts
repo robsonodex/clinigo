@@ -52,10 +52,23 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
     const res = await connectClinSession(force)
 
+    if (!res.qr_code && res.status !== 'connected' && res.last_error) {
+      return NextResponse.json(
+        {
+          error: `Não foi possível obter o QR Code do serviço no Railway (${res.last_error}). Verifique o painel do Sentinela 24/7 abaixo ou tente novamente em alguns segundos.`,
+          qr_code: null,
+          status: res.status,
+          last_error: res.last_error,
+        },
+        { status: 502 }
+      )
+    }
+
     return NextResponse.json({
       qr_code: res.qr_code || null,
       status: res.status === 'connected' ? 'connected' : 'connecting',
       phone_number: null,
+      last_error: res.last_error || null,
     })
   } catch (error: any) {
         request.log.error('clin-whatsapp/connect', { error: error instanceof Error ? error.message : String(error) })
