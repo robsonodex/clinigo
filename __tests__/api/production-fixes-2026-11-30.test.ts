@@ -136,5 +136,23 @@ describe('Correções cirúrgicas 30/11/2026 — Comissões, /api/send-email e B
             expect(connectContent).toContain('res.last_error')
             expect(connectContent).toContain('status: 502')
         })
+
+        it('cron restart-whatsapp-bot nunca chama /clin/disconnect (evita logout automático) e usa /clin/soft-restart', () => {
+            const cronContent = fs.readFileSync(
+                path.join(process.cwd(), 'app/api/cron/restart-whatsapp-bot/route.ts'),
+                'utf-8'
+            )
+            expect(cronContent).not.toContain('/clin/disconnect')
+            expect(cronContent).toContain('/clin/soft-restart')
+        })
+
+        it('Sentinela 24/7 não interrompe QR Code em andamento nem martela /clin/connect sem sessão salva', () => {
+            const sentinelContent = fs.readFileSync(
+                path.join(process.cwd(), 'lib/whatsapp/clin-sentinel.ts'),
+                'utf-8'
+            )
+            expect(sentinelContent).toContain('has_qr_code')
+            expect(sentinelContent).toContain('has_saved_auth')
+        })
     })
 })

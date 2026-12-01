@@ -70,26 +70,44 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
     log.push(`[STATUS-BEFORE] ${JSON.stringify(statusBefore.data)}`)
 
     if (!statusBefore.ok) {
-      log.push('[WARN] Bot service unreachable, attempting connect anyway')
+      log.push('[WARN] Bot service unreachable, skipping soft-restart')
+      return NextResponse.json({
+        success: false,
+        connected: false,
+        skipped: true,
+        log,
+      })
     }
 
-    // Step 2: Disconnect
-    const disconnectResult = await fetchBot('/clin/disconnect', 'POST')
-    log.push(`[DISCONNECT] ${JSON.stringify(disconnectResult.data)}`)
+    if (statusBefore.data?.has_qr_code === true) {
+      log.push('[SKIP] QR Code/pareamento em andamento — soft-restart adiado para não interromper')
+      return NextResponse.json({
+        success: true,
+        connected: false,
+        skipped: true,
+        log,
+      })
+    }
 
-    // Step 3: Wait for cleanup
-    await sleep(5000)
-    log.push('[WAIT] 5s cleanup pause completed')
+    if (statusBefore.data?.has_saved_auth === false && statusBefore.data?.connected !== true) {
+      log.push('[SKIP] Sem credenciais salvas — aguardando conexão manual via QR Code')
+      return NextResponse.json({
+        success: true,
+        connected: false,
+        skipped: true,
+        log,
+      })
+    }
 
-    // Step 4: Reconnect
-    const connectResult = await fetchBot('/clin/connect', 'POST')
-    log.push(`[CONNECT] ${JSON.stringify(connectResult.data)}`)
+    // Step 2: Soft-restart seguro (recicla socket em memória SEM logout e SEM apagar .clin-auth)
+    const softRestartResult = await fetchBot('/clin/soft-restart', 'POST')
+    log.push(`[SOFT-RESTART] ${JSON.stringify(softRestartResult.data)}`)
 
-    // Step 5: Wait for session to establish
-    await sleep(10000)
-    log.push('[WAIT] 10s session establishment pause completed')
+    // Step 3: Wait for session to re-establish
+    await sleep(8000)
+    log.push('[WAIT] 8s session re-establishment pause completed')
 
-    // Step 6: Verify final status
+    // Step 4: Verify final status
     const statusAfter = await fetchBot('/clin/status')
     log.push(`[STATUS-AFTER] ${JSON.stringify(statusAfter.data)}`)
 
@@ -107,7 +125,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
       log,
     })
   } catch (error: any) {
-        request.log.error('cron/restart-whatsapp-bot', { error: error instanceof Error ? error.message : String(error) })
+    request.log.error('cron/restart-whatsapp-bot', { error: error instanceof Error ? error.message : String(error) })
     log.push(`[ERROR] ${error.message}`)
     console.error('[CRON:restart-whatsapp-bot]', error.message, log)
 

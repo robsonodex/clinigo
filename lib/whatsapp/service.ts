@@ -1107,8 +1107,18 @@ export async function connectClinSession(force: boolean = false): Promise<{
     await new Promise(r => setTimeout(r, 1800))
   }
 
-  // Buscar QR Code no endpoint GET /clin/qr do Railway
-  const res = await fetch(`${CLIN_BOT_SERVICE_URL}/clin/qr`, { cache: 'no-store' })
+  // Buscar QR Code no endpoint GET /clin/qr do Railway (timeout 25s para acomodar espera interna de 15s)
+  const controller = new AbortController()
+  const qrTimer = setTimeout(() => controller.abort(), 25000)
+  let res: Response
+  try {
+    res = await fetch(`${CLIN_BOT_SERVICE_URL}/clin/qr`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(qrTimer)
+  }
   if (res.status === 404) {
     throw new Error('Serviço do Bot Clin no Railway indisponível (HTTP 404 — Application not found). Verifique o status ou faturamento no painel do Railway.')
   }

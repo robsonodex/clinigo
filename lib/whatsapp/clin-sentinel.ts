@@ -314,8 +314,12 @@ export async function runClinBotSentinelCheck(options?: { forceAlert?: boolean; 
         }
     }
 
-    // Passo 2: Se o Railway respondeu 200 mas WhatsApp está desconectado -> Auto-Cura preservando credenciais (preserveAuth=true)
-    if (statusRes.ok && statusRes.data?.connected !== true) {
+    // Passo 2: Se o Railway respondeu 200 mas WhatsApp está desconectado -> Auto-Cura preservando credenciais
+    // NUNCA interromper um QR Code/pareamento aberto nem martelar /clin/connect quando não há sessão salva.
+    const pairingInProgress = statusRes.data?.has_qr_code === true
+    const hasNoSavedAuth = statusRes.data?.has_saved_auth === false
+
+    if (statusRes.ok && statusRes.data?.connected !== true && !pairingInProgress && !hasNoSavedAuth) {
         await logSentinelEvent(supabase, 'AUTO_HEAL_ATTEMPT', 'warning', 'Bot desconectado no Railway. Tentando reconexão automática preservando sessão (auto-cura)...', {
             status_before: statusRes.data,
             source: options?.source || 'cron',

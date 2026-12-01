@@ -10,6 +10,20 @@
 
 ## Módulos
 
+### [01/12/2026] - Blindagem Definitiva do Bot Clin (Railway + Cron Quinzenal + Sentinela 24/7): Eliminação de `405` pós-QR (`515`), `soft-restart` sem Logout e Proteção de Pareamento
+- **Data**: 01/12/2026
+- **Escopo**: Microserviço Railway `robsonodex/clinigo-clin-bot`, cron quinzenal `/api/cron/restart-whatsapp-bot` e Sentinela 24/7 `/system-master-hub/clin-whatsapp`. Sem alterações em banco de dados ou fluxos de clínicas clientes.
+- **Causa raiz tratada**:
+  1. Às `00:00:41 BRT` de `01/12/2026`, o cron `0 3 1,16 * *` (`/api/cron/restart-whatsapp-bot`) executou `POST /clin/disconnect` (`clinSocket.logout()` + `rmSync`), desvinculando o aparelho automaticamente na madrugada.
+  2. `web.whatsapp.com/sw.js` passou a retornar HTTP `400` para o datacenter do Railway, fazendo `fetchLatestWaWebVersion` devolver silenciosamente versão antiga (`isLatest: false`) durante o `515 restartRequired` pós-scan do QR Code e causando `code=405, msg=Connection Failure`.
+  3. Sockets encerrados podiam disparar handlers órfãos (`connection.update`) sobrescrevendo o socket novo, e a auto-cura do Sentinela interrompia pareamentos em andamento ou martelava `/clin/connect` sem sessão salva.
+- **Módulos / Caminhos**:
+  - **Railway (`robsonodex/clinigo-clin-bot` — commit `d6f11ea`)**: `src/clin-chatbot.ts` — resolver multi-fonte + cache 6h de versão WA Web (`wppconnect-team/wa-version` via GitHub CDN como fonte primária, validação estrita `isLatest === true` e piso `[2, 3000, 1056643362]`); guarda `sessionGeneration` + `clearReconnectTimer()` contra sockets fantasmas; tratamento imediato de `515 restartRequired` em `500ms` preservando `AUTH_DIR` e versão cacheada; `clearAuthFromSupabase()` no `loggedOut`/disconnect; novo endpoint `POST /clin/soft-restart` (recicla socket em memória sem `logout()` e sem apagar credenciais); e boot limpo em `initClin()` sem loop infinito quando não há sessão pareada.
+  - **CliniGo (`clinigo`)**: `app/api/cron/restart-whatsapp-bot/route.ts` (removido `/clin/disconnect`, substituído por `/clin/soft-restart` com guarda contra interrupção de QR), `lib/whatsapp/clin-sentinel.ts` (auto-cura ignora quando `has_qr_code === true` ou `has_saved_auth === false`), `lib/whatsapp/service.ts` (timeout explícito de 25s em `/clin/qr`) e `__tests__/api/production-fixes-2026-11-30.test.ts`.
+- **Como reverter**: `git revert` no commit de `clinigo` (anterior: `d0f47c05`) e `git revert d6f11ea` em `robsonodex/clinigo-clin-bot` (anterior: `e839a5c`).
+
+---
+
 ### [30/11/2026] - Correção Definitiva de 3 Incidentes em Produção: Bot Clin Railway (`405 Connection Failure` / QR Code), Cron de Comissões (`42703`) e Resiliência SMTP `/api/send-email` (`ECONNECTION`)
 - **Data**: 30/11/2026
 - **Escopo**: Infraestrutura global (microserviço Railway `robsonodex/clinigo-clin-bot`, cron mensal `/api/cron/calculate-commissions`, endpoint SMTP `/api/send-email` e Sentinela 24/7 `/system-master-hub/clin-whatsapp`). Sem alterações de banco de dados, migrações ou telas de clínicas clientes.
