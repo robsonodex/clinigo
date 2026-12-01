@@ -10,6 +10,15 @@
 
 ## Módulos
 
+### [01/12/2026] - Correção `PGRST205` em Questionários Terapêuticos ABA (Criação das Tabelas `therapeutic_plan_questionnaire_templates` e `therapeutic_plan_questionnaire_responses` + RLS)
+- **Data**: 01/12/2026
+- **Escopo**: Global (`public.therapeutic_plan_questionnaire_templates` e `public.therapeutic_plan_questionnaire_responses` — todas as clínicas com isolamento multi-tenant por `clinic_id`). Sem alteração de código nem deploy na Vercel; efeito imediato via recarga do schema cache do PostgREST.
+- **Causa raiz**: A rota `/api/therapeutic-plans/questionnaires/responses` (usada por `components/therapeutic-plans/QuestionnairesTab.tsx`) falhava com `PGRST205` (HTTP `500`) porque a migração local `20260825000000_create_therapeutic_questionnaires.sql` nunca havia sido aplicada no Supabase de produção. Adicionalmente, preveniu-se um erro `22P02` de UUID ao definir `template_id TEXT` (já que os 3 templates padrão enviam IDs textuais `'default-aba-attempts'`, `'default-baseline'` e `'default-naturalistic'`).
+- **Migração Supabase (MCP `apply_migration`)**: `create_therapeutic_plan_questionnaires` (espelhada em `supabase/migrations/20261201211000_create_therapeutic_plan_questionnaires.sql`) — cria ambas as tabelas, 6 índices nas FKs (`clinic_id`, `patient_id`, `plan_id`, `goal_id`, `doctor_id`), grants padrão, políticas RLS multi-tenant (`tpqt_clinic_isolation` e `tpqr_clinic_isolation` usando `(SELECT auth.uid())`) e `NOTIFY pgrst, 'reload schema'`.
+- **Como reverter**: `DROP TABLE IF EXISTS public.therapeutic_plan_questionnaire_responses; DROP TABLE IF EXISTS public.therapeutic_plan_questionnaire_templates; NOTIFY pgrst, 'reload schema';`
+
+---
+
 ### [01/12/2026] - Correção do Índice Único Parcial de Agendamentos (`23505` / `409` ao Reagendar em Horário de `NO_SHOW` ou `COMPLETED`)
 - **Data**: 01/12/2026
 - **Escopo**: Global (`public.appointments` — todas as clínicas). Sem alterações de código da aplicação ou deploy na Vercel; efeito imediato em produção no PostgreSQL.
