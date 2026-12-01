@@ -10,6 +10,16 @@
 
 ## Módulos
 
+### [01/12/2026] - Correção do Índice Único Parcial de Agendamentos (`23505` / `409` ao Reagendar em Horário de `NO_SHOW` ou `COMPLETED`)
+- **Data**: 01/12/2026
+- **Escopo**: Global (`public.appointments` — todas as clínicas). Sem alterações de código da aplicação ou deploy na Vercel; efeito imediato em produção no PostgreSQL.
+- **Causa raiz**: `app/api/appointments/manual/route.ts` já liberava encaixe/reagendamento quando o registro existente estava em `('CANCELLED', 'NO_SHOW', 'COMPLETED')`, mas o índice único parcial `public.appointments_doctor_id_appointment_date_appointment_time_key` excluía apenas `CANCELLED`, causando violação `23505` (HTTP `409`) sempre que uma recepção tentava encaixar outro paciente em vaga aberta por falta (`NO_SHOW`).
+- **Migração Supabase (MCP `apply_migration`)**: `appointments_unique_index_allow_noshow_and_completed` (espelhada em `supabase/migrations/20261201162000_appointments_unique_index_allow_noshow_and_completed.sql`) — recria o índice único parcial `appointments_doctor_id_appointment_date_appointment_time_key` excluindo `CANCELLED`, `NO_SHOW` e `COMPLETED` (além de `appointment_type = 'BLOCK'`), mantendo 100% preservados o histórico de faltas e a trava contra duplicidade de horários ativos.
+- **Como reverter**: executar o script reverso:
+  `DROP INDEX IF EXISTS public.appointments_doctor_id_appointment_date_appointment_time_key; CREATE UNIQUE INDEX appointments_doctor_id_appointment_date_appointment_time_key ON public.appointments USING btree (doctor_id, appointment_date, appointment_time) WHERE (status <> 'CANCELLED'::public.appointment_status AND (appointment_type IS NULL OR (appointment_type)::text <> 'BLOCK'::text));`
+
+---
+
 ### [01/12/2026] - Blindagem Definitiva do Bot Clin (Railway + Cron Quinzenal + Sentinela 24/7): Eliminação de `405` pós-QR (`515`), `soft-restart` sem Logout e Proteção de Pareamento
 - **Data**: 01/12/2026
 - **Escopo**: Microserviço Railway `robsonodex/clinigo-clin-bot`, cron quinzenal `/api/cron/restart-whatsapp-bot` e Sentinela 24/7 `/system-master-hub/clin-whatsapp`. Sem alterações em banco de dados ou fluxos de clínicas clientes.
