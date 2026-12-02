@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import {
     buildClinicBlockedErrorPayload,
+    fetchClinicLockdownByUserEmail,
     formatScheduledBlockBrt,
     getClinicBlockedRedirectPath,
     hasPendingScheduledBlock,
@@ -81,6 +82,60 @@ describe('Bloqueio Definitivo/Agendado de Clínica (LGPD) e Desbloqueio Manual E
         it('formata o horário de encerramento no fuso de Brasília', () => {
             expect(formatScheduledBlockBrt('2026-11-26T00:00:00Z')).toBe('25/11/2026 às 21h00')
         })
+
+        it('retorna fullName, userId, role e clinic ao consultar fetchClinicLockdownByUserEmail', async () => {
+            const mockSupabase = {
+                from: (table: string) => ({
+                    select: () => ({
+                        ilike: () => ({
+                            maybeSingle: async () => ({
+                                data:
+                                    table === 'users'
+                                        ? {
+                                              id: 'user-ficticio-1',
+                                              full_name: 'Dra. Exemplo Fictício',
+                                              role: 'DOCTOR',
+                                              clinic_id: 'clinic-ficticia-1',
+                                          }
+                                        : null,
+                                error: null,
+                            }),
+                        }),
+                        eq: () => ({
+                            maybeSingle: async () => ({
+                                data:
+                                    table === 'clinics'
+                                        ? {
+                                              id: 'clinic-ficticia-1',
+                                              name: 'Clínica Exemplo Encerrada',
+                                              is_active: false,
+                                              block_type: 'TERMINATED_LGPD',
+                                              manual_unlock_only: true,
+                                          }
+                                        : null,
+                                error: null,
+                            }),
+                        }),
+                    }),
+                }),
+            }
+
+            const result = await fetchClinicLockdownByUserEmail(mockSupabase, 'EXEMPLO@clinica-ficticia.test')
+            expect(result.userId).toBe('user-ficticio-1')
+            expect(result.fullName).toBe('Dra. Exemplo Fictício')
+            expect(result.role).toBe('DOCTOR')
+            expect(result.clinicId).toBe('clinic-ficticia-1')
+            expect(isClinicEffectivelyBlocked(result.clinic)).toBe(true)
+
+            const emptyResult = await fetchClinicLockdownByUserEmail(mockSupabase, '')
+            expect(emptyResult).toEqual({
+                userId: null,
+                fullName: null,
+                role: null,
+                clinicId: null,
+                clinic: null,
+            })
+        })
     })
 
     describe('Cobertura anti-bypass em todas as rotas críticas de autenticação e desbloqueio', () => {
@@ -111,6 +166,22 @@ describe('Bloqueio Definitivo/Agendado de Clínica (LGPD) e Desbloqueio Manual E
             const masterHub = read('app/system-master-hub/page.tsx')
             expect(masterHub).toContain('NOVO CONTRATO')
             expect(masterHub).toContain('manual_unlock_terminated')
+        })
+
+        it('identifica quem tentou acessar clínica bloqueada nos logs do login sem expor senha', () => {
+            const loginRoute = read('app/api/auth/login/route.ts')
+            expect(loginRoute).toContain('sanitizeLogField')
+            expect(loginRoute).toContain('[LOGIN] Pre-auth blocked for inactive/terminated clinic:')
+            expect(loginRoute).toContain('user="${sanitizeLogField(preCheck.fullName)}"')
+            expect(loginRoute).toContain('email="${sanitizeLogField(normalizedEmail)}"')
+            expect(loginRoute).toContain('role="${sanitizeLogField(preCheck.role)}"')
+            expect(loginRoute).toContain('userId="${sanitizeLogField(preCheck.userId)}"')
+            expect(loginRoute).toContain('[LOGIN] Blocked login for inactive/terminated clinic:')
+            const warnMatches = loginRoute.match(/console\.warn\([\s\S]*?\)/g) || []
+            expect(warnMatches.length).toBeGreaterThanOrEqual(2)
+            for (const warnCall of warnMatches) {
+                expect(warnCall).not.toContain('password')
+            }
         })
 
         it('garante tela Acesso Encerrado no Padrão Premium (zero emoji, zero & e contato comercial oficial)', () => {

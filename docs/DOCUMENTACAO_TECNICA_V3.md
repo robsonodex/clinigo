@@ -10,6 +10,18 @@
 
 ## Módulos
 
+### [02/12/2026] - Auditoria Direta nos Logs de Login Bloqueado para Clínicas Inativas/Encerradas (`POST /api/auth/login`)
+- **Data**: 02/12/2026
+- **Escopo**: Global (`lib/auth/clinic-lockdown.ts` e `app/api/auth/login/route.ts` — afeta apenas os logs de servidor quando um usuário de clínica bloqueada/encerrada tenta autenticar; sem impacto em clínicas ativas nem em pacientes).
+- **Motivação**: Os logs `[LOGIN] Pre-auth blocked for inactive/terminated clinic` e `[LOGIN] Blocked login for inactive/terminated clinic` exibiam apenas o nome da clínica, exigindo correlação manual por IP/User-Agent em `public.active_sessions` para descobrir qual usuário da clínica tentou acessar.
+- **Alterações**:
+  - `lib/auth/clinic-lockdown.ts`: incluído `full_name` no `select` de `fetchClinicLockdownByUserEmail`, retornando `fullName: string | null` sem query adicional.
+  - `app/api/auth/login/route.ts`: adicionada sanitização `sanitizeLogField` (contra quebras de linha/aspas) e incluídos `user`, `email`, `role` e `userId` nos dois `console.warn` de bloqueio (STEP 0 pré-auth e STEP 3.5 pós-auth), preservando integralmente o retorno `HTTP 403` e a política LGPD (zero dado de paciente, senha ou token em log).
+  - `__tests__/security/clinic-lockdown-and-manual-unlock.test.ts`: adicionados testes unitários para `fetchClinicLockdownByUserEmail` (`fullName`) e garantia de log com identificação sem exposição de senha (`9/9` aprovados).
+- **Como reverter**: `git revert <commit>` + rollback na Vercel.
+
+---
+
 ### [01/12/2026] - Correção `PGRST205` em Questionários Terapêuticos ABA (Criação das Tabelas `therapeutic_plan_questionnaire_templates` e `therapeutic_plan_questionnaire_responses` + RLS)
 - **Data**: 01/12/2026
 - **Escopo**: Global (`public.therapeutic_plan_questionnaire_templates` e `public.therapeutic_plan_questionnaire_responses` — todas as clínicas com isolamento multi-tenant por `clinic_id`). Sem alteração de código nem deploy na Vercel; efeito imediato via recarga do schema cache do PostgREST.

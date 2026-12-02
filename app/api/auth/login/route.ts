@@ -61,6 +61,11 @@ function isSupabaseInfraError(err: any): boolean {
     )
 }
 
+function sanitizeLogField(value: string | null | undefined, fallback = 'desconhecido'): string {
+    const cleaned = String(value ?? '').replace(/[\r\n"]+/g, ' ').trim()
+    return cleaned || fallback
+}
+
 export const dynamic = 'force-dynamic'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
@@ -91,7 +96,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const serviceSupabase = createServiceRoleClient()
                 const preCheck = await fetchClinicLockdownByUserEmail(serviceSupabase, normalizedEmail)
                 if (preCheck.role !== 'SUPER_ADMIN' && isClinicEffectivelyBlocked(preCheck.clinic)) {
-                    console.warn(`[LOGIN] Pre-auth blocked for inactive/terminated clinic: ${preCheck.clinic?.name || preCheck.clinicId}`)
+                    console.warn(
+                        `[LOGIN] Pre-auth blocked for inactive/terminated clinic: ${sanitizeLogField(preCheck.clinic?.name || preCheck.clinicId)} | user="${sanitizeLogField(preCheck.fullName)}" email="${sanitizeLogField(normalizedEmail)}" role="${sanitizeLogField(preCheck.role)}" userId="${sanitizeLogField(preCheck.userId)}"`
+                    )
                     return NextResponse.json(buildClinicBlockedErrorPayload(preCheck.clinic), { status: 403 })
                 }
             } catch (preCheckErr) {
@@ -186,7 +193,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         if (!isSuperAdmin) {
             const { data: profile } = await supabase
                 .from('users')
-                .select('clinic_id, role, clinics:clinic_id (is_active, name)')
+                .select('clinic_id, role, full_name, clinics:clinic_id (is_active, name)')
                 .eq('id', data.user.id)
                 .single()
 
@@ -195,7 +202,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const clinic = await fetchClinicLockdownById(serviceSupabase, profile.clinic_id)
 
                 if (isClinicEffectivelyBlocked(clinic)) {
-                    console.warn(`[LOGIN] Blocked login for inactive/terminated clinic: ${clinic?.name} (${profile.clinic_id})`)
+                    console.warn(
+                        `[LOGIN] Blocked login for inactive/terminated clinic: ${sanitizeLogField(clinic?.name)} (${sanitizeLogField(profile.clinic_id)}) | user="${sanitizeLogField(profile.full_name || data.user.user_metadata?.full_name)}" email="${sanitizeLogField(data.user.email || normalizedEmail)}" role="${sanitizeLogField(profile.role)}" userId="${sanitizeLogField(data.user.id)}"`
+                    )
                     await supabase.auth.signOut().catch(() => {})
                     return NextResponse.json(buildClinicBlockedErrorPayload(clinic), { status: 403 })
                 }

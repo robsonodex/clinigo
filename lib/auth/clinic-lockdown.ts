@@ -166,24 +166,24 @@ export async function fetchClinicLockdownByUserId(
 export async function fetchClinicLockdownByUserEmail(
     supabase: any,
     email: string | null | undefined
-): Promise<{ userId: string | null; role: string | null; clinicId: string | null; clinic: ClinicLockdownState | null }> {
-    if (!email) return { userId: null, role: null, clinicId: null, clinic: null }
+): Promise<{ userId: string | null; fullName: string | null; role: string | null; clinicId: string | null; clinic: ClinicLockdownState | null }> {
+    if (!email) return { userId: null, fullName: null, role: null, clinicId: null, clinic: null }
     const normalizedEmail = email.trim().toLowerCase()
     const { data: profile } = await supabase
         .from('users')
-        .select('id, role, clinic_id')
+        .select('id, full_name, role, clinic_id')
         .ilike('email', normalizedEmail)
         .maybeSingle()
 
     if (!profile) {
-        return { userId: null, role: null, clinicId: null, clinic: null }
+        return { userId: null, fullName: null, role: null, clinicId: null, clinic: null }
     }
 
     if (!profile.clinic_id || profile.role === 'SUPER_ADMIN') {
-        return { userId: profile.id, role: profile.role || null, clinicId: profile.clinic_id || null, clinic: null }
+        return { userId: profile.id, fullName: profile.full_name || null, role: profile.role || null, clinicId: profile.clinic_id || null, clinic: null }
     }
 
     const clinic = await fetchClinicLockdownById(supabase, profile.clinic_id)
-    return { userId: profile.id, role: profile.role || null, clinicId: profile.clinic_id, clinic }
+    return { userId: profile.id, fullName: profile.full_name || null, role: profile.role || null, clinicId: profile.clinic_id, clinic }
 }
 
