@@ -19,6 +19,7 @@ import {
     fetchClinicLockdownByUserEmail,
     isClinicEffectivelyBlocked,
 } from '@/lib/auth/clinic-lockdown'
+import { formatClinicAuditLabel } from '@/lib/utils/clinic-location'
 
 // Super Admin email whitelist (same as middleware.ts)
 const SUPER_ADMIN_EMAILS = (
@@ -185,17 +186,31 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
-        console.log('[LOGIN] Success for:', data.user.email)
+        const deviceInfo = request.headers.get('user-agent') || undefined
+        const ipAddress = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || undefined
+        const clientIp = sanitizeLogField((ipAddress || '').split(',')[0])
 
         // STEP 3.5: Check if clinic is active (unless Super Admin)
         const isSuperAdmin = SUPER_ADMIN_EMAILS.includes((data.user.email || '').toLowerCase())
+        let loginClinicLabel = isSuperAdmin ? 'SUPER_ADMIN' : 'Sem Clinica'
+        let loginUserName = data.user.user_metadata?.full_name || (isSuperAdmin ? 'Super Admin' : '')
+        let loginUserRole = isSuperAdmin ? 'SUPER_ADMIN' : (data.user.user_metadata?.role || '')
 
         if (!isSuperAdmin) {
             const { data: profile } = await supabase
                 .from('users')
-                .select('clinic_id, role, full_name, clinics:clinic_id (is_active, name)')
+                .select('clinic_id, role, full_name, clinics:clinic_id (is_active, name, address)')
                 .eq('id', data.user.id)
                 .single()
+
+            if (profile?.full_name) loginUserName = profile.full_name
+            if (profile?.role) loginUserRole = profile.role
+            const relClinic = Array.isArray((profile as any)?.clinics)
+                ? (profile as any).clinics[0]
+                : (profile as any)?.clinics
+            if (relClinic?.name) {
+                loginClinicLabel = formatClinicAuditLabel(relClinic.name, relClinic.address)
+            }
 
             if (profile?.clinic_id) {
                 const serviceSupabase = createServiceRoleClient()
@@ -211,13 +226,16 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             }
         }
 
-        // STEP 4: Register single session (invalidate all previous sessions)
-        const deviceInfo = request.headers.get('user-agent') || undefined
-        const ipAddress = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || undefined
+        console.log(
+            `INFO [LOGIN] clinica="${sanitizeLogField(loginClinicLabel)}" | user="${sanitizeLogField(loginUserName)}" email="${sanitizeLogField(data.user.email || normalizedEmail)}" role="${sanitizeLogField(loginUserRole)}" | ip=${clientIp}`
+        )
 
+        // STEP 4: Register single session (invalidate all previous sessions)
+        // Usa serviceRole no servidor (após autenticação confirmada) respeitando o hardening RLS de active_sessions
         try {
+            const serviceSupabase = createServiceRoleClient()
             const { sessionToken } = await registerSingleSession(
-                supabase,
+                serviceSupabase as any,
                 data.user.id,
                 deviceInfo,
                 ipAddress,
@@ -226,7 +244,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
             // Set session cookie
             cookieStore.set(SESSION_COOKIE_NAME, sessionToken, SESSION_COOKIE_OPTIONS)
-            console.log('[LOGIN] Single session registered for:', data.user.email)
         } catch (sessionError) {
         request.log.error('auth/login', { error: sessionError instanceof Error ? sessionError.message : String(sessionError) })
             // Log but don't block login if session registration fails

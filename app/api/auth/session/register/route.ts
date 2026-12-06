@@ -5,7 +5,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  * Invalida todas as sessões anteriores do usuário
  */
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { registerSingleSession, SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS } from '@/lib/services/single-session'
 import { cookies } from 'next/headers'
 
@@ -21,8 +21,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const deviceInfo = request.headers.get('user-agent') || undefined
         const ipAddress = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || undefined
 
+        const serviceSupabase = createServiceRoleClient()
         const { sessionToken } = await registerSingleSession(
-            supabase,
+            serviceSupabase as any,
             user.id,
             deviceInfo,
             ipAddress,

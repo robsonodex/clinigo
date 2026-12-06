@@ -18,6 +18,7 @@ import { verifySupabaseToken } from '@/lib/auth/verify-token'
 import { loggingFetch } from '@/lib/supabase-fetch'
 import { isBlockedScannerProbe } from '@/lib/public/clinic-slug-guard'
 import { getClinicBlockedRedirectPath, isClinicEffectivelyBlocked } from '@/lib/auth/clinic-lockdown'
+import { formatClinicAuditLabel, sanitizeAuditField } from '@/lib/utils/clinic-location'
 
 // Route to feature_key mapping for custom permission overrides
 const ROUTE_TO_FEATURE_KEY: Record<string, string> = {
@@ -257,8 +258,9 @@ const _sessionCache = new Map<string, {
 // RBAC & CLINIC STATUS CACHES (60s TTL)
 // Reduces PostgREST requests to users and clinics tables by > 90%
 // ============================================
-const _userProfileCache = new Map<string, { role: string; clinic_id?: string; is_coordinator?: boolean; expiresAt: number }>()
+const _userProfileCache = new Map<string, { role: string; clinic_id?: string; is_coordinator?: boolean; full_name?: string | null; expiresAt: number }>()
 const _clinicStatusCache = new Map<string, { data: any; expiresAt: number }>()
+const _activityLogThrottle = new Map<string, number>()
 
 async function checkMaintenanceMode(request: NextRequest): Promise<boolean> {
     // Modo de manutenção controlado estritamente via variável de ambiente no edge middleware
@@ -778,9 +780,11 @@ export async function middleware(request: NextRequest) {
     if (user) {
         let userRole = user.user_metadata?.role as string | undefined
         let userClinicId = user.user_metadata?.clinic_id as string | undefined
+        let userFullName = (user.user_metadata?.full_name as string | undefined) || undefined
         let userIsCoordinator = Boolean(user.user_metadata?.is_coordinator)
         let userPlanType: PlanType = 'BASICO'
         let userClinicProfile = 'CLINICA_GERAL'
+        let activeClinic: any = null
 
         const needsCoordinatorLookup =
             userRole === 'DOCTOR' &&
@@ -796,6 +800,7 @@ export async function middleware(request: NextRequest) {
             userRole = cachedProfile.role
             userClinicId = cachedProfile.clinic_id
             userIsCoordinator = Boolean(cachedProfile.is_coordinator)
+            if (cachedProfile.full_name) userFullName = cachedProfile.full_name
         } else if (!userRole || !userClinicId || needsCoordinatorLookup) {
             // Só vai ao banco se não tiver role/clinic_id no JWT ou se DOCTOR precisa confirmar is_coordinator em /dashboard/agenda
             let profile: any = null
@@ -803,7 +808,7 @@ export async function middleware(request: NextRequest) {
             if (serviceKey) {
                 try {
                     const res = await withTimeout(
-                        fetch(`${SUPABASE_URL}/rest/v1/users?select=role,clinic_id,is_coordinator&id=eq.${user.id}`, {
+                        fetch(`${SUPABASE_URL}/rest/v1/users?select=role,clinic_id,is_coordinator,full_name&id=eq.${user.id}`, {
                             headers: {
                                 apikey: serviceKey,
                                 Authorization: `Bearer ${serviceKey}`,
@@ -827,7 +832,7 @@ export async function middleware(request: NextRequest) {
                 const profileRes = await withTimeout(
                     supabase
                         .from('users')
-                        .select('role, clinic_id, is_coordinator')
+                        .select('role, clinic_id, is_coordinator, full_name')
                         .eq('id', user.id)
                         .single(),
                     2000,
@@ -840,10 +845,12 @@ export async function middleware(request: NextRequest) {
                 userRole = profile.role as string
                 userClinicId = profile.clinic_id as string
                 userIsCoordinator = Boolean(profile.is_coordinator)
+                if (profile.full_name) userFullName = profile.full_name as string
                 _userProfileCache.set(user.id, {
                     role: profile.role,
                     clinic_id: profile.clinic_id,
                     is_coordinator: Boolean(profile.is_coordinator),
+                    full_name: profile.full_name || null,
                     expiresAt: now + 60_000, // 60s TTL
                 })
             }
@@ -871,7 +878,7 @@ export async function middleware(request: NextRequest) {
                 let clinicRes: any = await withTimeout(
                     supabase
                         .from('clinics')
-                        .select('is_active, plan_type, payment_confirmed, is_demo, approval_status, trial_ends_at, clinic_profile, scheduled_block_at, block_type, manual_unlock_only')
+                        .select('name, address, is_active, plan_type, payment_confirmed, is_demo, approval_status, trial_ends_at, clinic_profile, scheduled_block_at, block_type, manual_unlock_only')
                         .eq('id', userClinicId)
                         .single(),
                     2000,
@@ -882,7 +889,7 @@ export async function middleware(request: NextRequest) {
                     clinicRes = await withTimeout(
                         supabase
                             .from('clinics')
-                            .select('is_active, plan_type, payment_confirmed, is_demo, approval_status, trial_ends_at, clinic_profile')
+                            .select('name, address, is_active, plan_type, payment_confirmed, is_demo, approval_status, trial_ends_at, clinic_profile')
                             .eq('id', userClinicId)
                             .single(),
                         2000,
@@ -900,6 +907,7 @@ export async function middleware(request: NextRequest) {
             }
 
             if (clinic) {
+                activeClinic = clinic
                 // Check if clinic is active or reached scheduled_block_at (sem atraso de cache)
                 if (isClinicEffectivelyBlocked(clinic, now)) {
                     const blockedPath = getClinicBlockedRedirectPath(clinic)
@@ -1237,6 +1245,21 @@ export async function middleware(request: NextRequest) {
         finalResponse.headers.set('x-debug-mw-path', pathname)
         finalResponse.headers.set('x-debug-mw-matched', 'true')
         finalResponse.headers.set('x-debug-mw-ts', Date.now().toString())
+
+        // Log de atividade limpo em 1 linha (Dozzle) para acompanhar uso real das clínicas sem poluir com cliques do Super Admin
+        if (userRole !== 'SUPER_ADMIN' && request.method === 'GET' && pathname.startsWith('/dashboard')) {
+            const throttleKey = `${user.id}:${pathname}`
+            const lastLogged = _activityLogThrottle.get(throttleKey) || 0
+            if (now - lastLogged >= 5_000) {
+                if (_activityLogThrottle.size > 500) _activityLogThrottle.clear()
+                _activityLogThrottle.set(throttleKey, now)
+                const clinicLabel = formatClinicAuditLabel(activeClinic?.name || userClinicId, activeClinic?.address)
+                const clientIp = sanitizeAuditField((request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '').split(',')[0])
+                console.log(
+                    `INFO [ACESSO] clinica="${clinicLabel}" | user="${sanitizeAuditField(userFullName || user.user_metadata?.full_name)}" email="${sanitizeAuditField(user.email)}" role="${sanitizeAuditField(userRole)}" | tela="${sanitizeAuditField(pathname)}" | ip=${clientIp}`
+                )
+            }
+        }
 
         // Copy cookies from Supabase response to maintain session
         response.cookies.getAll().forEach((cookie: any) => {

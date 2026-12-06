@@ -10,6 +10,19 @@
 
 ## Módulos
 
+### [06/12/2026] - Logs de Auditoria 1-Linha por Clínica/UF no Dozzle (`[LOGIN]` e `[ACESSO]`) + Correção de Registro de Sessão Única (`active_sessions` RLS)
+- **Data**: 06/12/2026
+- **Escopo**: Global (`lib/utils/clinic-location.ts`, `app/api/auth/login/route.ts`, `app/api/auth/session/register/route.ts`, `middleware.ts` e `__tests__/security/clinic-lockdown-and-manual-unlock.test.ts`). Sem alterações em banco de dados ou RLS.
+- **Alterações**:
+  - **Extração local de UF da clínica (`lib/utils/clinic-location.ts`)**: helper puro (`extractClinicUf`, `formatClinicAuditLabel`, `sanitizeAuditField`) extraindo sigla do estado (ex.: `SP`, `RJ`) direto de `clinics.address` sem nenhuma chamada externa e 100% LGPD.
+  - **Logs limpos 1-linha no Dozzle (`https://logs.clinigo.app`)**:
+    - `app/api/auth/login/route.ts`: enriquecido o log de login bem-sucedido para `INFO [LOGIN] clinica="Nome (UF)" | user="Nome" email="..." role="..." | ip=...`, mantendo `WARN [LOGIN] ...` em amarelo para clínicas bloqueadas.
+    - `middleware.ts`: incluídos `name, address` no cache de 60s de clínicas e `full_name` no cache de 60s de perfis (zero consulta extra ao banco) e adicionado log `INFO [ACESSO] clinica="Nome (UF)" | user="..." email="..." role="..." | tela="/dashboard/..." | ip=...` apenas para usuários de clínicas em navegação `/dashboard/*` (com throttle de 5s e exclusão dos cliques de `SUPER_ADMIN`).
+  - **Correção de sessão única com RLS endurecida**: `app/api/auth/login/route.ts` e `app/api/auth/session/register/route.ts` passaram a invocar `registerSingleSession` com `createServiceRoleClient()` no servidor (após autenticação confirmada), eliminando `Erro ao registrar sessão` sem enfraquecer a política `service_role` de `public.active_sessions`.
+- **Como reverter**: `git revert <commit>` + rebuild/redeploy no Coolify.
+
+---
+
 ### [06/12/2026] - Refinamento Pós-Migração Hetzner: Logs `WARN` Amarelos no Dozzle, Isolamento de Cookies JWT HS256 e Remoção Total de Fallbacks Legados (Supabase Cloud / Railway)
 - **Data**: 06/12/2026
 - **Escopo**: Global (`app/api/auth/login/route.ts`, `lib/auth/verify-token.ts`, `lib/supabase/server.ts`, `middleware.ts`, `lib/whatsapp/clin-sentinel.ts`, `lib/whatsapp/service.ts`, `app/api/cron/restart-whatsapp-bot/route.ts`, `app/api/clin-whatsapp/{send,send-bulk,send-image}/route.ts`, `app/api/cron/send-scheduled-whatsapp/route.ts`). Sem alterações em banco de dados ou RLS.

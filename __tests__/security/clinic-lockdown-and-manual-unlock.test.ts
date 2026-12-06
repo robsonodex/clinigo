@@ -9,6 +9,7 @@ import {
     isClinicEffectivelyBlocked,
     isClinicTerminated,
 } from '@/lib/auth/clinic-lockdown'
+import { extractClinicUf, formatClinicAuditLabel } from '@/lib/utils/clinic-location'
 
 const ROOT = process.cwd()
 
@@ -182,6 +183,26 @@ describe('Bloqueio Definitivo/Agendado de Clínica (LGPD) e Desbloqueio Manual E
             for (const warnCall of warnMatches) {
                 expect(warnCall).not.toContain('password')
             }
+        })
+
+        it('garante extração local de UF da clínica e logs 1-linha [LOGIN]/[ACESSO] + single-session via serviceRole', () => {
+            expect(extractClinicUf('Rua Exemplo, 54\nBairro Centro - São Caetano do Sul - SP\nCep: 09541-450')).toBe('SP')
+            expect(extractClinicUf('Rua Exemplo, 179, Itapetininga, São Paulo, CEP 18213-560')).toBe('SP')
+            expect(extractClinicUf({ city: 'Rio de Janeiro', state: 'rj' })).toBe('RJ')
+            expect(extractClinicUf('Rua Sem Estado')).toBe('')
+            expect(formatClinicAuditLabel('Clínica Exemplo', 'Av. Paulista, São Paulo')).toBe('Clínica Exemplo (SP)')
+            expect(formatClinicAuditLabel('Clínica Sem UF', null)).toBe('Clínica Sem UF')
+
+            const loginRoute = read('app/api/auth/login/route.ts')
+            expect(loginRoute).toContain('INFO [LOGIN] clinica=')
+            expect(loginRoute).toContain('registerSingleSession(\n                serviceSupabase')
+
+            const sessionRegisterRoute = read('app/api/auth/session/register/route.ts')
+            expect(sessionRegisterRoute).toContain('createServiceRoleClient()')
+
+            const mw = read('middleware.ts')
+            expect(mw).toContain('INFO [ACESSO] clinica=')
+            expect(mw).toContain("userRole !== 'SUPER_ADMIN'")
         })
 
         it('garante tela Acesso Encerrado no Padrão Premium (zero emoji, zero & e contato comercial oficial)', () => {
