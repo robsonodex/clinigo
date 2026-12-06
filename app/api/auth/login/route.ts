@@ -97,12 +97,12 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const preCheck = await fetchClinicLockdownByUserEmail(serviceSupabase, normalizedEmail)
                 if (preCheck.role !== 'SUPER_ADMIN' && isClinicEffectivelyBlocked(preCheck.clinic)) {
                     console.warn(
-                        `[LOGIN] Pre-auth blocked for inactive/terminated clinic: ${sanitizeLogField(preCheck.clinic?.name || preCheck.clinicId)} | user="${sanitizeLogField(preCheck.fullName)}" email="${sanitizeLogField(normalizedEmail)}" role="${sanitizeLogField(preCheck.role)}" userId="${sanitizeLogField(preCheck.userId)}"`
+                        `WARN [LOGIN] Pre-auth blocked for inactive/terminated clinic: ${sanitizeLogField(preCheck.clinic?.name || preCheck.clinicId)} | user="${sanitizeLogField(preCheck.fullName)}" email="${sanitizeLogField(normalizedEmail)}" role="${sanitizeLogField(preCheck.role)}" userId="${sanitizeLogField(preCheck.userId)}"`
                     )
                     return NextResponse.json(buildClinicBlockedErrorPayload(preCheck.clinic), { status: 403 })
                 }
             } catch (preCheckErr) {
-                console.warn('[LOGIN] Pre-check lockdown warning (continuing):', preCheckErr)
+                console.warn('WARN [LOGIN] Pre-check lockdown warning (continuing):', preCheckErr)
             }
         }
 
@@ -203,7 +203,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
                 if (isClinicEffectivelyBlocked(clinic)) {
                     console.warn(
-                        `[LOGIN] Blocked login for inactive/terminated clinic: ${sanitizeLogField(clinic?.name)} (${sanitizeLogField(profile.clinic_id)}) | user="${sanitizeLogField(profile.full_name || data.user.user_metadata?.full_name)}" email="${sanitizeLogField(data.user.email || normalizedEmail)}" role="${sanitizeLogField(profile.role)}" userId="${sanitizeLogField(data.user.id)}"`
+                        `WARN [LOGIN] Blocked login for inactive/terminated clinic: ${sanitizeLogField(clinic?.name)} (${sanitizeLogField(profile.clinic_id)}) | user="${sanitizeLogField(profile.full_name || data.user.user_metadata?.full_name)}" email="${sanitizeLogField(data.user.email || normalizedEmail)}" role="${sanitizeLogField(profile.role)}" userId="${sanitizeLogField(data.user.id)}"`
                     )
                     await supabase.auth.signOut().catch(() => {})
                     return NextResponse.json(buildClinicBlockedErrorPayload(clinic), { status: 403 })

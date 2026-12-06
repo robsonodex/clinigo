@@ -185,8 +185,8 @@ async function verifyPatientToken(request: NextRequest) {
 // SUPABASE CLIENT FOR AUTH
 // ============================================
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://dlxakeejmyzhzdxzjgne.supabase.co'
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRseGFrZWVqbXl6aHpkeHpqZ25lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjcwNDA1NzIsImV4cCI6MjA4MjYxNjU3Mn0.Y6qi1c9jNMe3_cNof8pAxDHKhpVZgbcXCq5tTMDZ-ac'
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://db.clinigo.app'
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 
 // Silencia ruído de falsos positivos do SDK GoTrue/Supabase quando sessões antigas são rotacionadas
 if (typeof console !== 'undefined' && !(globalThis as any).__clinigo_auth_logger_patched) {

@@ -9,10 +9,20 @@ function getAdminClient() {
   )
 }
 
+const DEFAULT_CLIN_BOT_URL = 'https://bot.clinigo.app'
+
 function getClinBotUrl(): string {
-  const url = process.env.CLIN_BOT_URL || 'https://clinigo-whatsapp-service-production.up.railway.app'
-  if (url.includes('clinigo.app') || url.includes('localhost') || !url.startsWith('http')) {
-    return 'https://clinigo-whatsapp-service-production.up.railway.app'
+  const url = (process.env.CLIN_BOT_URL || process.env.WHATSAPP_SERVICE_URL || DEFAULT_CLIN_BOT_URL).trim()
+  if (!url.startsWith('http') || url.includes('localhost')) {
+    return DEFAULT_CLIN_BOT_URL
+  }
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    if (host === 'clinigo.app' || host === 'www.clinigo.app') {
+      return DEFAULT_CLIN_BOT_URL
+    }
+  } catch {
+    return DEFAULT_CLIN_BOT_URL
   }
   return url.replace(/\/$/, '')
 }

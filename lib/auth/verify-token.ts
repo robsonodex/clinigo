@@ -31,7 +31,7 @@ export interface VerificationResult {
     error: string | null
 }
 
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://dlxakeejmyzhzdxzjgne.supabase.co').trim()
+const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://db.clinigo.app').trim()
 const EXPECTED_ISSUER = `${SUPABASE_URL.replace(/\/$/, '')}/auth/v1`
 const EXPECTED_AUDIENCE = 'authenticated'
 const JWKS_URL = `${SUPABASE_URL.replace(/\/$/, '')}/auth/v1/.well-known/jwks.json`
@@ -101,11 +101,32 @@ export function extractAccessToken(
 
     // Look strictly for sb-<project-ref>-auth-token cookies (standalone or chunked .0, .1),
     // excluding PKCE code-verifier cookies (*-auth-token-code-verifier).
-    const authCookies = cookieList.filter(c => /-auth-token(\.\d+)?$/.test(c.name))
+    const allAuthCookies = cookieList.filter(c => /-auth-token(\.\d+)?$/.test(c.name))
 
-    if (authCookies.length === 0) {
+    if (allAuthCookies.length === 0) {
         return null
     }
+
+    // Prefer cookies matching the active Supabase host prefix (e.g. sb-db-auth-token)
+    // and never concatenate chunks from different Supabase projects (prevents stale legacy cookie clash).
+    let preferredPrefix: string | null = null
+    try {
+        const sub = new URL(SUPABASE_URL).hostname.split('.')[0]
+        if (sub) preferredPrefix = `sb-${sub}-auth-token`
+    } catch {
+        preferredPrefix = null
+    }
+
+    const matchingPreferred = preferredPrefix
+        ? allAuthCookies.filter(c => c.name === preferredPrefix || c.name.startsWith(`${preferredPrefix}.`))
+        : []
+
+    const authCookies = matchingPreferred.length > 0
+        ? matchingPreferred
+        : (() => {
+            const firstBase = allAuthCookies[0].name.replace(/\.\d+$/, '')
+            return allAuthCookies.filter(c => c.name === firstBase || c.name.startsWith(`${firstBase}.`))
+        })()
 
     // Sort chunked cookies if present (e.g. sb-xxx-auth-token.0, sb-xxx-auth-token.1)
     authCookies.sort((a, b) => {
@@ -233,9 +254,9 @@ export async function verifySupabaseToken(
         }
     } catch (err: any) {
         const code = err?.code || 'JWT_VERIFICATION_FAILED'
-        if (code !== 'ERR_JWT_EXPIRED') {
+        if (code !== 'ERR_JWT_EXPIRED' && code !== 'ERR_JWKS_NO_MATCHING_KEY') {
             // Log apenas do código diagnóstico (nunca token/PII) para rastrear eventuais fallbacks
-            console.warn('[verifySupabaseToken] fallback to getUser:', { code, claim: err?.claim, reason: err?.reason })
+            console.warn('WARN [verifySupabaseToken] fallback to getUser:', { code, claim: err?.claim, reason: err?.reason })
         }
         return {
             user: null,

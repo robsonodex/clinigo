@@ -1080,7 +1080,7 @@ async function handleClinWhatsAppMessage(
 const CLIN_BOT_SERVICE_URL =
   process.env.CLIN_BOT_URL ||
   process.env.WHATSAPP_SERVICE_URL ||
-  'https://clinigo-whatsapp-service-production.up.railway.app'
+  'https://bot.clinigo.app'
 
 /**
  * Conecta a sessão do Clin (chatbot de vendas) via serviço 24/7 no Railway.

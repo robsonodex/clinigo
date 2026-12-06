@@ -1,11 +1,19 @@
 import { createServiceRoleClient } from '@/lib/supabase/server'
 
-const DEFAULT_RAILWAY_URL = 'https://clinigo-whatsapp-service-production.up.railway.app'
+const DEFAULT_CLIN_BOT_URL = 'https://bot.clinigo.app'
 
 export function getClinBotServiceUrl(): string {
-    const candidate = process.env.CLIN_BOT_URL || process.env.WHATSAPP_SERVICE_URL || DEFAULT_RAILWAY_URL
-    if (!candidate || candidate.includes('clinigo.app') || candidate.includes('localhost') || !candidate.startsWith('http')) {
-        return DEFAULT_RAILWAY_URL
+    const candidate = (process.env.CLIN_BOT_URL || process.env.WHATSAPP_SERVICE_URL || DEFAULT_CLIN_BOT_URL).trim()
+    if (!candidate || candidate.includes('localhost') || !candidate.startsWith('http')) {
+        return DEFAULT_CLIN_BOT_URL
+    }
+    try {
+        const host = new URL(candidate).hostname.toLowerCase()
+        if (host === 'clinigo.app' || host === 'www.clinigo.app') {
+            return DEFAULT_CLIN_BOT_URL
+        }
+    } catch {
+        return DEFAULT_CLIN_BOT_URL
     }
     return candidate.replace(/\/$/, '')
 }
@@ -135,8 +143,8 @@ export async function dispatchSentinelAlerts(
                                 <a href="${payload.actionUrl}" style="display: inline-block; background: #155E4B; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 22px; border-radius: 6px; margin-right: 10px;">
                                     Abrir Painel do Bot Clin
                                 </a>
-                                <a href="https://railway.app/dashboard" style="display: inline-block; background: #FFFFFF; color: #0F1F1B; border: 1px solid #D8DFDC; text-decoration: none; font-weight: 600; font-size: 14px; padding: 11px 18px; border-radius: 6px;">
-                                    Abrir Railway
+                                <a href="https://coolify.clinigo.app" style="display: inline-block; background: #FFFFFF; color: #0F1F1B; border: 1px solid #D8DFDC; text-decoration: none; font-weight: 600; font-size: 14px; padding: 11px 18px; border-radius: 6px;">
+                                    Abrir Coolify
                                 </a>
                             </div>
                             <p style="margin: 20px 0 0 0; font-size: 12px; color: #6B7B76; border-top: 1px solid #E6E8E5; padding-top: 14px;">

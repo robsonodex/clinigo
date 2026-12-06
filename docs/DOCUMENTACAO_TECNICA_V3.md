@@ -10,6 +10,18 @@
 
 ## Módulos
 
+### [06/12/2026] - Refinamento Pós-Migração Hetzner: Logs `WARN` Amarelos no Dozzle, Isolamento de Cookies JWT HS256 e Remoção Total de Fallbacks Legados (Supabase Cloud / Railway)
+- **Data**: 06/12/2026
+- **Escopo**: Global (`app/api/auth/login/route.ts`, `lib/auth/verify-token.ts`, `lib/supabase/server.ts`, `middleware.ts`, `lib/whatsapp/clin-sentinel.ts`, `lib/whatsapp/service.ts`, `app/api/cron/restart-whatsapp-bot/route.ts`, `app/api/clin-whatsapp/{send,send-bulk,send-image}/route.ts`, `app/api/cron/send-scheduled-whatsapp/route.ts`). Sem alterações em banco de dados ou RLS.
+- **Alterações**:
+  - **Logs `WARN` amarelos no Dozzle (`https://logs.clinigo.app`)**: adicionado prefixo `WARN ` nas mensagens de bloqueio de clínicas encerradas em `app/api/auth/login/route.ts` (`WARN [LOGIN] Pre-auth blocked...` e `WARN [LOGIN] Blocked login...`), permitindo destaque amarelo automático e filtragem exclusiva por nível `Warn` no Dozzle.
+  - **Isolamento de cookies JWT por projeto Supabase (`lib/auth/verify-token.ts`)**: `extractAccessToken` passou a priorizar o prefixo do host ativo (`sb-db-auth-token`) sem nunca concatenar chunks de projetos diferentes, e silenciou o ruído transitório `ERR_JWKS_NO_MATCHING_KEY` causado por cookies ES256 antigos pré-migração.
+  - **Correção crítica de URL do Bot Clin (`https://bot.clinigo.app`) e remoção de 100% dos fallbacks legados**: corrigida a guarda `url.includes('clinigo.app')` em 5 rotas WhatsApp/Sentinela (que rejeitava indevidamente `https://bot.clinigo.app` e redirecionava para o antigo Railway), mantida proteção anti-loop apenas para `clinigo.app`/`www.clinigo.app`, atualizados todos os fallbacks de banco para `https://db.clinigo.app` (sem chaves hardcoded) e botão de alerta do Sentinela apontado para `https://coolify.clinigo.app`.
+  - **Verificação**: `LEGACY_HITS=0` em toda a base `app/`/`lib/`/`components/`/`middleware.ts`, 4 suítes Jest (`31/31` testes aprovados) e `deploy-guard.mjs pre` aprovado.
+- **Como reverter**: `git revert <commit>` + rebuild/redeploy no Coolify.
+
+---
+
 ### [06/12/2026] - Migração Integral de Infraestrutura para Hetzner Cloud + Coolify (Next.js 16 Standalone, Supabase Self-Hosted, Bot Clin WhatsApp e Backup Diário R2)
 - **Data**: 06/12/2026
 - **Escopo**: Infraestrutura global completa (`clinigo.app`, `www.clinigo.app`, `db.clinigo.app`, `bot.clinigo.app`, `coolify.clinigo.app`). Migração 100% concluída para servidor próprio **Hetzner Cloud CX23** (`95.216.140.104`, Ubuntu 24.04 LTS, Helsinki, swap permanente 4 GiB, UFW restrito a 22/80/443, Fail2Ban), eliminando a dependência operacional da Vercel, Supabase Cloud e Railway.

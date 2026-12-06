@@ -171,12 +171,12 @@ describe('Bloqueio Definitivo/Agendado de Clínica (LGPD) e Desbloqueio Manual E
         it('identifica quem tentou acessar clínica bloqueada nos logs do login sem expor senha', () => {
             const loginRoute = read('app/api/auth/login/route.ts')
             expect(loginRoute).toContain('sanitizeLogField')
-            expect(loginRoute).toContain('[LOGIN] Pre-auth blocked for inactive/terminated clinic:')
+            expect(loginRoute).toContain('WARN [LOGIN] Pre-auth blocked for inactive/terminated clinic:')
             expect(loginRoute).toContain('user="${sanitizeLogField(preCheck.fullName)}"')
             expect(loginRoute).toContain('email="${sanitizeLogField(normalizedEmail)}"')
             expect(loginRoute).toContain('role="${sanitizeLogField(preCheck.role)}"')
             expect(loginRoute).toContain('userId="${sanitizeLogField(preCheck.userId)}"')
-            expect(loginRoute).toContain('[LOGIN] Blocked login for inactive/terminated clinic:')
+            expect(loginRoute).toContain('WARN [LOGIN] Blocked login for inactive/terminated clinic:')
             const warnMatches = loginRoute.match(/console\.warn\([\s\S]*?\)/g) || []
             expect(warnMatches.length).toBeGreaterThanOrEqual(2)
             for (const warnCall of warnMatches) {
