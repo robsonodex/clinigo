@@ -10,6 +10,24 @@
 
 ## Módulos
 
+### [06/12/2026] - Migração Integral de Infraestrutura para Hetzner Cloud + Coolify (Next.js 16 Standalone, Supabase Self-Hosted, Bot Clin WhatsApp e Backup Diário R2)
+- **Data**: 06/12/2026
+- **Escopo**: Infraestrutura global completa (`clinigo.app`, `www.clinigo.app`, `db.clinigo.app`, `bot.clinigo.app`, `coolify.clinigo.app`). Migração 100% concluída para servidor próprio **Hetzner Cloud CX23** (`95.216.140.104`, Ubuntu 24.04 LTS, Helsinki, swap permanente 4 GiB, UFW restrito a 22/80/443, Fail2Ban), eliminando a dependência operacional da Vercel, Supabase Cloud e Railway.
+- **Alterações de código e CI/CD**:
+  - `next.config.js`: habilitado `output: 'standalone'` e incluído `db.clinigo.app` em `runtimeCaching` (PWA) e `images.remotePatterns` (preservando retrocompatibilidade).
+  - `Dockerfile`: build multi-stage `node:22-alpine` com `NODE_OPTIONS` otimizado e `HEALTHCHECK` nativo em `/api/auth/session/validate`.
+  - `.github/workflows/build-hetzner-image.yml`: pipeline automático no GitHub Actions construindo e publicando `ghcr.io/robsonodex/clinigo:latest` nos runners gratuitos de 7 GB RAM do GitHub (zero impacto de RAM na VPS).
+  - `robsonodex/clinigo-clin-bot` (`Dockerfile`, commit `ff5b9212`): atualizado para `node:22-alpine` para suporte nativo a `WebSocket` exigido pelo `@supabase/supabase-js`.
+- **Banco de dados, Storage, Auth, Crons e Segurança LGPD na Hetzner (`https://db.clinigo.app`)**:
+  - **PostgreSQL 17.6 (`supabase-db`)**: 212 tabelas, 513/513 FKs (incluindo 9 FKs históricas recriadas como `NOT VALID`), 61 contas Auth, `trigger_create_user_preferences`, `412/412` arquivos migrados no Storage (`13` buckets) com `33/33` políticas RLS de Storage restauradas, `149` URLs antigas de Storage reescritas para `https://db.clinigo.app` e Edge Function `process-tiss-return-v3` implantada no runtime local.
+  - **GoTrue Auth + SMTP**: `API_EXTERNAL_URL=https://db.clinigo.app/auth/v1`, `GOTRUE_SITE_URL=https://clinigo.app` e SMTP Hostinger (`smtp.hostinger.com:587`, `contato@clinigo.app`) ativos.
+  - **Hardening LGPD (P0 sem impacto em clientes)**: 8 tabelas sem uso client-side blindadas para `service_role`/`authenticated` (`active_sessions`, `scheduled_billings`, `subscriptions`, `chatbot_leads`, `chatbot_messages`, `chatbot_sessions`, `patient_consents`, `teleconsulta_consents`), preservando intactas as políticas usadas pelo Totem Facial (`FaceCheckIn.tsx`) e agendamento público.
+  - **Automações e Backups**: 3 Coolify Scheduled Tasks ativos em `clinigo-web` (`calculate-commissions`, `billing/send-scheduled`, `restart-whatsapp-bot` com `CLIN_BOT_URL=https://bot.clinigo.app`), 9/9 jobs `pg_cron` ativos na Hetzner (e 4 jobs externos pausados no Supabase Cloud) e backup diário criptografado às 03:30 BRT no Cloudflare R2 (`clinigo-db-backups`, retenção 14 dias).
+- **Observabilidade (substituto de Vercel Logs)**: logs em tempo real de erros, latência e bloqueios de clínicas encerradas (`[LOGIN] Pre-auth blocked...`) disponíveis em `https://coolify.clinigo.app` → `clinigo-web` → **Logs** e via Coolify MCP (`get_logs`).
+- **Como reverter**: reverter registros DNS na Hostinger (`A @ -> 76.76.21.21` e `CNAME www -> cname.vercel-dns.com`), reativar os 4 `pg_cron` externos no Supabase Cloud e religar o deploy no Railway.
+
+---
+
 ### [02/12/2026] - Auditoria Direta nos Logs de Login Bloqueado para Clínicas Inativas/Encerradas (`POST /api/auth/login`)
 - **Data**: 02/12/2026
 - **Escopo**: Global (`lib/auth/clinic-lockdown.ts` e `app/api/auth/login/route.ts` — afeta apenas os logs de servidor quando um usuário de clínica bloqueada/encerrada tenta autenticar; sem impacto em clínicas ativas nem em pacientes).

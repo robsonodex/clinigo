@@ -3,7 +3,7 @@
 > **Finalidade deste documento:** Catálogo funcional completo, atualizado e objetivo de **todas** as funcionalidades reais em produção no **CliniGo**, organizado módulo por módulo e item por item.  
 > **Uso estratégico:** Documento de referência oficial para análise comparativa de mercado (benchmarking), evolução de roadmap e avaliação assistida por outras IAs.  
 > **Regra de manutenção:** Atualizado obrigatoriamente ao final de **toda** nova implantação, melhoria ou correção funcional (Protocolo Global de Execução CliniGo v6.0 — Seção 17).  
-> **Última atualização:** 01/12/2026
+> **Última atualização:** 06/12/2026
 
 ---
 
@@ -688,7 +688,7 @@
 #### 14.5 Sentinela 24/7 do Bot Clin e Recuperação de Leads Offline
 - **Status:** Em Produção (Exclusivo Super Admin)
 - **Perfis:** Exclusivo `SUPER_ADMIN`
-- **O que faz:** Monitora a conexão do Bot Clin no Railway a cada 5 minutos direto pelo servidor (`pg_cron`), realiza keep-alive e auto-cura automática em caso de desconexão, envia alertas urgentes fora do WhatsApp (E-mail SMTP, Push instantâneo no celular via `ntfy.sh`, Telegram e Webhook) com aviso automático de recuperação, e disponibiliza disparo imediato do Bot Clin para leads que enviaram mensagem durante períodos offline.
+- **O que faz:** Monitora a conexão do Bot Clin (`https://bot.clinigo.app` na Hetzner/Coolify) a cada 5 minutos direto pelo servidor (`pg_cron`), realiza keep-alive e auto-cura automática em caso de desconexão, envia alertas urgentes fora do WhatsApp (E-mail SMTP, Push instantâneo no celular via `ntfy.sh`, Telegram e Webhook) com aviso automático de recuperação, e disponibiliza disparo imediato do Bot Clin para leads que enviaram mensagem durante períodos offline.
 - **Valor competitivo:** Garante alta disponibilidade do canal comercial WhatsApp sem depender de verificação manual e impede perda de leads quentes.
 - **Acesso:** `/system-master-hub/clin-whatsapp`
 
@@ -705,6 +705,7 @@
 
 | Data | Módulo / Pilar | O que foi adicionado ou aprimorado |
 |---|---|---|
+| **06/12/2026** | Pilar 13 & Pilar 14 (Infraestrutura Própria Hetzner + Coolify + R2) | **Migração Completa para Infraestrutura Própria na Hetzner Cloud (`clinigo.app`, `db.clinigo.app`, `bot.clinigo.app`):** migrados integralmente o aplicativo Next.js 16 (standalone via GHCR), banco PostgreSQL 17.6 + Auth SMTP + Storage (`412` arquivos + `33` policies) + Edge Function TISS, Bot Clin WhatsApp (Node 22), todos os crons agendados e logs ao vivo para a VPS Hetzner gerenciada via Coolify (`https://coolify.clinigo.app`), com backup diário automatizado no Cloudflare R2 e hardening LGPD de 8 tabelas P0 sem nenhum impacto aos usuários. |
 | **02/12/2026** | Pilar 12 (Segurança, Lockdown de Clínicas e Auditoria de Logs de Login) | **Identificação Direta de Tentativa de Acesso em Clínica Bloqueada nos Logs (`/api/auth/login`):** enriquecidos os logs de bloqueio pré-auth e pós-auth de clínicas inativas/encerradas com `user`, `email`, `role` e `userId` sanitizados (sem senha, token ou dados de paciente), permitindo identificar imediatamente na Vercel quem tentou acessar. |
 | **01/12/2026** | Pilar 1 (Planos Terapêuticos — Aba Questionários / Folhas de Registro ABA) | **Ativação das Tabelas de Questionários e Folhas de Registro Clínico ABA:** aplicadas em produção as tabelas `therapeutic_plan_questionnaire_templates` e `therapeutic_plan_questionnaire_responses` com isolamento multi-tenant RLS, 6 índices de performance e `template_id TEXT` compatível com os 3 modelos padrão (Tentativas ABA, Linha de Base e Ensino Naturalista) e modelos customizados, eliminando o erro `PGRST205` (HTTP `500`). |
 | **01/12/2026** | Pilar 3 (Agenda e Encaixes em Horários de Falta `NO_SHOW`) | **Liberação de Encaixe em Horário de Falta (`NO_SHOW`) e Atendimento Concluído (`COMPLETED`):** alinhado o índice único parcial `appointments_doctor_id_appointment_date_appointment_time_key` no PostgreSQL com a regra da API de agendamentos, eliminando o erro `23505` (HTTP `409`) ao agendar outro paciente na vaga deixada por falta sem apagar o histórico de `NO_SHOW`. |
