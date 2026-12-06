@@ -6,7 +6,7 @@ const withPWA = require('@ducanh2912/next-pwa').default({
     skipWaiting: true,
     runtimeCaching: [
         {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/.*/i,
+            urlPattern: /^https:\/\/(?:.*\.supabase\.co|db\.clinigo\.app)\/rest\/v1\/.*/i,
             handler: 'NetworkFirst',
             options: {
                 cacheName: 'supabase-api',
@@ -43,6 +43,9 @@ const withPWA = require('@ducanh2912/next-pwa').default({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    // Standalone output para container Docker leve (Coolify / Hetzner) — 100% compatível com Vercel
+    output: 'standalone',
+
     // Enable React strict mode for better development experience
     reactStrictMode: true,
 
@@ -81,6 +84,12 @@ const nextConfig = {
             {
                 protocol: 'https',
                 hostname: '*.supabase.co',
+                port: '',
+                pathname: '/storage/v1/object/public/**',
+            },
+            {
+                protocol: 'https',
+                hostname: 'db.clinigo.app',
                 port: '',
                 pathname: '/storage/v1/object/public/**',
             },
