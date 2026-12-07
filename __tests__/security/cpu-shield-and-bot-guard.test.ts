@@ -1,6 +1,10 @@
 import fs from 'fs'
 import path from 'path'
-import { isBlockedScannerProbe, isValidPublicClinicSlug } from '@/lib/public/clinic-slug-guard'
+import {
+    isBlockedScannerProbe,
+    isSuspiciousServerActionHeader,
+    isValidPublicClinicSlug,
+} from '@/lib/public/clinic-slug-guard'
 
 const ROOT = process.cwd()
 
@@ -102,6 +106,19 @@ describe('Blindagem de Fluid Active CPU Vercel, Bot Guard e Remoção da Página
 
             for (const p of legitimatePaths) {
                 expect(isBlockedScannerProbe(p)).toBe(false)
+            }
+        })
+    })
+
+    describe('isSuspiciousServerActionHeader', () => {
+        it('bloqueia sondas Next-Action falsas (x, y, strings curtas ou não-hex) e libera hashes legítimos', () => {
+            expect(isSuspiciousServerActionHeader(null)).toBe(false)
+            expect(isSuspiciousServerActionHeader(undefined)).toBe(false)
+            expect(isSuspiciousServerActionHeader('7f3c9a12e4b0198a7c6d5e4f3a2b1c0d9e8f7a6b')).toBe(false)
+            expect(isSuspiciousServerActionHeader('00a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4')).toBe(false)
+
+            for (const bogus of ['x', 'y', '', '   ', 'test', '1234', 'next-action-exploit', 'g'.repeat(40)]) {
+                expect(isSuspiciousServerActionHeader(bogus)).toBe(true)
             }
         })
     })

@@ -16,7 +16,7 @@ import {
 } from '@/lib/constants/dashboard-rbac'
 import { verifySupabaseToken } from '@/lib/auth/verify-token'
 import { loggingFetch } from '@/lib/supabase-fetch'
-import { isBlockedScannerProbe } from '@/lib/public/clinic-slug-guard'
+import { isBlockedScannerProbe, isSuspiciousServerActionHeader } from '@/lib/public/clinic-slug-guard'
 import { getClinicBlockedRedirectPath, isClinicEffectivelyBlocked } from '@/lib/auth/clinic-lockdown'
 import { formatClinicAuditLabel, sanitizeAuditField } from '@/lib/utils/clinic-location'
 
@@ -301,7 +301,7 @@ export async function middleware(request: NextRequest) {
     // Bloqueia sondas automatizadas (.env, .php, .sql, wp-admin, xmlrpc, nuclei, etc.)
     // diretamente na borda com 404 cacheável.
     // ----------------------------------------
-    if (isBlockedScannerProbe(pathname)) {
+    if (isBlockedScannerProbe(pathname) || isSuspiciousServerActionHeader(request.headers.get('next-action'))) {
         return new NextResponse('Not Found', {
             status: 404,
             headers: {

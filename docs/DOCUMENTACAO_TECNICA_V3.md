@@ -10,6 +10,15 @@
 
 ## Módulos
 
+### [07/12/2026] - Bloqueio de Sondas `Next-Action` Falsas na Borda (`middleware.ts` + `clinic-slug-guard.ts`)
+- **Data**: 07/12/2026
+- **Escopo**: Global (`lib/public/clinic-slug-guard.ts`, `middleware.ts` e `__tests__/security/cpu-shield-and-bot-guard.test.ts`). Sem alterações em banco de dados ou fluxos de clínicas.
+- **Motivação**: Scanners automatizados da internet enviavam requisições `POST /` na madrugada com cabeçalhos falsos `Next-Action: x` / `y` (sondas RSC/CVE-2025-55182), gerando erros vermelhos falsos (`Failed to find Server Action "x"`) no painel Dozzle (`https://logs.clinigo.app`).
+- **Alterações**: criada função pura `isSuspiciousServerActionHeader` rejeitando cabeçalhos `next-action` fora do formato hexadecimal legítimo do Next.js (`^[a-f0-9]{32,128}$`) com `HTTP 404` diretamente no escudo do `middleware.ts`, mantendo 100% intactas as Server Actions legítimas.
+- **Como reverter**: `git revert <commit>` + rebuild/redeploy no Coolify.
+
+---
+
 ### [06/12/2026] - Logs de Auditoria 1-Linha por Clínica/UF no Dozzle (`[LOGIN]` e `[ACESSO]`) + Correção de Registro de Sessão Única (`active_sessions` RLS)
 - **Data**: 06/12/2026
 - **Escopo**: Global (`lib/utils/clinic-location.ts`, `app/api/auth/login/route.ts`, `app/api/auth/session/register/route.ts`, `middleware.ts` e `__tests__/security/clinic-lockdown-and-manual-unlock.test.ts`). Sem alterações em banco de dados ou RLS.

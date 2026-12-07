@@ -128,3 +128,17 @@ export function isBlockedScannerProbe(pathname: string): boolean {
     )
 }
 
+const VALID_SERVER_ACTION_ID_REGEX = /^[a-f0-9]{32,128}$/i
+
+/**
+ * Detecta cabeçalhos Next-Action malformados usados por robôs/scanners (ex.: Next-Action: x ou y)
+ * testando sondas RSC/CVE-2025-55182. Server Actions legítimas do Next.js sempre enviam hash hex >= 32 chars.
+ */
+export function isSuspiciousServerActionHeader(nextActionHeader: string | null | undefined): boolean {
+    if (nextActionHeader === null || nextActionHeader === undefined) {
+        return false
+    }
+    const trimmed = nextActionHeader.trim()
+    return !VALID_SERVER_ACTION_ID_REGEX.test(trimmed)
+}
+
