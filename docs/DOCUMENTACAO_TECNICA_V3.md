@@ -10,6 +10,16 @@
 
 ## Módulos
 
+### [07/12/2026] - Redesign do Quadro Interativo da Agenda Multidisciplinar na Home (`HeroStageSection.tsx` + `preview-home.css`)
+- **Data**: 07/12/2026
+- **Escopo**: Exclusivo quadro demonstrativo do Hero da Home (`components/preview-home/HeroStageSection.tsx` e tokens em `components/preview-home/preview-home.css`). Sem alterações em banco de dados, APIs ou demais seções da landing page.
+- **Alterações**:
+  - `components/preview-home/preview-home.css`: criados tokens clínicos semânticos sólidos por especialidade (`--ec-spec-aba-*`, `--ec-spec-psi-*`, `--ec-spec-fono-*`, `--ec-spec-mot-*`, `--ec-spec-sup-*`, `--ec-warn-*`) com contraste WCAG AA/AAA e zero gradientes.
+  - `components/preview-home/HeroStageSection.tsx`: evoluído o bloco `Agenda Multidisciplinar · Salas e Equipe` para o quadro `Mapa de Salas e Equipe` com topbar de alto contraste (`--ec-dark-band`), faixa de 4 indicadores operacionais, mapa de ocupação ao vivo de 5 salas físicas, filtros interativos por especialidade/sala (`min-h-[44px]` + estado vazio RBAC no Modo Sigilo), cartões com barra lateral por especialidade, avatares de iniciais da equipe e barra de inspeção clínica com meta PEI e guia TISS ao clicar em qualquer atendimento.
+- **Como reverter**: `git revert <commit>` + rebuild/redeploy no Coolify.
+
+---
+
 ### [07/12/2026] - Bloqueio de Sondas `Next-Action` Falsas na Borda (`middleware.ts` + `clinic-slug-guard.ts`)
 - **Data**: 07/12/2026
 - **Escopo**: Global (`lib/public/clinic-slug-guard.ts`, `middleware.ts` e `__tests__/security/cpu-shield-and-bot-guard.test.ts`). Sem alterações em banco de dados ou fluxos de clínicas.

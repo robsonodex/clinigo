@@ -3,7 +3,7 @@
 > **Finalidade deste documento:** Catálogo funcional completo, atualizado e objetivo de **todas** as funcionalidades reais em produção no **CliniGo**, organizado módulo por módulo e item por item.  
 > **Uso estratégico:** Documento de referência oficial para análise comparativa de mercado (benchmarking), evolução de roadmap e avaliação assistida por outras IAs.  
 > **Regra de manutenção:** Atualizado obrigatoriamente ao final de **toda** nova implantação, melhoria ou correção funcional (Protocolo Global de Execução CliniGo v6.0 — Seção 17).  
-> **Última atualização:** 06/12/2026
+> **Última atualização:** 07/12/2026
 
 ---
 
@@ -705,6 +705,7 @@
 
 | Data | Módulo / Pilar | O que foi adicionado ou aprimorado |
 |---|---|---|
+| **07/12/2026** | Pilar 11 (Home `clinigo.app` — Quadro Interativo `Agenda Multidisciplinar · Salas e Equipe`) | **Mapa Vivo de Salas e Equipe na Prévia da Home:** redesenhado o quadro interativo do Hero com paleta clínica sólida por especialidade (ABA/TO, Psicologia, Fonoaudiologia, Psicomotricidade e Supervisão), faixa de ocupação real das 5 salas terapêuticas, filtros por especialidade com estado vazio RBAC no Modo Sigilo, avatares da equipe em co-terapia e barra de inspeção clínica (meta PEI + guia TISS) ao selecionar qualquer atendimento. |
 | **06/12/2026** | Pilar 13 & Pilar 14 (Infraestrutura Própria Hetzner + Coolify + R2) | **Migração Completa para Infraestrutura Própria na Hetzner Cloud (`clinigo.app`, `db.clinigo.app`, `bot.clinigo.app`):** migrados integralmente o aplicativo Next.js 16 (standalone via GHCR), banco PostgreSQL 17.6 + Auth SMTP + Storage (`412` arquivos + `33` policies) + Edge Function TISS, Bot Clin WhatsApp (Node 22), todos os crons agendados e logs ao vivo para a VPS Hetzner gerenciada via Coolify (`https://coolify.clinigo.app`), com backup diário automatizado no Cloudflare R2 e hardening LGPD de 8 tabelas P0 sem nenhum impacto aos usuários. |
 | **02/12/2026** | Pilar 12 (Segurança, Lockdown de Clínicas e Auditoria de Logs de Login) | **Identificação Direta de Tentativa de Acesso em Clínica Bloqueada nos Logs (`/api/auth/login`):** enriquecidos os logs de bloqueio pré-auth e pós-auth de clínicas inativas/encerradas com `user`, `email`, `role` e `userId` sanitizados (sem senha, token ou dados de paciente), permitindo identificar imediatamente na Vercel quem tentou acessar. |
 | **01/12/2026** | Pilar 1 (Planos Terapêuticos — Aba Questionários / Folhas de Registro ABA) | **Ativação das Tabelas de Questionários e Folhas de Registro Clínico ABA:** aplicadas em produção as tabelas `therapeutic_plan_questionnaire_templates` e `therapeutic_plan_questionnaire_responses` com isolamento multi-tenant RLS, 6 índices de performance e `template_id TEXT` compatível com os 3 modelos padrão (Tentativas ABA, Linha de Base e Ensino Naturalista) e modelos customizados, eliminando o erro `PGRST205` (HTTP `500`). |
