@@ -42,6 +42,10 @@ jest.mock('@/lib/services/single-session', () => ({
 
 import { loggingFetch } from '@/lib/supabase-fetch'
 import { POST as loginPOST } from '@/app/api/auth/login/route'
+import {
+    formatNextAxiomConsoleCall,
+    isExpectedStorageFallbackNoise,
+} from '@/lib/utils/compact-log-formatter'
 
 describe('Resiliência contra 522/HTML do Supabase e falha em /api/auth/login', () => {
     const originalFetch = global.fetch
@@ -145,6 +149,116 @@ describe('Resiliência contra 522/HTML do Supabase e falha em /api/auth/login', 
         expect(res.status).toBe(400)
         expect(json.success).toBe(false)
         expect(json.error.code).toBe('INVALID_JSON')
+    })
+
+    it('compacta logs HTTP do next-axiom em 1 linha com nível INFO/WARN/ERROR por statusCode', () => {
+        const okLog = formatNextAxiomConsoleCall([
+            '\x1b[32m%s\x1b[0m - %s %o',
+            'info',
+            'GET /api/documents 200 in 73ms',
+            {
+                startTime: 1796669057525,
+                endTime: 1796669057598,
+                path: '/api/documents',
+                method: 'GET',
+                host: 'clinigo.app',
+                userAgent: 'Mozilla/5.0',
+                scheme: 'https',
+                ip: '179.160.114.21',
+                region: '',
+                details: undefined,
+                statusCode: 200,
+                durationMs: 73,
+            },
+        ])
+        expect(okLog).toEqual({
+            level: 'INFO',
+            line: 'INFO GET /api/documents 200 (73ms) | host=clinigo.app | ip=179.160.114.21',
+        })
+
+        const warnLog = formatNextAxiomConsoleCall([
+            '\x1b[32m%s\x1b[0m - %s %o',
+            'info',
+            'POST /api/auth/login 403 in 249ms',
+            {
+                path: '/api/auth/login',
+                method: 'POST',
+                host: 'clinigo.app',
+                ip: '200.217.28.226',
+                statusCode: 403,
+                durationMs: 249,
+            },
+        ])
+        expect(warnLog).toEqual({
+            level: 'WARN',
+            line: 'WARN POST /api/auth/login 403 (249ms) | host=clinigo.app | ip=200.217.28.226',
+        })
+
+        const errLog = formatNextAxiomConsoleCall([
+            '\x1b[31m%s\x1b[0m - %s %o',
+            'error',
+            'GET /api/appointments 500 in 812ms',
+            {
+                path: '/api/appointments',
+                method: 'GET',
+                host: 'clinigo.app',
+                ip: '179.160.114.21',
+                statusCode: 500,
+                durationMs: 812,
+            },
+        ])
+        expect(errLog).toEqual({
+            level: 'ERROR',
+            line: 'ERROR GET /api/appointments 500 (812ms) | host=clinigo.app | ip=179.160.114.21',
+        })
+
+        const supaErr = formatNextAxiomConsoleCall([
+            '\x1b[31m%s\x1b[0m - %s %o',
+            'error',
+            'supabase_error',
+            {
+                status: 500,
+                endpoint: 'https://db.clinigo.app/rest/v1/appointments',
+                code: 'PGRST116',
+                message: 'Falha ao consultar',
+            },
+        ])
+        expect(supaErr).toEqual({
+            level: 'ERROR',
+            line: 'ERROR [SUPABASE] 500 | code=PGRST116 | /rest/v1/appointments | Falha ao consultar',
+        })
+
+        // Chamada comum de console.log não é alterada
+        expect(formatNextAxiomConsoleCall(['INFO [LOGIN] clinica="Exemplo"'])).toBeNull()
+    })
+
+    it('ignora falso alarme NoSuchKey no fallback patient-documents sem ocultar erros reais', () => {
+        expect(
+            isExpectedStorageFallbackNoise(
+                'https://db.clinigo.app/storage/v1/object/sign/patient-documents/clinic/patient/doc.pdf',
+                400,
+                'NoSuchKey',
+                'Object not found'
+            )
+        ).toBe(true)
+
+        expect(
+            isExpectedStorageFallbackNoise(
+                'https://db.clinigo.app/rest/v1/patients',
+                400,
+                'PGRST205',
+                'Table not found'
+            )
+        ).toBe(false)
+
+        expect(
+            isExpectedStorageFallbackNoise(
+                'https://db.clinigo.app/storage/v1/object/sign/patient-documents/clinic/patient/doc.pdf',
+                500,
+                'InternalError',
+                'Storage down'
+            )
+        ).toBe(false)
     })
 })
 

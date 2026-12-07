@@ -1,4 +1,7 @@
 import { Logger } from 'next-axiom'
+import { installCompactLogFormatter, isExpectedStorageFallbackNoise } from '@/lib/utils/compact-log-formatter'
+
+installCompactLogFormatter()
 
 // Silencia ruído de falsos positivos do SDK GoTrue/Supabase em Edge (Middleware) e Node (Server)
 // quando sessões antigas são rotacionadas ou quando o gateway da Supabase oscila com 502/503/504 (AuthRetryableFetchError)
@@ -141,14 +144,16 @@ export const loggingFetch: typeof fetch = async (input, init) => {
         }
       }
 
-      const log = new Logger()
-      log.error('supabase_error', {
-        status: res.status,
-        endpoint, // sem query string
-        code,
-        message,
-      })
-      await log.flush()
+      if (!isExpectedStorageFallbackNoise(endpoint, res.status, code, message)) {
+        const log = new Logger()
+        log.error('supabase_error', {
+          status: res.status,
+          endpoint, // sem query string
+          code,
+          message,
+        })
+        await log.flush()
+      }
     }
   } catch {
     // o log nunca pode derrubar a requisição

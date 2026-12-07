@@ -10,6 +10,16 @@
 
 ## Módulos
 
+### [07/12/2026] - Compactação de Logs HTTP e Supabase em 1 Linha no Dozzle (`instrumentation.ts` + `compact-log-formatter.ts` + `supabase-fetch.ts`)
+- **Data**: 07/12/2026
+- **Escopo**: Global (`lib/utils/compact-log-formatter.ts`, `instrumentation.ts`, `lib/supabase-fetch.ts` e `__tests__/api/auth/resilience-522-loop.test.ts`). Sem alterações em banco de dados, rotas de API ou respostas HTTP.
+- **Alterações**:
+  - `lib/utils/compact-log-formatter.ts` + `instrumentation.ts`: compacta exclusivamente a saída `prettyPrint` de 15 linhas do `next-axiom` em **1 única linha limpa** (`INFO/WARN/ERROR <METHOD> <PATH> <STATUS> (<ms>) | host=... | ip=...`), classificando `2xx/3xx` como `INFO` (verde), `4xx` como `WARN` (amarelo) e `5xx` como `ERROR` (vermelho) para os filtros coloridos do Dozzle (`https://logs.clinigo.app`).
+  - `lib/supabase-fetch.ts`: compacta `supabase_error` em 1 linha (`ERROR [SUPABASE] <status> | code=... | <path> | <msg>`) e silencia o falso alarme `400 NoSuchKey` do probe de fallback Supabase Storage → Cloudflare R2 em `/storage/v1/object/sign/patient-documents/` (preservando 100% dos erros reais `4xx`/`5xx`).
+- **Como reverter**: `git revert <commit>` + rebuild/redeploy no Coolify.
+
+---
+
 ### [07/12/2026] - Redesign do Quadro Interativo da Agenda Multidisciplinar na Home (`HeroStageSection.tsx` + `preview-home.css`)
 - **Data**: 07/12/2026
 - **Escopo**: Exclusivo quadro demonstrativo do Hero da Home (`components/preview-home/HeroStageSection.tsx` e tokens em `components/preview-home/preview-home.css`). Sem alterações em banco de dados, APIs ou demais seções da landing page.
