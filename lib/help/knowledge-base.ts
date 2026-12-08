@@ -3432,6 +3432,65 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
         tags: ['dinheiro na mesa', 'sessoes sem guia', 'blindagem tea', 'xml iso-8859-1', 'epilogo md5', 'acato sem credito', 'retencao iss irrf', 'tabela 38', 'tuss terapias'],
         aliases: ['radar-receita-tiss', 'acato-sem-credito', 'blindagem-terapias-tiss', 'xml-ans-oficial'],
     },
+    {
+        id: 'avaliacoes-protocolos-denver-esdm',
+        anchor: 'avaliacoes-protocolos-denver-esdm',
+        module: 'terapia',
+        title: 'Avaliações Clínicas, Modelo Denver (ESDM) e Controle de Reavaliações',
+        subtitle: 'Aplique o Modelo Denver (4 níveis e 10 domínios), Fonoaudiologia, Psicologia, Psicopedagogia ou protocolos próprios em CSV com gráficos automáticos e alertas de reavaliação.',
+        objective: 'Substituir planilhas manuais de avaliação desenvolvimental por gráficos Radar e Barras Antes e Depois, controle automático de prazo de reavaliação (90 ou 180 dias) e promoção em 1 clique para metas do Plano Terapêutico.',
+        whenToUse: 'Na avaliação inicial (Linha de Base) de novos pacientes e em cada ciclo de reavaliação trimestral (12 semanas ESDM) ou semestral (convênios).',
+        estimatedMinutes: 4,
+        roles: ['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR'],
+        minPlan: 'Avançado',
+        route: '/dashboard/pacientes',
+        featureKey: 'session_plans',
+        prerequisites: [
+            'Perfil de corpo clínico (Profissional) ou Administrador da Clínica (aba oculta para Recepção e Financeiro por sigilo clínico).',
+        ],
+        steps: [
+            {
+                number: 1,
+                title: 'Abrir a aba Avaliações e Protocolos na Ficha do Paciente',
+                description: 'Acesse Pacientes, abra a ficha do paciente desejado e clique na aba Avaliações e Protocolos. Escolha um dos 4 protocolos nativos (Modelo Denver ESDM 4 Níveis, Fonoaudiologia, Psicologia ou Psicopedagogia) ou importe um checklist próprio da clínica via botão Protocolos / CSV.',
+                uiPathBadges: ['Pacientes', 'Ficha do Paciente', 'Avaliações e Protocolos', 'Nova Avaliação'],
+            },
+            {
+                number: 2,
+                title: 'Pontuar rapidamente (+, +/-, -, N/A) e programar a próxima reavaliação',
+                description: 'Na aba Checklist de Pontuação, selecione os níveis aplicáveis (ex.: Nível 1 a 4 no Denver), defina o ciclo de reavaliação (90 dias / 12 semanas ESDM ou 180 dias semestral) e pontue cada habilidade em 1 toque. Ao finalizar, clique em Concluir e Gerar Gráficos.',
+                uiPathBadges: ['Checklist de Pontuação', 'Ciclo de Reavaliação', 'Concluir e Gerar Gráficos'],
+            },
+            {
+                number: 3,
+                title: 'Comparar ciclos (Gráfico Radar + Barras), exportar PDF e promover metas',
+                description: 'No próximo ciclo, use Nova Reavaliação (Clonar) para atualizar apenas o que evoluiu e visualizar a sobreposição automática Antes e Depois no Gráfico Radar e nas Barras. Clique em Imprimir / PDF White-Label para laudo de convênio/família ou em Promover Metas (+/- e -) para enviar as habilidades prioritárias direto ao Plano Terapêutico.',
+                uiPathBadges: ['Nova Reavaliação (Clonar)', 'Gráficos e Evolução', 'Promover Metas (+/- e -)', 'Imprimir / PDF White-Label'],
+            },
+            {
+                number: 4,
+                title: 'Acompanhar alertas automáticos de prazo no Radar Operacional',
+                description: 'Sempre que um paciente estiver a 15 dias ou menos da reavaliação prevista (ou com reavaliação atrasada), o bloco Controle de Reavaliações Clínicas aparece automaticamente no Radar Operacional da tela inicial com quantos dias se passaram desde a última avaliação e botão direto Reavaliar.',
+                uiPathBadges: ['Dashboard', 'Radar Operacional', 'Controle de Reavaliações Clínicas', 'Reavaliar'],
+            },
+        ],
+        tips: [
+            'Habilidades pontuadas como Parcial (+/-) são listadas primeiro no modal Promover Metas por terem maior velocidade de aquisição no ciclo de 12 semanas.',
+            'Para checklists licenciados ou proprietários da clínica (ESDM completo, VB-MAPP, Portage), use Protocolos / CSV para importar em segundos mantendo todos os gráficos e alertas automáticos.',
+        ],
+        faqs: [
+            {
+                question: 'A recepção ou o financeiro conseguem visualizar os resultados das avaliações Denver ou Psicologia?',
+                answer: 'Não. A aba Avaliações e Protocolos e todas as APIs do módulo exigem perfil clínico ou administração, protegidas por RBAC no servidor e RLS no banco de dados.',
+            },
+            {
+                question: 'Como funciona o controle de quanto tempo o paciente está sem reavaliação?',
+                answer: 'A cada avaliação, o sistema registra a data aplicada e a próxima data prevista (90 ou 180 dias por padrão), exibindo automaticamente há quantos dias foi a última avaliação e destacando pacientes vencidos ou próximos no Radar Operacional.',
+            },
+        ],
+        tags: ['denver', 'esdm', 'avaliacao', 'reavaliacao', 'grafico radar', 'psicopedagogia', 'fonoaudiologia', 'psicologia', 'protocolo csv', 'metas pti'],
+        aliases: ['modelo-denver', 'esdm', 'reavaliacao-semestral', 'protocolos-avaliacao'],
+    },
 ];
 
 export function searchKnowledgeArticles(params: {

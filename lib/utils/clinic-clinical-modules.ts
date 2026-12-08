@@ -2,6 +2,7 @@ export type ClinicalSessionSpecialtyKey =
     | 'intervencao_precoce_aba'
     | 'psicologia'
     | 'fonoaudiologia'
+    | 'psicopedagogia'
     | 'terapia_ocupacional'
     | 'fisioterapia'
     | 'psicomotricidade'
@@ -29,6 +30,7 @@ export const ALL_CLINICAL_SESSION_SPECIALTIES: readonly ClinicalSessionSpecialty
     'intervencao_precoce_aba',
     'psicologia',
     'fonoaudiologia',
+    'psicopedagogia',
     'terapia_ocupacional',
     'fisioterapia',
     'psicomotricidade',
@@ -49,6 +51,11 @@ export const CLINICAL_SPECIALTY_OPTIONS: readonly ClinicalSpecialtyOption[] = [
         key: 'fonoaudiologia',
         label: 'Fonoaudiologia',
         summary: '99 objetivos · linguagem receptiva/expressiva, pragmática, fala, MO e CAA',
+    },
+    {
+        key: 'psicopedagogia',
+        label: 'Psicopedagogia',
+        summary: '20 objetivos · consciência fonológica, leitura, escrita, matemática e funções executivas',
     },
     {
         key: 'terapia_ocupacional',
@@ -171,3 +178,4 @@ export function extractClinicalModulesFromTheme(
     const raw = theme && typeof theme === 'object' ? theme.clinical_modules : undefined
     return normalizeClinicClinicalModules(raw, clinicId)
 }
+

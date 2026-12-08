@@ -10,12 +10,24 @@
 
 ## Módulos
 
+### [08/12/2026] - Motor de Avaliações Clínicas (Modelo Denver ESDM 4 Níveis, Fono, Psico, Psicopedagogia + CSV), Controle de Reavaliações e 7ª Especialidade Psicopedagogia
+- **Data**: 08/12/2026
+- **Escopo**: Global multi-tenant (`supabase/migrations/20261208143500_clinical_assessments_denver_esdm.sql`, `lib/assessments/*`, `lib/session-plans/templates/psicopedagogia.ts`, `lib/session-plans/registry.ts`, `lib/utils/clinic-clinical-modules.ts`, `components/session-plans/SessionPlansDropdown.tsx`, `app/api/clinical-assessments/protocols/*`, `app/api/patients/[id]/assessments/*`, `app/api/dashboard/operational-alerts/route.ts`, `components/assessments/*`, `components/dashboard/ClinicOperationalRadar.tsx`, `app/dashboard/(clinic)/pacientes/[id]/page.tsx`, `lib/help/knowledge-base.ts`, `__tests__/lib/clinical-assessments-denver.test.ts`).
+- **Alterações**:
+  - **Banco (DDL 100% aditivo com RLS):** criadas `clinical_assessment_protocols` e `patient_clinical_assessments` com políticas `cap_clinic_isolation` e `pca_clinic_isolation` (isolamento por `clinic_id` e restrição a `CLINIC_ADMIN`, `DOCTOR`, `SUPER_ADMIN`).
+  - **Catálogo e Motor de Cálculo (`lib/assessments/*`):** Modelo Denver (ESDM · 4 níveis de 12 a 48 meses × 10 domínios × 80 marcos clínicos autorais), Fonoaudiologia, Psicologia e Psicopedagogia + Construtor/Importador CSV de protocolos próprios da clínica, pontuação `+` / `+/-` / `-` / `N/A`, cálculo de `% Adquirido` e `% Em Emergência`, deltas Antes × Depois, cálculo automático de dias sem reavaliação e extração priorizada de candidatos a meta.
+  - **Interface Clínica e Radar:** nova aba `Avaliações e Protocolos` na Ficha 360º (protegida por `canSeeMedicalRecords`), gráficos Radar e Barras Comparativas (`Recharts`), impressão/PDF White-Label, clonagem de ciclo para reavaliação, promoção em 1 clique para `therapeutic_plan_goals` e bloco **Controle de Reavaliações Clínicas** no Radar Operacional.
+  - **Planos de Sessão (7ª especialidade):** adicionado template nativo de `Psicopedagogia` (5 categorias, 20 objetivos estruturados).
+- **Como reverter**: `git revert <commit>` + SQL reverso `DROP TABLE IF EXISTS public.patient_clinical_assessments CASCADE; DROP TABLE IF EXISTS public.clinical_assessment_protocols CASCADE;`.
+
+---
+
 ### [08/12/2026] - Correção de Conflito 440 do Bot Clin, Limite 10MB em Server Actions (`413`) e Cron Duplicado (`401`)
 - **Data**: 08/12/2026
 - **Escopo**: Global (`lib/whatsapp/service.ts`, `next.config.js`, `app/actions/white-label.ts`, `components/sidebar/clinic-logo-modal.tsx`, `app/dashboard/(clinic)/configuracoes/page.tsx`, `.github/workflows/billing-cron.yml` e `__tests__/lib/whatsapp-clin-bot-delegation.test.ts`). Sem alterações em banco de dados ou RLS.
 - **Alterações**:
   - `lib/whatsapp/service.ts`: movida a trava de bloqueio da sessão `clin-sales-bot` para o topo de `startBaileysSession` (eliminando o loop infinito de reconexão `440 conflict/replaced` contra o container dedicado `bot.clinigo.app`), delegados `sendWhatsAppMessage('clin-sales-bot', ...)` via HTTP `POST https://bot.clinigo.app/clin/send` e `checkInstanceStatus('clin-sales-bot')` via `GET /clin/status`, e pausada reconexão imediata em `DisconnectReason.connectionReplaced` (`440`) preservando credenciais no Storage.
-  - `next.config.js` + `app/actions/white-label.ts` + telas de logo (`clinic-logo-modal.tsx` e `configuracoes/page.tsx`): adicionado `experimental.serverActions.bodySizeLimit: '10mb'` para eliminar erros `413 Body exceeded 1 MB limit` no envio de logotipos de clínica, alinhando validação cliente e servidor para até `5MB`.
+  - `next.config.js` + `app/actions/white-label.ts` + telas de logo (`clinic-logo-modal.tsx` e `configuracoes/page.tsx`) + bucket `storage.buckets` (`clinic-assets`, migração `20261208105600_raise_clinic_assets_limit_5mb.sql`): adicionado `experimental.serverActions.bodySizeLimit: '10mb'` para eliminar erros `413 Body exceeded 1 MB limit` no envio de logotipos de clínica, alinhando validação cliente, servidor e Supabase Storage (`file_size_limit = 5242880`, incluindo `image/jpg`) para até `5MB`.
   - `.github/workflows/billing-cron.yml`: removido gatilho `schedule` redundante (que disparava `WARN 401` a cada 10 min de runners Azure), mantendo execução automática exclusivamente na Scheduled Task `clinigo-billing-send-scheduled` do Coolify na Hetzner e `workflow_dispatch` manual.
 - **Como reverter**: `git revert <commit>` + rebuild/redeploy no Coolify.
 

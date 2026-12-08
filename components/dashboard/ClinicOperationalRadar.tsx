@@ -14,6 +14,7 @@ import {
     RefreshCw,
     CheckCircle2,
     HeartHandshake,
+    CalendarClock,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -40,6 +41,9 @@ export function ClinicOperationalRadar() {
     const cardAlerts: any[] = Array.isArray(data.insurance_card_alerts) ? data.insurance_card_alerts : []
     const familyChurnAlerts: any[] = Array.isArray(data.family_churn_alerts)
         ? data.family_churn_alerts
+        : []
+    const reassessmentAlerts: any[] = Array.isArray(data.reassessment_alerts)
+        ? data.reassessment_alerts
         : []
 
     return (
@@ -185,6 +189,53 @@ export function ClinicOperationalRadar() {
                         </Button>
                     </div>
                 </div>
+
+                {/* Alerta de Reavaliações Clínicas (Denver/ESDM, Fono, Psico, Psicopedagogia) */}
+                {reassessmentAlerts.length > 0 && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-amber-950 flex items-center gap-1.5">
+                                <CalendarClock className="w-4 h-4 text-[#155E4B]" />
+                                Controle de Reavaliações Clínicas ({reassessmentAlerts.length})
+                            </p>
+                            <Badge variant="outline" className="bg-white border-amber-200 text-amber-900 text-[10px]">
+                                Vencidas ou nos próximos 15 dias
+                            </Badge>
+                        </div>
+                        <div className="space-y-1.5">
+                            {reassessmentAlerts.map((alert: any) => (
+                                <div
+                                    key={alert.assessment_id}
+                                    className="rounded-md border border-amber-200/80 bg-white px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                                >
+                                    <div className="min-w-0">
+                                        <span className="font-semibold text-foreground mr-2">
+                                            {alert.patient_name}
+                                        </span>
+                                        <Badge
+                                            variant="outline"
+                                            className={
+                                                alert.status === 'atrasada'
+                                                    ? 'bg-rose-50 text-rose-800 border-rose-200 text-[10px]'
+                                                    : 'bg-amber-50 text-amber-900 border-amber-200 text-[10px]'
+                                            }
+                                        >
+                                            {alert.label}
+                                        </Badge>
+                                        <p className="text-[11px] text-slate-600 mt-0.5 truncate">
+                                            {alert.protocol_name} · Última avaliação há {alert.days_since_last} dia(s) · Prevista: {String(alert.next_reassessment_date || '').split('-').reverse().join('/')}
+                                        </p>
+                                    </div>
+                                    <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-[11px] shrink-0">
+                                        <Link href={`/dashboard/pacientes/${alert.patient_id}?tab=assessments`}>
+                                            Reavaliar
+                                        </Link>
+                                    </Button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {/* Alerta Silencioso Anti-Churn — Termômetro da Família (confiança <= 2/5) */}
                 {familyChurnAlerts.length > 0 && (

@@ -3,7 +3,7 @@
 > **Finalidade deste documento:** Catálogo funcional completo, atualizado e objetivo de **todas** as funcionalidades reais em produção no **CliniGo**, organizado módulo por módulo e item por item.  
 > **Uso estratégico:** Documento de referência oficial para análise comparativa de mercado (benchmarking), evolução de roadmap e avaliação assistida por outras IAs.  
 > **Regra de manutenção:** Atualizado obrigatoriamente ao final de **toda** nova implantação, melhoria ou correção funcional (Protocolo Global de Execução CliniGo v6.0 — Seção 17).  
-> **Última atualização:** 07/12/2026
+> **Última atualização:** 08/12/2026
 
 ---
 
@@ -29,7 +29,7 @@
 
 | Pilar | Foco Principal | Funcionalidades-Chave |
 |---|---|---|
-| **1. Núcleo Clínico, PEI, ABA & Psicomotricidade** | Evolução, protocolos e dados clínicos | 6 especialidades (456+ objetivos), Modo Tatame DTT/NET, curvas de aprendizagem, domínio automático, Biblioteca Visual 55 objetivos A–K + PDF, Relatório Renovação 1-clique |
+| **1. Núcleo Clínico, PEI, ABA, Denver (ESDM) & Psicomotricidade** | Evolução, avaliações e dados clínicos | 7 especialidades (476+ objetivos incl. Psicopedagogia), **Avaliações & Protocolos (Modelo Denver ESDM 4 Níveis + Fono/Psico/Psicopedagogia + CSV)** com gráficos Radar/Barras e alerta de reavaliação, Modo Tatame DTT/NET, curvas ABA, Biblioteca 55 objetivos A–K, Relatório Renovação 1-clique |
 | **2. Experiência da Família, Escola & Paciente** | Engajamento e transparência LGPD | CliniGo Família sem app/senha, atividades em casa com confirmação dos pais, retorno estruturado ao prontuário, link Escola/Neuropediatra, Portal do Paciente |
 | **3. Agenda, Recorrência, Co-Terapia & Teleconsulta** | Gestão do tempo clínico | Agenda geral e individual, séries recorrentes, co-terapia simultânea, controle de faltas/reposições/pacotes, sala virtual + sala instantânea |
 | **4. Recepção, Totem, Biometria Facial & Painel TV** | Experiência presencial e prova de presença | Check-in por biometria facial e QR Code, fluxo 4 ou 2 etapas configurável, alternância Particular/Convênio, Totem, Painel de TV |
@@ -705,6 +705,7 @@
 
 | Data | Módulo / Pilar | O que foi adicionado ou aprimorado |
 |---|---|---|
+| **08/12/2026** | Pilar 1 & Pilar 8 (Ficha 360º `Avaliações e Protocolos`, Planos de Sessão `Psicopedagogia` e Radar Operacional) | **Motor de Avaliações Clínicas (Modelo Denver ESDM 4 Níveis × 10 Domínios + Fono/Psico/Psicopedagogia + Importador CSV) & Controle de Reavaliações:** lançada aba clínica protegida por RBAC e RLS multi-tenant com pontuação rápida (`+`, `+/-`, `-`, `N/A`), gráficos Radar e Barras comparando Linha de Base × Reavaliações, clonagem de ciclo, promoção em 1 clique para metas do Plano Terapêutico, PDF White-Label, alerta automático de dias sem reavaliação (90/180d) no Radar Operacional e 7ª especialidade nativa `Psicopedagogia` nos Planos de Sessão. |
 | **07/12/2026** | Pilar 11 (Home `clinigo.app` — Quadro Interativo `Agenda Multidisciplinar · Salas e Equipe`) | **Mapa Vivo de Salas e Equipe na Prévia da Home:** redesenhado o quadro interativo do Hero com paleta clínica sólida por especialidade (ABA/TO, Psicologia, Fonoaudiologia, Psicomotricidade e Supervisão), faixa de ocupação real das 5 salas terapêuticas, filtros por especialidade com estado vazio RBAC no Modo Sigilo, avatares da equipe em co-terapia e barra de inspeção clínica (meta PEI + guia TISS) ao selecionar qualquer atendimento. |
 | **06/12/2026** | Pilar 13 & Pilar 14 (Infraestrutura Própria Hetzner + Coolify + R2) | **Migração Completa para Infraestrutura Própria na Hetzner Cloud (`clinigo.app`, `db.clinigo.app`, `bot.clinigo.app`):** migrados integralmente o aplicativo Next.js 16 (standalone via GHCR), banco PostgreSQL 17.6 + Auth SMTP + Storage (`412` arquivos + `33` policies) + Edge Function TISS, Bot Clin WhatsApp (Node 22), todos os crons agendados e logs ao vivo para a VPS Hetzner gerenciada via Coolify (`https://coolify.clinigo.app`), com backup diário automatizado no Cloudflare R2 e hardening LGPD de 8 tabelas P0 sem nenhum impacto aos usuários. |
 | **02/12/2026** | Pilar 12 (Segurança, Lockdown de Clínicas e Auditoria de Logs de Login) | **Identificação Direta de Tentativa de Acesso em Clínica Bloqueada nos Logs (`/api/auth/login`):** enriquecidos os logs de bloqueio pré-auth e pós-auth de clínicas inativas/encerradas com `user`, `email`, `role` e `userId` sanitizados (sem senha, token ou dados de paciente), permitindo identificar imediatamente na Vercel quem tentou acessar. |

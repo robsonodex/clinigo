@@ -262,7 +262,26 @@ export function SessionPlansDropdown({
                         </DropdownMenuItem>
                     )}
 
-                    {/* 6. Terapia Ocupacional */}
+                    {/* 6. Psicopedagogia */}
+                    {specialties.includes('psicopedagogia') && (
+                        <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
+                            <Link
+                                href={patientId ? `/dashboard/pacientes/${patientId}/planos-sessao/psicopedagogia` : '#'}
+                                onClick={(e) => handleSpecialtyClick(e, 'psicopedagogia')}
+                                className="flex items-start gap-2.5"
+                            >
+                                <GraduationCap className="w-4 h-4 text-sky-600 mt-0.5 shrink-0" />
+                                <div>
+                                    <p className="font-medium text-xs text-foreground">Psicopedagogia</p>
+                                    <p className="text-[10px] text-muted-foreground">
+                                        Leitura, Escrita, Matemática e Funções Executivas
+                                    </p>
+                                </div>
+                            </Link>
+                        </DropdownMenuItem>
+                    )}
+
+                    {/* 7. Terapia Ocupacional */}
                     {specialties.includes('terapia_ocupacional') && (
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link

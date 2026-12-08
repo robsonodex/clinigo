@@ -46,6 +46,7 @@ import {
     Layers,
     Copy,
     Check,
+    ClipboardCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -65,6 +66,7 @@ import { PatientDocuments } from '@/components/patients/PatientDocuments';
 import { PatientEvolutions } from '@/components/patients/PatientEvolutions';
 import { PatientReimbursement } from '@/components/patients/PatientReimbursement';
 import { PatientSignaturesTab } from '@/components/patients/PatientSignaturesTab';
+import { PatientAssessmentsTab } from '@/components/assessments/PatientAssessmentsTab';
 
 interface Patient {
     id: string;
@@ -180,7 +182,7 @@ export default function PatientDetailsPage() {
     // Sanitiza aba ativa caso o perfil não possua permissão para a aba informada via URL
     useEffect(() => {
         if (!effectiveRole) return;
-        if (activeTab === 'evolutions' && !canSeeMedicalRecords) {
+        if ((activeTab === 'evolutions' || activeTab === 'assessments') && !canSeeMedicalRecords) {
             setActiveTab('info');
         } else if ((activeTab === 'signatures' || activeTab === 'contracts') && !canSeeContracts) {
             setActiveTab('info');
@@ -1023,6 +1025,12 @@ export default function PatientDetailsPage() {
                             Evoluções
                         </TabsTrigger>
                     )}
+                    {canSeeMedicalRecords && (
+                        <TabsTrigger value="assessments" className="gap-2">
+                            <ClipboardCheck className="w-4 h-4 text-[#155E4B]" />
+                            Avaliações e Protocolos
+                        </TabsTrigger>
+                    )}
                     {canSeeMedicalRecords && hasPsicomotricidade && (
                         <TabsTrigger 
                             value="psicomotricidade" 
@@ -1650,6 +1658,17 @@ export default function PatientDetailsPage() {
                 {canSeeMedicalRecords && (
                     <TabsContent value="evolutions">
                         <PatientEvolutions patientId={patientId} />
+                    </TabsContent>
+                )}
+
+                {/* Tab: Avaliações e Protocolos (Denver/ESDM, Fono, Psico, Psicopedagogia e CSV) */}
+                {canSeeMedicalRecords && (
+                    <TabsContent value="assessments">
+                        <PatientAssessmentsTab
+                            patientId={patientId}
+                            patientName={typeof patient.full_name === 'string' ? patient.full_name : 'Paciente'}
+                            clinicName={clinic?.name}
+                        />
                     </TabsContent>
                 )}
 

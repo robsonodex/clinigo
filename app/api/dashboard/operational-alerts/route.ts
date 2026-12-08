@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 import { decodeFamilyFeedback } from '@/lib/family-portal/feedback-codec'
+import { computeReassessmentStatus } from '@/lib/assessments/scoring'
 
 export const dynamic = 'force-dynamic'
 
@@ -211,6 +212,65 @@ export async function GET() {
         }
         const familyChurnAlerts = Array.from(familyAlertsMap.values()).slice(0, 10)
 
+        // 4. Semáforo de Reavaliações Clínicas (Denver/ESDM, Fono, Psico, Psicopedagogia) — exclusivo para gestores clínicos (nunca expor sigilo à recepção)
+        let reassessmentAlerts: Array<{
+            assessment_id: string
+            patient_id: string
+            patient_name: string
+            protocol_name: string
+            assessment_date: string
+            next_reassessment_date: string
+            days_since_last: number
+            days_until_next: number | null
+            status: 'atrasada' | 'vence_em_breve'
+            label: string
+        }> = []
+
+        if (role === 'CLINIC_ADMIN' || role === 'SUPER_ADMIN') {
+            try {
+                const { data: recentAssessments } = await serviceClient
+                    .from('patient_clinical_assessments')
+                    .select('id, patient_id, protocol_key, protocol_name, assessment_date, next_reassessment_date, cycle_number, patients:patient_id(full_name)')
+                    .eq('clinic_id', clinicId)
+                    .not('next_reassessment_date', 'is', null)
+                    .order('assessment_date', { ascending: false })
+                    .order('cycle_number', { ascending: false })
+                    .limit(300)
+
+                const latestPerPatientProtocol = new Map<string, any>()
+                for (const row of Array.isArray(recentAssessments) ? recentAssessments : []) {
+                    const key = `${row.patient_id}__${row.protocol_key}`
+                    if (!latestPerPatientProtocol.has(key)) {
+                        latestPerPatientProtocol.set(key, row)
+                    }
+                }
+
+                for (const row of latestPerPatientProtocol.values()) {
+                    const statusInfo = computeReassessmentStatus(row.assessment_date, row.next_reassessment_date)
+                    if (statusInfo.status === 'atrasada' || statusInfo.status === 'vence_em_breve') {
+                        const pat = Array.isArray(row.patients) ? row.patients[0] : row.patients
+                        reassessmentAlerts.push({
+                            assessment_id: row.id,
+                            patient_id: row.patient_id,
+                            patient_name: pat?.full_name || 'Paciente',
+                            protocol_name: row.protocol_name,
+                            assessment_date: row.assessment_date,
+                            next_reassessment_date: row.next_reassessment_date,
+                            days_since_last: statusInfo.daysSinceLast,
+                            days_until_next: statusInfo.daysUntilNext,
+                            status: statusInfo.status,
+                            label: statusInfo.label,
+                        })
+                    }
+                }
+
+                reassessmentAlerts.sort((a, b) => (a.days_until_next ?? 999) - (b.days_until_next ?? 999))
+                reassessmentAlerts = reassessmentAlerts.slice(0, 15)
+            } catch (reassessErr) {
+                console.warn('[DASHBOARD-OPERATIONAL-ALERTS] Aviso ao carregar alertas de reavaliacao:', reassessErr)
+            }
+        }
+
         return NextResponse.json({
             success: true,
             data: {
@@ -221,6 +281,8 @@ export async function GET() {
                 waiting_list_active_count: waitingListCount || 0,
                 family_churn_alerts_count: familyChurnAlerts.length,
                 family_churn_alerts: familyChurnAlerts,
+                reassessment_alerts_count: reassessmentAlerts.length,
+                reassessment_alerts: reassessmentAlerts,
                 updated_at: new Date().toISOString(),
             },
         })
