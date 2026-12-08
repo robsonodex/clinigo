@@ -10,6 +10,16 @@
 
 ## Módulos
 
+### [08/12/2026] - Hierarquia Visual Premium no Modal de Novo Agendamento Manual (`ManualAppointmentModal.tsx`)
+- **Data**: 08/12/2026
+- **Escopo**: Global (`components/appointments/ManualAppointmentModal.tsx`). Sem alterações em banco de dados, APIs ou fluxos de persistência.
+- **Alterações**:
+  - Reorganizado o passo inicial (`step === 'search'`) colocando o card **Agendar Paciente** em primeiro plano no topo do modal (com badge da data/horário selecionado na agenda, campo de busca de paciente e atalho `+ Novo paciente`).
+  - Preservadas integralmente as 3 opções complementares (**Mentoria Clínica / Formação Técnica** com *Agendar Mentoria* e *Recorrente*, **Supervisão Técnica / Clínica** e **Bloqueio de Agenda / Ausência**) abaixo de um divisor claro (`Outras ações na agenda`), com visual sóbrio SaaS Healthtech, alvos de toque compatíveis com PWA/mobile e botão explícito `Cancelar`.
+- **Como reverter**: `git revert <commit>`.
+
+---
+
 ### [08/12/2026] - Motor de Avaliações Clínicas (Modelo Denver ESDM 4 Níveis, Fono, Psico, Psicopedagogia + CSV), Controle de Reavaliações e 7ª Especialidade Psicopedagogia
 - **Data**: 08/12/2026
 - **Escopo**: Global multi-tenant (`supabase/migrations/20261208143500_clinical_assessments_denver_esdm.sql`, `lib/assessments/*`, `lib/session-plans/templates/psicopedagogia.ts`, `lib/session-plans/registry.ts`, `lib/utils/clinic-clinical-modules.ts`, `components/session-plans/SessionPlansDropdown.tsx`, `app/api/clinical-assessments/protocols/*`, `app/api/patients/[id]/assessments/*`, `app/api/dashboard/operational-alerts/route.ts`, `components/assessments/*`, `components/dashboard/ClinicOperationalRadar.tsx`, `app/dashboard/(clinic)/pacientes/[id]/page.tsx`, `lib/help/knowledge-base.ts`, `__tests__/lib/clinical-assessments-denver.test.ts`).

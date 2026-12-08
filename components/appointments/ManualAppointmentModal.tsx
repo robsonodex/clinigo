@@ -46,6 +46,7 @@ import {
     Repeat,
     CheckCircle2,
     Lock,
+    Plus,
 } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { PatientSearchCombobox, type PatientSearchResult } from './PatientSearchCombobox'
@@ -792,137 +793,216 @@ export function ManualAppointmentModal({
 
                     {/* Step: Patient Search */}
                     {step === 'search' && (
-                        <div className="space-y-4">
-                            {/* Banner de Mentoria / Formacao */}
-                            <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="flex items-center gap-2.5">
-                                    <BookOpen className="h-5 w-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                                    <div>
-                                        <p className="text-xs font-semibold text-emerald-950 dark:text-emerald-200">
-                                            Mentoria Clínica / Formação Técnica
-                                        </p>
-                                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                                            Sessão formativa ou mentoria técnica (sem vínculo com paciente nem prontuário clínico).
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-9 min-h-[44px] sm:min-h-[36px] text-xs font-semibold border-emerald-300 text-emerald-800 hover:bg-emerald-100/60 dark:text-emerald-300"
-                                        onClick={() => {
-                                            if (selectedDoctorId) {
-                                                setValue('doctor_id', selectedDoctorId)
-                                            } else if (doctors && doctors.length > 0) {
-                                                setValue('doctor_id', doctors[0].id)
-                                            }
-                                            setValue('event_category', 'student')
-                                            setValue('is_recurring', false)
-                                            setStep('form')
-                                        }}
-                                    >
-                                        Agendar Mentoria
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        className="h-9 min-h-[44px] sm:min-h-[36px] text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1.5"
-                                        onClick={() => {
-                                            if (selectedDoctorId) {
-                                                setValue('doctor_id', selectedDoctorId)
-                                            } else if (doctors && doctors.length > 0) {
-                                                setValue('doctor_id', doctors[0].id)
-                                            }
-                                            setValue('event_category', 'student')
-                                            setValue('is_recurring', true)
-                                            setStep('form')
-                                        }}
-                                    >
-                                        <Repeat className="h-3.5 w-3.5" />
-                                        Agendar Recorrente
-                                    </Button>
-                                </div>
-                            </div>
-
-                            {doctors?.some(d => d.allows_supervision) && (
-                                <div className="p-3.5 bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-900/50 rounded-xl flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2.5">
-                                        <GraduationCap className="h-5 w-5 text-indigo-700 dark:text-indigo-400 shrink-0" />
-                                        <div>
-                                            <p className="text-xs font-semibold text-indigo-950 dark:text-indigo-200">
-                                                Supervisão Técnica / Clínica
+                        <div className="space-y-5">
+                            {/* Fluxo Principal: Agendamento Manual de Paciente */}
+                            <div className="rounded-xl border border-emerald-200/90 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3.5">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div className="flex items-start gap-2.5 min-w-0">
+                                        <div className="h-9 w-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                                            <User className="h-4 w-4" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                                Agendar Paciente
                                             </p>
-                                            <p className="text-[11px] text-indigo-700 dark:text-indigo-400">
-                                                Reunião técnica ou mentoria interna entre terapeutas (sem paciente).
+                                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                                                Selecione o paciente abaixo para prosseguir com o agendamento normalmente.
                                             </p>
                                         </div>
                                     </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-8 text-xs font-semibold border-indigo-300 text-indigo-800 hover:bg-indigo-100/60 dark:text-indigo-300 shrink-0"
-                                        onClick={() => {
-                                            const supervisor = (selectedDoctorId && doctors.find(d => d.id === selectedDoctorId && d.allows_supervision)) || doctors.find(d => d.allows_supervision)
-                                            if (supervisor) {
-                                                setValue('doctor_id', supervisor.id)
-                                            }
-                                            setValue('event_category', 'supervision')
-                                            setStep('form')
-                                        }}
-                                    >
-                                        Registrar Supervisão
-                                    </Button>
+                                    {(appointmentDate || appointmentTime) && (
+                                        <div className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0 tabular-nums">
+                                            <Calendar className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
+                                            <span>
+                                                {appointmentDate
+                                                    ? (() => {
+                                                        const d = new Date(appointmentDate + 'T00:00:00')
+                                                        return isNaN(d.getTime()) ? appointmentDate : format(d, 'dd/MM/yyyy', { locale: ptBR })
+                                                    })()
+                                                    : ''}
+                                                {appointmentTime ? ` · ${appointmentTime.slice(0, 5)}` : ''}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
-                            )}
 
-                            {onOpenBlockSchedule && (
-                                <div className="p-3 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 rounded-xl flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2.5">
-                                        <Lock className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
-                                        <div>
-                                            <p className="text-xs font-semibold text-amber-950 dark:text-amber-200">
-                                                Bloqueio de Agenda / Ausência
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                        Paciente
+                                    </Label>
+                                    <PatientSearchCombobox
+                                        onSelect={handlePatientSelect}
+                                        onCreateNew={handleCreateNewPatient}
+                                    />
+                                    <div className="flex items-center justify-between pt-0.5">
+                                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                            Digite nome, CPF ou telefone para localizar o cadastro.
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-8 px-2 text-xs font-medium text-emerald-800 hover:text-emerald-900 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50 gap-1 shrink-0"
+                                            onClick={handleCreateNewPatient}
+                                        >
+                                            <Plus className="h-3.5 w-3.5" />
+                                            Novo paciente
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {selectedPatient && (
+                                    <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50 rounded-lg">
+                                        <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">{selectedPatient.full_name}</p>
+                                        <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                                            {selectedPatient.cpf || selectedPatient.phone}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Divisor claro para compromissos sem paciente */}
+                            <div className="relative flex items-center">
+                                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+                                <span className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                    Outras ações na agenda
+                                </span>
+                                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+                            </div>
+
+                            {/* Opções secundárias de gestão da agenda (mantendo todas as funções e descrições) */}
+                            <div className="space-y-2.5">
+                                {/* Mentoria / Formação */}
+                                <div className="p-3.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-300/80 dark:hover:border-emerald-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="flex items-start gap-3 min-w-0">
+                                        <div className="h-9 w-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                            <BookOpen className="h-4 w-4" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                                Mentoria Clínica / Formação Técnica
                                             </p>
-                                            <p className="text-[11px] text-amber-700 dark:text-amber-400">
-                                                Reunião com pais, supervisão, ausência ou compromisso interno.
+                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                                Sessão formativa ou mentoria técnica (sem vínculo com paciente nem prontuário clínico).
                                             </p>
                                         </div>
                                     </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-8 text-xs font-semibold border-amber-300 text-amber-800 hover:bg-amber-100/60 dark:text-amber-300 shrink-0 gap-1"
-                                        onClick={onOpenBlockSchedule}
-                                    >
-                                        <Lock className="w-3.5 h-3.5 text-amber-600" />
-                                        Bloquear Horário
-                                    </Button>
+                                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="min-h-[40px] sm:min-h-[34px] text-xs font-medium border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                                            onClick={() => {
+                                                if (selectedDoctorId) {
+                                                    setValue('doctor_id', selectedDoctorId)
+                                                } else if (doctors && doctors.length > 0) {
+                                                    setValue('doctor_id', doctors[0].id)
+                                                }
+                                                setValue('event_category', 'student')
+                                                setValue('is_recurring', false)
+                                                setStep('form')
+                                            }}
+                                        >
+                                            Agendar Mentoria
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="min-h-[40px] sm:min-h-[34px] text-xs font-medium border-emerald-300 bg-emerald-50/50 text-emerald-800 hover:bg-emerald-100/70 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 flex items-center gap-1.5"
+                                            onClick={() => {
+                                                if (selectedDoctorId) {
+                                                    setValue('doctor_id', selectedDoctorId)
+                                                } else if (doctors && doctors.length > 0) {
+                                                    setValue('doctor_id', doctors[0].id)
+                                                }
+                                                setValue('event_category', 'student')
+                                                setValue('is_recurring', true)
+                                                setStep('form')
+                                            }}
+                                        >
+                                            <Repeat className="h-3.5 w-3.5" />
+                                            Recorrente
+                                        </Button>
+                                    </div>
                                 </div>
-                            )}
 
-                            <div className="space-y-2">
-                                <Label className="flex items-center gap-2">
-                                    <User className="h-4 w-4" />
-                                    Paciente
-                                </Label>
-                                <PatientSearchCombobox
-                                    onSelect={handlePatientSelect}
-                                    onCreateNew={handleCreateNewPatient}
-                                />
+                                {doctors?.some(d => d.allows_supervision) && (
+                                    <div className="p-3.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-300/80 dark:hover:border-indigo-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="flex items-start gap-3 min-w-0">
+                                            <div className="h-9 w-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-900/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                                <GraduationCap className="h-4 w-4" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                                    Supervisão Técnica / Clínica
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                                    Reunião técnica ou mentoria interna entre terapeutas (sem paciente).
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="min-h-[40px] sm:min-h-[34px] text-xs font-medium border-indigo-200 bg-indigo-50/40 text-indigo-800 hover:bg-indigo-100/60 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 shrink-0"
+                                            onClick={() => {
+                                                const supervisor = (selectedDoctorId && doctors.find(d => d.id === selectedDoctorId && d.allows_supervision)) || doctors.find(d => d.allows_supervision)
+                                                if (supervisor) {
+                                                    setValue('doctor_id', supervisor.id)
+                                                }
+                                                setValue('event_category', 'supervision')
+                                                setStep('form')
+                                            }}
+                                        >
+                                            Registrar Supervisão
+                                        </Button>
+                                    </div>
+                                )}
+
+                                {onOpenBlockSchedule && (
+                                    <div className="p-3.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-amber-300/80 dark:hover:border-amber-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="flex items-start gap-3 min-w-0">
+                                            <div className="h-9 w-9 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-900/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                                <Lock className="h-4 w-4" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                                    Bloqueio de Agenda / Ausência
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                                    Reunião com pais, supervisão, ausência ou compromisso interno.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="min-h-[40px] sm:min-h-[34px] text-xs font-medium border-amber-200 bg-amber-50/40 text-amber-800 hover:bg-amber-100/60 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 shrink-0 gap-1.5"
+                                            onClick={onOpenBlockSchedule}
+                                        >
+                                            <Lock className="w-3.5 h-3.5" />
+                                            Bloquear Horário
+                                        </Button>
+                                    </div>
+                                )}
                             </div>
 
-                            {selectedPatient && (
-                                <div className="p-4 bg-green-50 rounded-lg">
-                                    <p className="font-medium text-green-800">{selectedPatient.full_name}</p>
-                                    <p className="text-sm text-green-600">
-                                        {selectedPatient.cpf || selectedPatient.phone}
-                                    </p>
-                                </div>
-                            )}
+                            {/* Rodapé com saída explícita */}
+                            <div className="flex justify-end pt-1">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="min-h-[40px] sm:min-h-[34px] text-xs text-slate-500 hover:text-slate-700"
+                                    onClick={handleClose}
+                                >
+                                    Cancelar
+                                </Button>
+                            </div>
                         </div>
                     )}
 
