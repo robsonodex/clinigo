@@ -10,6 +10,17 @@
 
 ## Módulos
 
+### [08/12/2026] - Correção de Travamento no Cadastro de Biometria Facial (`FaceEnrollment.tsx`)
+- **Data**: 08/12/2026
+- **Escopo**: Global (`components/face-recognition/FaceEnrollment.tsx`). Sem alterações em banco de dados, `middleware.ts` ou `next.config.js`.
+- **Alterações**:
+  - Implementado loader singleton (`loadFaceModelsOnce`) com pré-carregamento imediato ao abrir o modal (etapa LGPD), eliminando o download duplicado concorrente de ~25 MB que ocorria ao avançar `person_info -> frontal`.
+  - Removida a tela bloqueante de loading com classe inválida `border-3` (spinner invisível): a câmera abre imediatamente ao entrar na captura, exibindo barra de progresso real (`1/3`, `2/3`, `3/3`) e timeout de segurança de 45s com retry (`Tentar Novamente`).
+  - Adicionados `audio={false}`, tratamento explícito de `onUserMediaError` (permissão negada, câmera em uso por videochamada, dispositivo ausente) e botão `Tentar abrir câmera novamente`.
+- **Como reverter**: `git revert <commit>`.
+
+---
+
 ### [08/12/2026] - Hierarquia Visual Premium no Modal de Novo Agendamento Manual (`ManualAppointmentModal.tsx`)
 - **Data**: 08/12/2026
 - **Escopo**: Global (`components/appointments/ManualAppointmentModal.tsx`). Sem alterações em banco de dados, APIs ou fluxos de persistência.
