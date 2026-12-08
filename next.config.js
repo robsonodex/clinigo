@@ -54,6 +54,10 @@ const nextConfig = {
 
     // Experimental optimizations
     experimental: {
+        // Permite upload de logotipos e anexos via Server Actions acima do limite padrao de 1MB
+        serverActions: {
+            bodySizeLimit: '10mb',
+        },
         // Auto package imports optimization para reduzir bundle
         optimizePackageImports: [
             '@radix-ui/react-*',

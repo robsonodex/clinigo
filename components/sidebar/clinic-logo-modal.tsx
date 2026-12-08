@@ -42,7 +42,7 @@ interface ClinicLogoModalProps {
     onLogoUpdated?: () => Promise<void> | void
 }
 
-const MAX_LOGO_BYTES = 2 * 1024 * 1024
+const MAX_LOGO_BYTES = 5 * 1024 * 1024
 
 export function ClinicLogoModal({
     open,
@@ -93,7 +93,7 @@ export function ClinicLogoModal({
         }
 
         if (file.size > MAX_LOGO_BYTES) {
-            toast.error('A imagem deve ter no máximo 2MB.')
+            toast.error('A imagem deve ter no máximo 5MB.')
             return
         }
 
@@ -238,11 +238,10 @@ export function ClinicLogoModal({
                             }}
                             onDragLeave={() => setIsDragging(false)}
                             onDrop={handleDrop}
-                            className={`rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-colors ${
-                                isDragging
-                                    ? 'border-primary bg-accent/60'
-                                    : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/50'
-                            }`}
+                            className={`rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-colors ${isDragging
+                                ? 'border-primary bg-accent/60'
+                                : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-muted/50'
+                                }`}
                         >
                             {displayedLogo ? (
                                 <div className="flex flex-col items-center gap-3">
@@ -258,7 +257,7 @@ export function ClinicLogoModal({
                                             {selectedFile ? selectedFile.name : 'Logotipo atual da clínica'}
                                         </p>
                                         <p className="text-xs text-muted-foreground">
-                                            Clique aqui ou arraste outra imagem para substituir (PNG, JPG, WebP ou SVG · máx. 2MB)
+                                            Clique aqui ou arraste outra imagem para substituir (PNG, JPG, WebP ou SVG · máx. 5MB)
                                         </p>
                                     </div>
                                 </div>
@@ -272,7 +271,7 @@ export function ClinicLogoModal({
                                             Clique para selecionar a imagem do computador
                                         </p>
                                         <p className="text-xs text-muted-foreground">
-                                            ou arraste e solte aqui · PNG com fundo transparente recomendado (máx. 2MB)
+                                            ou arraste e solte aqui · PNG com fundo transparente recomendado (máx. 5MB)
                                         </p>
                                     </div>
                                 </div>

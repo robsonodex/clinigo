@@ -47,6 +47,30 @@ const STORAGE_BUCKET = 'whatsapp-sessions'
 
 // ========== CHATBOT CLIN — ID da sessão de vendas ==========
 const CLIN_SESSION_ID = 'clin-sales-bot'
+const DEFAULT_CLIN_BOT_URL = 'https://bot.clinigo.app'
+
+export function resolveClinBotServiceUrl(): string {
+  const candidate = (
+    process.env.CLIN_BOT_URL ||
+    process.env.WHATSAPP_SERVICE_URL ||
+    DEFAULT_CLIN_BOT_URL
+  ).trim()
+
+  if (!candidate.startsWith('http') || candidate.includes('localhost')) {
+    return DEFAULT_CLIN_BOT_URL
+  }
+
+  try {
+    const host = new URL(candidate).hostname.toLowerCase()
+    if (host === 'clinigo.app' || host === 'www.clinigo.app') {
+      return DEFAULT_CLIN_BOT_URL
+    }
+  } catch {
+    return DEFAULT_CLIN_BOT_URL
+  }
+
+  return candidate.replace(/\/$/, '')
+}
 
 // ========== IN-MEMORY SESSION MAP ==========
 
@@ -232,6 +256,15 @@ function createInMemoryAuthState(
 // ========== CORE: INICIAR SESSÃO ==========
 
 async function startBaileysSession(clinicId: string, sector: string = 'default'): Promise<void> {
+  if (clinicId === CLIN_SESSION_ID) {
+    const clinSession = getSession(clinicId, sector)
+    clinSession.socket = null
+    clinSession.status = 'close'
+    clinSession.reconnectAttempts = 0
+    console.log('[Clin WhatsApp] Sessao clin-sales-bot gerenciada exclusivamente pelo servico standalone (bot.clinigo.app). Socket in-process ignorado para evitar conflito 440.')
+    return
+  }
+
   const session = getSession(clinicId, sector)
 
   // Se já existe um socket ativo, não recria
@@ -337,20 +370,14 @@ async function startBaileysSession(clinicId: string, sector: string = 'default')
         } as any, { onConflict: 'clinic_id,sector' })
 
         console.log(`[WhatsApp] Clínica ${clinicId} conectada (${phoneNumber})`)
-
-        if (clinicId === CLIN_SESSION_ID) {
-          console.log(`[WhatsApp] Clin Sales Bot conectado (${phoneNumber}). Handoff de sessão para o Railway em 3s...`)
-          setTimeout(() => {
-            try { socket.end(undefined) } catch {}
-          }, 3000)
-        }
       }
 
       if (connection === 'close') {
         const errorObj = lastDisconnect?.error as any
         const statusCode = errorObj?.output?.statusCode
         const isLoggedOut = statusCode === DisconnectReason.loggedOut
-        const shouldReconnect = !isLoggedOut
+        const isReplaced = statusCode === DisconnectReason.connectionReplaced
+        const shouldReconnect = !isLoggedOut && !isReplaced && clinicId !== CLIN_SESSION_ID
 
         // Descrição detalhada do motivo para observabilidade e logs
         let errorDesc = 'Desconexão de rede transitória'
@@ -378,21 +405,17 @@ async function startBaileysSession(clinicId: string, sector: string = 'default')
         session.receivedPendingNotifications = false
 
         if (shouldReconnect) {
-          // Para o Clin bot: reconexão INFINITA (sessão eterna)
-          // Para clínicas normais: limite de 3 tentativas em memória por ciclo
-          const isClinBot = clinicId === CLIN_SESSION_ID
-          const maxAttempts = isClinBot ? Infinity : MAX_RECONNECT_ATTEMPTS
+          // Limite de 3 tentativas em memória por ciclo (clin-sales-bot roda exclusivamente no serviço standalone)
+          const maxAttempts = MAX_RECONNECT_ATTEMPTS
 
           if (session.reconnectAttempts < maxAttempts) {
             session.reconnectAttempts++
             session.status = 'connecting'
 
             // Backoff exponencial: 3s, 6s, 12s, 15s (max)
-            const delay = isClinBot
-              ? Math.min(3000 * Math.pow(2, session.reconnectAttempts - 1), 30000)
-              : Math.min(3000 * Math.pow(2, session.reconnectAttempts - 1), 15000)
+            const delay = Math.min(3000 * Math.pow(2, session.reconnectAttempts - 1), 15000)
 
-            console.log(`[WhatsApp] Reconexão ${session.reconnectAttempts}${isClinBot ? '/inf' : `/${MAX_RECONNECT_ATTEMPTS}`} em ${delay/1000}s (${clinicId}/${sector})`)
+            console.log(`[WhatsApp] Reconexão ${session.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} em ${delay/1000}s (${clinicId}/${sector})`)
             setTimeout(() => startBaileysSession(clinicId, sector), delay)
           } else {
             console.log(`[WhatsApp] Limite de tentativas imediatas em memória atingido (${clinicId}/${sector}). Credenciais mantidas no Storage para auto-restauração.`)
@@ -409,6 +432,11 @@ async function startBaileysSession(clinicId: string, sector: string = 'default')
               updated_at: new Date().toISOString(),
             }).eq('clinic_id', clinicId).eq('sector', sector)
           }
+        } else if (isReplaced) {
+          // Conflito 440 (sessão ativa em outra instância): encerrar socket local preservando credenciais no Storage
+          console.warn(`[WhatsApp] Sessao substituida em outra instancia (440) para ${clinicId}/${sector}. Reconexao imediata pausada preservando credenciais.`)
+          session.status = 'close'
+          session.reconnectAttempts = 0
         } else {
           // Logout explícito no celular (Desconectou dispositivo via WhatsApp Web) — limpar credenciais
           console.log(`[WhatsApp] Logout definitivo pelo aparelho móvel (${clinicId}/${sector})`)
@@ -469,12 +497,6 @@ async function startBaileysSession(clinicId: string, sector: string = 'default')
         }
       }
     })
-
-    // ===== CHATBOT CLIN: Gerenciado exclusivamente via Railway =====
-    if (clinicId === CLIN_SESSION_ID) {
-      console.log(`[Clin WhatsApp] ℹ️ Clin Sales Bot é gerenciado 100% pelo serviço Railway standalone. Socket in-process do Next.js ignorado para evitar conflito 440.`)
-      return
-    }
 
   } catch (error) {
     console.error(`[WhatsApp] Erro ao iniciar sessão (${clinicId}):`, error)
@@ -544,6 +566,10 @@ export async function checkInstanceStatus(clinicId: string, sector: string = 'de
   phone_number: string | null
   status: 'connecting' | 'connected' | 'disconnected'
 }> {
+  if (clinicId === CLIN_SESSION_ID) {
+    return getClinStatus()
+  }
+
   let session = getSession(clinicId, sector)
 
   if (session.status === 'open' && session.socket) {
@@ -672,8 +698,69 @@ export async function sendWhatsAppMessage(
   triggerSource: string,
   sector: string = 'default'
 ): Promise<void> {
-  let session = getSession(clinicId, sector)
+  // Limpar número e formatar para WhatsApp
+  const cleanPhone = phone.replace(/\D/g, '')
+  const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`
+
+  // Sessão oficial da plataforma (clin-sales-bot) DEVE enviar exclusivamente via serviço standalone (bot.clinigo.app)
+  // Nunca abrir socket Baileys in-process no clinigo-web para evitar conflito 440 (replaced)
+  if (clinicId === CLIN_SESSION_ID) {
+    const botUrl = resolveClinBotServiceUrl()
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 15000)
+
+    try {
+      const res = await fetch(`${botUrl}/clin/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: fullPhone, text: message }),
+        signal: controller.signal,
+        cache: 'no-store',
+      })
+
+      const bodyText = await res.text().catch(() => '')
+      if (!res.ok) {
+        let errorMsg = `Falha ao enviar pelo servico bot.clinigo.app (HTTP ${res.status})`
+        try {
+          const parsed = JSON.parse(bodyText)
+          if (parsed?.error) errorMsg = parsed.error
+        } catch { /* texto bruto */ }
+        throw new Error(errorMsg)
+      }
+
+      try {
+        const supabaseLog = getSupabaseAdmin()
+        await supabaseLog.from('whatsapp_logs').insert({
+          clinic_id: clinicId,
+          recipient_phone: fullPhone,
+          message_preview: message.substring(0, 100),
+          trigger_source: triggerSource,
+          status: 'sent',
+        })
+      } catch { /* melhor esforco para log */ }
+
+      console.log(`[Clin WhatsApp] Mensagem delegada via HTTP (${botUrl}/clin/send) para ${fullPhone} (${triggerSource})`)
+      return
+    } catch (error: any) {
+      try {
+        const supabaseLog = getSupabaseAdmin()
+        await supabaseLog.from('whatsapp_logs').insert({
+          clinic_id: clinicId,
+          recipient_phone: fullPhone,
+          message_preview: message.substring(0, 100),
+          trigger_source: triggerSource,
+          status: 'failed',
+          error_message: error?.message || String(error),
+        })
+      } catch { /* melhor esforco para log */ }
+      throw error
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
   const supabase = getSupabaseAdmin()
+  let session = getSession(clinicId, sector)
 
   if (!session.socket || session.status !== 'open') {
     console.log(`[WhatsApp] Socket not open for ${clinicId}/${sector}. Attempting lazy reconnection...`)
@@ -712,9 +799,6 @@ export async function sendWhatsAppMessage(
     throw new Error('WhatsApp não conectado. Acesse Configurações > WhatsApp para conectar.')
   }
 
-  // Limpar número e formatar para WhatsApp
-  const cleanPhone = phone.replace(/\D/g, '')
-  const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`
   let jid = `${fullPhone}@s.whatsapp.net`
 
   try {
@@ -1077,10 +1161,7 @@ async function handleClinWhatsAppMessage(
 
 // ========== EXPORTED: SESSÃO CLIN (CHATBOT DE VENDAS) ==========
 
-const CLIN_BOT_SERVICE_URL =
-  process.env.CLIN_BOT_URL ||
-  process.env.WHATSAPP_SERVICE_URL ||
-  'https://bot.clinigo.app'
+const CLIN_BOT_SERVICE_URL = resolveClinBotServiceUrl()
 
 /**
  * Conecta a sessão do Clin (chatbot de vendas) via serviço 24/7 no Railway.

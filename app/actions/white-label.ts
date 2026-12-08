@@ -21,8 +21,8 @@ export async function uploadClinicLogo(formData: FormData): Promise<UploadResult
     }
 
     // Validation
-    if (file.size > 2 * 1024 * 1024) { // 2MB
-        return { success: false, error: 'O tamanho da imagem não pode exceder 2MB.' }
+    if (file.size > 5 * 1024 * 1024) { // 5MB
+        return { success: false, error: 'O tamanho da imagem não pode exceder 5MB.' }
     }
 
     if (!file.type.startsWith('image/')) {

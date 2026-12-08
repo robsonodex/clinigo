@@ -239,6 +239,18 @@ export default function SettingsPage() {
             return
         }
 
+        if (!file.type.startsWith('image/')) {
+            toast.error('Selecione um arquivo de imagem válido (PNG, JPG, WebP ou SVG).')
+            e.target.value = ''
+            return
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error('A imagem deve ter no máximo 5MB.')
+            e.target.value = ''
+            return
+        }
+
         try {
             setUploadingLogo(true)
             const formData = new FormData()
@@ -261,6 +273,7 @@ export default function SettingsPage() {
             toast.error('Erro ao processar imagem')
         } finally {
             setUploadingLogo(false)
+            e.target.value = ''
         }
     }
 
@@ -443,7 +456,7 @@ export default function SettingsPage() {
                                                     />
                                                     <p className="text-xs text-muted-foreground">
                                                         {isAuthorized
-                                                            ? 'Recomendado: 500x500px, máx. 2MB (PNG/JPG)'
+                                                            ? 'Recomendado: 500x500px, máx. 5MB (PNG/JPG/WebP)'
                                                             : 'Apenas administradores podem alterar o logotipo da clínica.'}
                                                     </p>
                                                 </div>

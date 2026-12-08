@@ -10,6 +10,17 @@
 
 ## Módulos
 
+### [08/12/2026] - Correção de Conflito 440 do Bot Clin, Limite 10MB em Server Actions (`413`) e Cron Duplicado (`401`)
+- **Data**: 08/12/2026
+- **Escopo**: Global (`lib/whatsapp/service.ts`, `next.config.js`, `app/actions/white-label.ts`, `components/sidebar/clinic-logo-modal.tsx`, `app/dashboard/(clinic)/configuracoes/page.tsx`, `.github/workflows/billing-cron.yml` e `__tests__/lib/whatsapp-clin-bot-delegation.test.ts`). Sem alterações em banco de dados ou RLS.
+- **Alterações**:
+  - `lib/whatsapp/service.ts`: movida a trava de bloqueio da sessão `clin-sales-bot` para o topo de `startBaileysSession` (eliminando o loop infinito de reconexão `440 conflict/replaced` contra o container dedicado `bot.clinigo.app`), delegados `sendWhatsAppMessage('clin-sales-bot', ...)` via HTTP `POST https://bot.clinigo.app/clin/send` e `checkInstanceStatus('clin-sales-bot')` via `GET /clin/status`, e pausada reconexão imediata em `DisconnectReason.connectionReplaced` (`440`) preservando credenciais no Storage.
+  - `next.config.js` + `app/actions/white-label.ts` + telas de logo (`clinic-logo-modal.tsx` e `configuracoes/page.tsx`): adicionado `experimental.serverActions.bodySizeLimit: '10mb'` para eliminar erros `413 Body exceeded 1 MB limit` no envio de logotipos de clínica, alinhando validação cliente e servidor para até `5MB`.
+  - `.github/workflows/billing-cron.yml`: removido gatilho `schedule` redundante (que disparava `WARN 401` a cada 10 min de runners Azure), mantendo execução automática exclusivamente na Scheduled Task `clinigo-billing-send-scheduled` do Coolify na Hetzner e `workflow_dispatch` manual.
+- **Como reverter**: `git revert <commit>` + rebuild/redeploy no Coolify.
+
+---
+
 ### [07/12/2026] - Compactação de Logs HTTP e Supabase em 1 Linha no Dozzle (`instrumentation.ts` + `compact-log-formatter.ts` + `supabase-fetch.ts`)
 - **Data**: 07/12/2026
 - **Escopo**: Global (`lib/utils/compact-log-formatter.ts`, `instrumentation.ts`, `lib/supabase-fetch.ts` e `__tests__/api/auth/resilience-522-loop.test.ts`). Sem alterações em banco de dados, rotas de API ou respostas HTTP.
