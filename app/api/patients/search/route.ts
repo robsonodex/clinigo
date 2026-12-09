@@ -4,7 +4,9 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  * Search patients by CPF, name (accent-insensitive), phone, or email
  */
 import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { resolveClinicId } from '@/lib/utils/resolve-clinic-id'
 import {
     getDoctorLinkedPatientIds,
     matchesPatientSearch,
@@ -59,32 +61,81 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         }
 
         // Cliente administrativo para busca veloz e segura restrita a clinic_id (evita 502/timeouts de RLS)
-        const adminSupabase = createServiceRoleClient()
+        const adminSupabase = createServiceRoleClient() as any
+
+        // Resolver clínica e perfil efetivos respeitando impersonação de SUPER_ADMIN
+        const { clinicId: resolvedClinicId, isImpersonating } = await resolveClinicId({
+            profileClinicId: profile.clinic_id,
+            profileRole: profile.role,
+        })
+
+        let effectiveRole: string = profile.role
+        let effectiveUserId: string = user.id
+        let effectiveIsCoordinator = Boolean(profile.is_coordinator)
+
+        if (profile.role === 'SUPER_ADMIN' && isImpersonating && resolvedClinicId) {
+            effectiveRole = 'CLINIC_ADMIN'
+            effectiveIsCoordinator = true
+            try {
+                const cookieStore = await cookies()
+                const targetRole = cookieStore.get('impersonation_target_role')?.value
+                const targetUserId = cookieStore.get('impersonation_target_user_id')?.value
+                if (targetRole && ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'FINANCIAL', 'READONLY'].includes(targetRole)) {
+                    effectiveRole = targetRole
+                }
+                if (targetUserId) {
+                    const { data: targetUser } = await adminSupabase
+                        .from('users')
+                        .select('id, role, is_coordinator')
+                        .eq('id', targetUserId)
+                        .eq('clinic_id', resolvedClinicId)
+                        .maybeSingle()
+                    if (targetUser) {
+                        effectiveUserId = targetUser.id
+                        effectiveRole = targetUser.role || effectiveRole
+                        effectiveIsCoordinator = Boolean(targetUser.is_coordinator)
+                    }
+                }
+            } catch {
+                // Fallback seguro para CLINIC_ADMIN na clínica impersonada
+            }
+        }
+
+        const isGlobalSuperAdmin = profile.role === 'SUPER_ADMIN' && !isImpersonating
+        if (!resolvedClinicId && !isGlobalSuperAdmin) {
+            return NextResponse.json({ data: [] })
+        }
 
         // Se o usuário for DOCTOR não-coordenador, restringir sempre aos seus pacientes vinculados
         // (mesmo quando doctor_id não for enviado), usando SELECT DISTINCT no PostgreSQL (zero truncamento de 1.000 linhas)
         let allowedPatientIds: string[] | null = null
         const isCoordinatorOrAdmin =
-            profile.role === 'SUPER_ADMIN' ||
-            profile.role === 'CLINIC_ADMIN' ||
-            profile.role === 'RECEPTIONIST' ||
-            Boolean(profile.is_coordinator)
+            effectiveRole === 'SUPER_ADMIN' ||
+            effectiveRole === 'CLINIC_ADMIN' ||
+            effectiveRole === 'RECEPTIONIST' ||
+            effectiveIsCoordinator
 
         let effectiveDoctorId = doctorIdFilter
-        if (!effectiveDoctorId && profile.role === 'DOCTOR' && !profile.is_coordinator) {
-            const { data: myDoctor } = await adminSupabase
+        if (!effectiveDoctorId && effectiveRole === 'DOCTOR' && !effectiveIsCoordinator) {
+            let docQuery = adminSupabase
                 .from('doctors')
                 .select('id')
-                .eq('user_id', user.id)
-                .maybeSingle()
+                .eq('user_id', effectiveUserId)
+            if (resolvedClinicId) {
+                docQuery = docQuery.eq('clinic_id', resolvedClinicId)
+            }
+            const { data: myDoctor } = await docQuery.maybeSingle()
             effectiveDoctorId = myDoctor?.id || null
+            if (!effectiveDoctorId) {
+                return NextResponse.json({ data: [] })
+            }
         }
 
         if (effectiveDoctorId && (!isCoordinatorOrAdmin || Boolean(doctorIdFilter))) {
             const linkedIds = await getDoctorLinkedPatientIds(
                 adminSupabase,
                 effectiveDoctorId,
-                profile.role !== 'SUPER_ADMIN' ? profile.clinic_id : null
+                resolvedClinicId
             )
 
             if (linkedIds.length === 0) {
@@ -105,9 +156,11 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .neq('is_active', false)
             .order('full_name', { ascending: true })
 
-        // Filtro estrito por clínica (exceto Super Admin)
-        if (profile.role !== 'SUPER_ADMIN' && profile.clinic_id) {
-            searchQuery = searchQuery.eq('clinic_id', profile.clinic_id)
+        // Filtro estrito por clínica (sempre aplicado para usuários de clínica e SUPER_ADMIN em impersonação)
+        if (resolvedClinicId) {
+            searchQuery = searchQuery.eq('clinic_id', resolvedClinicId)
+        } else if (!isGlobalSuperAdmin) {
+            return NextResponse.json({ data: [] })
         }
 
         if (allowedPatientIds) {

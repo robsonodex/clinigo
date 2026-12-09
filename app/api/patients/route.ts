@@ -1,10 +1,97 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { NextResponse, NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { z } from 'zod'
 import { getDoctorLinkedPatientIds, matchesPatientSearch } from '@/lib/patients/doctor-patient-scope'
+import { resolveClinicId } from '@/lib/utils/resolve-clinic-id'
 
 export const dynamic = 'force-dynamic'
+
+const VALID_IMPERSONATED_ROLES = new Set([
+    'CLINIC_ADMIN',
+    'DOCTOR',
+    'RECEPTIONIST',
+    'FINANCIAL',
+    'READONLY',
+])
+
+async function resolvePatientAccessContext(
+    supabase: any,
+    authUserId: string
+): Promise<{
+    realRole: string
+    effectiveRole: string
+    effectiveClinicId: string | null
+    effectiveUserId: string
+    isImpersonating: boolean
+} | null> {
+    const { data: userDataRaw } = await supabase
+        .from('users')
+        .select('clinic_id, role')
+        .eq('id', authUserId)
+        .single()
+
+    const userData = userDataRaw as { clinic_id: string | null; role: string | null } | null
+    if (!userData || !userData.role) {
+        return null
+    }
+
+    const { clinicId: resolvedClinicId, isImpersonating } = await resolveClinicId({
+        profileClinicId: userData.clinic_id,
+        profileRole: userData.role,
+    })
+
+    if (userData.role === 'SUPER_ADMIN' && isImpersonating && resolvedClinicId) {
+        let effectiveRole = 'CLINIC_ADMIN'
+        let effectiveUserId = authUserId
+
+        try {
+            const cookieStore = await cookies()
+            const targetRole = cookieStore.get('impersonation_target_role')?.value
+            const targetUserId = cookieStore.get('impersonation_target_user_id')?.value
+
+            if (targetRole && VALID_IMPERSONATED_ROLES.has(targetRole)) {
+                effectiveRole = targetRole
+            }
+
+            if (targetUserId) {
+                const adminDb = createServiceRoleClient() as any
+                const { data: targetUser } = await adminDb
+                    .from('users')
+                    .select('id, role')
+                    .eq('id', targetUserId)
+                    .eq('clinic_id', resolvedClinicId)
+                    .maybeSingle()
+
+                if (targetUser) {
+                    effectiveUserId = targetUser.id
+                    if (targetUser.role && VALID_IMPERSONATED_ROLES.has(targetUser.role)) {
+                        effectiveRole = targetUser.role
+                    }
+                }
+            }
+        } catch {
+            // Fallback seguro para CLINIC_ADMIN na clínica impersonada
+        }
+
+        return {
+            realRole: userData.role,
+            effectiveRole,
+            effectiveClinicId: resolvedClinicId,
+            effectiveUserId,
+            isImpersonating: true,
+        }
+    }
+
+    return {
+        realRole: userData.role,
+        effectiveRole: userData.role,
+        effectiveClinicId: resolvedClinicId,
+        effectiveUserId: authUserId,
+        isImpersonating: false,
+    }
+}
 
 // GET /api/patients?search=query
 export const GET = withAxiom(async (request: AxiomRequest) => {
@@ -16,21 +103,15 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
         }
 
-        // OBRIGATÓRIO: Buscar clinic_id do usuário logado para isolamento multi-tenant
-        const { data: userDataRaw } = await supabase
-            .from('users')
-            .select('clinic_id, role')
-            .eq('id', user.id)
-            .single()
+        // OBRIGATÓRIO: Resolver clinic_id e papel efetivos (respeitando impersonação de SUPER_ADMIN)
+        const access = await resolvePatientAccessContext(supabase, user.id)
 
-        const userData = userDataRaw as { clinic_id: string | null; role: string | null } | null
-
-        // Somente SUPER_ADMIN pode ver sem filtro de clínica
-        if (!userData) {
+        if (!access) {
             return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 400 })
         }
 
-        if (!userData.clinic_id && userData.role !== 'SUPER_ADMIN') {
+        const isGlobalSuperAdmin = access.realRole === 'SUPER_ADMIN' && !access.isImpersonating
+        if (!access.effectiveClinicId && !isGlobalSuperAdmin) {
             return NextResponse.json({ error: 'Clínica não identificada' }, { status: 400 })
         }
 
@@ -38,7 +119,9 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         const { searchParams } = new URL(request.url)
         const search = searchParams.get('search') || ''
 
-        let query = supabase
+        const dbClient = access.isImpersonating ? (createServiceRoleClient() as any) : supabase
+
+        let query = dbClient
             .from('patients')
             .select(`
         id,
@@ -63,9 +146,11 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         )
       `)
 
-        // OBRIGATÓRIO: Filtro por clinic_id (exceto Super Admin)
-        if (userData.role !== 'SUPER_ADMIN') {
-            query = query.eq('clinic_id', userData.clinic_id)
+        // OBRIGATÓRIO: Filtro estrito por clinic_id (sempre ativo para clínicas e para SUPER_ADMIN em impersonação)
+        if (access.effectiveClinicId) {
+            query = query.eq('clinic_id', access.effectiveClinicId)
+        } else if (!isGlobalSuperAdmin) {
+            return NextResponse.json({ patients: [], total: 0 })
         }
 
         // Não listar pacientes excluídos (soft-deleted)
@@ -78,20 +163,24 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         }
 
         // DOCTOR não-coordenador: isolamento estrito de pacientes por profissional
-        if (userData.role === 'DOCTOR') {
-            const { data: userFull } = await supabase
+        if (access.effectiveRole === 'DOCTOR') {
+            const adminSupabase = createServiceRoleClient() as any
+            const { data: userFull } = await adminSupabase
                 .from('users')
                 .select('is_coordinator')
-                .eq('id', user.id)
+                .eq('id', access.effectiveUserId)
                 .single()
 
             if (!(userFull as any)?.is_coordinator) {
-                // Buscar doctor_id do usuário
-                const { data: doctor } = await supabase
+                // Buscar doctor_id do usuário efetivo dentro da clínica
+                let doctorQuery = adminSupabase
                     .from('doctors')
                     .select('id')
-                    .eq('user_id', user.id)
-                    .single()
+                    .eq('user_id', access.effectiveUserId)
+                if (access.effectiveClinicId) {
+                    doctorQuery = doctorQuery.eq('clinic_id', access.effectiveClinicId)
+                }
+                const { data: doctor } = await doctorQuery.maybeSingle()
 
                 if (!doctor) {
                     // Fail-closed: se o perfil de profissional não for encontrado, não vaza nenhum paciente da clínica
@@ -99,8 +188,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
                 }
 
                 // Busca todos os pacientes vinculados via SELECT DISTINCT no PostgreSQL (evita truncamento de 1.000 linhas)
-                const adminSupabase = createServiceRoleClient()
-                const patientIds = await getDoctorLinkedPatientIds(adminSupabase, doctor.id, userData.clinic_id)
+                const patientIds = await getDoctorLinkedPatientIds(adminSupabase, doctor.id, access.effectiveClinicId)
 
                 if (patientIds.length > 0) {
                     query = query.in('id', patientIds)
@@ -132,7 +220,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             : patientsRaw || []
 
         const sanitizedPatients = (patients || []).map((p: any) => {
-            if (userData.role === 'DOCTOR') {
+            if (access.effectiveRole === 'DOCTOR') {
                 return {
                     ...p,
                     billing_type: 'particular',
@@ -148,7 +236,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             return p
         })
 
-        return NextResponse.json({ 
+        return NextResponse.json({
             patients: sanitizedPatients,
             total: sanitizedPatients.length
         })
@@ -199,20 +287,17 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         // Clean CPF if provided
         const cleanCPF = data.cpf ? data.cpf.replace(/\D/g, '') : null
 
-        // Get user profile (clinic + role)
-        let clinicId = data.clinic_id
-        let userRole: string | null = null
-
-        const { data: profile } = await supabase
-            .from('users')
-            .select('clinic_id, role')
-            .eq('id', user.id)
-            .single()
-
-        if (!clinicId) {
-            clinicId = profile?.clinic_id
+        // Resolver clínica e perfil efetivos (impede body.clinic_id arbitrário para não-SUPER_ADMIN e respeita impersonação)
+        const access = await resolvePatientAccessContext(supabase, user.id)
+        if (!access) {
+            return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 400 })
         }
-        userRole = profile?.role || null
+
+        const isGlobalSuperAdmin = access.realRole === 'SUPER_ADMIN' && !access.isImpersonating
+        const clinicId = isGlobalSuperAdmin
+            ? (data.clinic_id || access.effectiveClinicId)
+            : access.effectiveClinicId
+        const userRole = access.effectiveRole
 
         if (!clinicId) {
             return NextResponse.json({ error: 'Clínica não identificada' }, { status: 400 })
@@ -293,7 +378,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             updated_at: new Date().toISOString()
         } as any
 
-        const { data: patient, error } = await supabase
+        const writeClient = access.isImpersonating ? (createServiceRoleClient() as any) : supabase
+
+        const { data: patient, error } = await writeClient
             .from('patients')
             .insert(insertData)
             .select()

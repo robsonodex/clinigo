@@ -142,9 +142,9 @@ export default function PainelTVPage() {
     const toggleFullscreen = useCallback(() => {
         if (typeof document === 'undefined') return
         if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen?.().catch(() => {})
+            document.documentElement.requestFullscreen?.().catch(() => { })
         } else {
-            document.exitFullscreen?.().catch(() => {})
+            document.exitFullscreen?.().catch(() => { })
         }
     }, [])
 
@@ -172,7 +172,7 @@ export default function PainelTVPage() {
 
         const keepAliveInterval = setInterval(() => {
             if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
-                audioCtxRef.current.resume().catch(() => {})
+                audioCtxRef.current.resume().catch(() => { })
             }
         }, 20000)
 
@@ -469,6 +469,19 @@ export default function PainelTVPage() {
                     isTest: true,
                 })
             })
+            .on('broadcast', { event: 'tv_patient_call' }, ({ payload }: { payload: TvTestCallPayload }) => {
+                if (!payload?.patientName) return
+                triggerCallAnnouncement({
+                    patientName: payload.patientName,
+                    roomName: payload.roomName || 'Sala de Atendimento',
+                    doctorName: payload.doctorName,
+                    specialty: payload.specialty,
+                    ticketNumber: payload.ticketNumber,
+                    timestamp: payload.timestamp || Date.now(),
+                    isTest: false,
+                })
+                scheduleFetchAppointments()
+            })
             .on(
                 'postgres_changes',
                 {
@@ -481,49 +494,41 @@ export default function PainelTVPage() {
                     if (payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') {
                         if (payload.new && payload.new.status === 'WAITING') {
                             try {
-                                const { data: apptData } = await (supabase as any)
-                                    .from('appointments')
-                                    .select(`
-                                        id,
-                                        clinic_id,
-                                        ticket_number,
-                                        consulting_room_id,
-                                        patient:patients(full_name),
-                                        doctor:doctors(specialty, user:users(full_name)),
-                                        consulting_room:consulting_rooms(id, name, display_name, room_number)
-                                    `)
-                                    .eq('id', payload.new.id)
-                                    .maybeSingle()
+                                const queueRes = await fetch(`/api/reception/queue?clinicId=${encodeURIComponent(clinicId)}`, {
+                                    cache: 'no-store',
+                                })
+                                if (queueRes.ok) {
+                                    const queueData = await queueRes.json()
+                                    const apptData = (queueData.queue || []).find((q: any) => q.id === payload.new.id)
+                                    if (apptData) {
+                                        const room = apptData.consulting_room_id
+                                            ? roomsRef.current.find(r => r.id === apptData.consulting_room_id)
+                                            : null
 
-                                if (apptData && (!apptData.clinic_id || apptData.clinic_id === clinicId)) {
-                                    let room = apptData.consulting_room
-                                    if (!room && apptData.consulting_room_id) {
-                                        room = roomsRef.current.find(r => r.id === apptData.consulting_room_id)
-                                    }
-
-                                    let roomText = 'Sala'
-                                    if (room) {
-                                        const rName = (room.name || '').trim()
-                                        const rDisp = (room.display_name || '').trim()
-                                        if (rDisp) {
-                                            roomText = rDisp
-                                        } else if (rName) {
-                                            roomText = rName
-                                        } else {
-                                            roomText = `Sala ${room.room_number || 1}`
+                                        let roomText = 'Sala'
+                                        if (room) {
+                                            const rName = (room.name || '').trim()
+                                            const rDisp = (room.display_name || '').trim()
+                                            if (rDisp) {
+                                                roomText = rDisp
+                                            } else if (rName) {
+                                                roomText = rName
+                                            } else {
+                                                roomText = `Sala ${room.room_number || 1}`
+                                            }
                                         }
+
+                                        const patientName = apptData.patient?.full_name?.trim() || 'Paciente'
+
+                                        triggerCallAnnouncement({
+                                            patientName,
+                                            ticketNumber: apptData.ticket_number,
+                                            roomName: roomText,
+                                            doctorName: apptData.doctor?.user?.full_name || apptData.doctor?.user?.name,
+                                            specialty: apptData.doctor?.specialty,
+                                            timestamp: Date.now(),
+                                        })
                                     }
-
-                                    const patientName = apptData.patient?.full_name?.trim() || 'Paciente'
-
-                                    triggerCallAnnouncement({
-                                        patientName,
-                                        ticketNumber: apptData.ticket_number,
-                                        roomName: roomText,
-                                        doctorName: apptData.doctor?.user?.full_name,
-                                        specialty: apptData.doctor?.specialty,
-                                        timestamp: Date.now(),
-                                    })
                                 }
                             } catch (err) {
                                 console.error('[TV Realtime Call Error]:', err)
@@ -565,8 +570,10 @@ export default function PainelTVPage() {
 
         const clockInterval = setInterval(() => setCurrentTime(new Date()), 1000)
         const refreshInterval = setInterval(() => {
-            fetchAppointments()
-        }, 900_000)
+            if (typeof document === 'undefined' || !document.hidden) {
+                fetchAppointments()
+            }
+        }, 30_000)
 
         return () => {
             if (refreshDebounceTimer) clearTimeout(refreshDebounceTimer)
@@ -633,11 +640,10 @@ export default function PainelTVPage() {
             {/* Banner de desbloqueio de áudio */}
             {!audioReady && (
                 <div
-                    className={`px-8 py-3 border-b flex items-center justify-center gap-2.5 cursor-pointer shrink-0 ${
-                        isEditorialLight
-                            ? 'bg-amber-50 border-amber-200 text-amber-950'
-                            : 'bg-amber-500/15 border-amber-400/25 text-amber-200'
-                    }`}
+                    className={`px-8 py-3 border-b flex items-center justify-center gap-2.5 cursor-pointer shrink-0 ${isEditorialLight
+                        ? 'bg-amber-50 border-amber-200 text-amber-950'
+                        : 'bg-amber-500/15 border-amber-400/25 text-amber-200'
+                        }`}
                     onClick={initAudio}
                 >
                     <Volume2 className="w-5 h-5 shrink-0" />
@@ -661,23 +667,20 @@ export default function PainelTVPage() {
                     />
                     <div className={`w-px h-8 shrink-0 ${isEditorialLight ? 'bg-[#E4E6E2]' : 'bg-white/15'}`} />
                     <div className="min-w-0">
-                        <p className={`text-lg md:text-xl font-bold tracking-tight truncate ${
-                            isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'
-                        }`}>
+                        <p className={`text-lg md:text-xl font-bold tracking-tight truncate ${isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'
+                            }`}>
                             {clinicName || 'Painel de Atendimento'}
                         </p>
-                        <p className={`text-xs uppercase tracking-widest font-medium ${
-                            isEditorialLight ? 'text-[#52605C]' : 'text-white/50'
-                        }`}>
+                        <p className={`text-xs uppercase tracking-widest font-medium ${isEditorialLight ? 'text-[#52605C]' : 'text-white/50'
+                            }`}>
                             {format(currentTime, "EEEE, dd 'de' MMMM", { locale: ptBR })}
                         </p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-5 shrink-0">
-                    <div className={`text-3xl md:text-4xl font-semibold tracking-tight font-mono tabular-nums ${
-                        isEditorialLight ? 'text-[#155E4B]' : 'text-white'
-                    }`}>
+                    <div className={`text-3xl md:text-4xl font-semibold tracking-tight font-mono tabular-nums ${isEditorialLight ? 'text-[#155E4B]' : 'text-white'
+                        }`}>
                         {format(currentTime, 'HH:mm')}
                     </div>
                 </div>
@@ -686,50 +689,44 @@ export default function PainelTVPage() {
             {/* Corpo Principal */}
             <div className="flex-1 flex overflow-hidden">
                 {/* Coluna Principal (Chamada Ativa ou Tela de Boas-vindas) */}
-                <div className={`flex-1 flex flex-col justify-between p-8 md:p-12 overflow-hidden ${
-                    showSidebarPanel ? 'w-2/3' : 'w-full'
-                }`}>
+                <div className={`flex-1 flex flex-col justify-between p-8 md:p-12 overflow-hidden ${showSidebarPanel ? 'w-2/3' : 'w-full'
+                    }`}>
                     <div className="flex-1 flex items-center justify-center">
                         {activePatient ? (
                             <div
-                                className={`w-full max-w-4xl rounded-2xl p-8 md:p-12 text-center space-y-6 ${
-                                    tvLayout === 'classico' ? '' : cardSurfaceClass
-                                }`}
+                                className={`w-full max-w-4xl rounded-2xl p-8 md:p-12 text-center space-y-6 ${tvLayout === 'classico' ? '' : cardSurfaceClass
+                                    }`}
                                 style={{ animation: 'fadeIn 0.4s ease-out' }}
                             >
                                 <div className="flex items-center justify-center gap-3 flex-wrap">
-                                    <span className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-semibold uppercase tracking-widest ${
-                                        isEditorialLight
-                                            ? 'bg-[#155E4B]/10 text-[#155E4B]'
-                                            : 'bg-emerald-400/15 text-emerald-300 border border-emerald-400/25'
-                                    }`}>
+                                    <span className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs md:text-sm font-semibold uppercase tracking-widest ${isEditorialLight
+                                        ? 'bg-[#155E4B]/10 text-[#155E4B]'
+                                        : 'bg-emerald-400/15 text-emerald-300 border border-emerald-400/25'
+                                        }`}>
                                         <span className={`w-2 h-2 rounded-full ${isEditorialLight ? 'bg-[#155E4B]' : 'bg-emerald-400'}`} />
                                         {activePatient.status === 'WAITING' ? 'Chamada Atual' : 'Em Atendimento'}
                                     </span>
 
                                     {activePatient.ticket_number && (
-                                        <span className={`inline-block px-5 py-1.5 rounded-full font-mono text-lg md:text-2xl font-bold tracking-widest ${
-                                            isEditorialLight
-                                                ? 'bg-[#0F1F1B] text-white'
-                                                : 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
-                                        }`}>
+                                        <span className={`inline-block px-5 py-1.5 rounded-full font-mono text-lg md:text-2xl font-bold tracking-widest ${isEditorialLight
+                                            ? 'bg-[#0F1F1B] text-white'
+                                            : 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
+                                            }`}>
                                             SENHA {activePatient.ticket_number}
                                         </span>
                                     )}
                                 </div>
 
-                                <h1 className={`font-extrabold leading-[1.08] tracking-tight break-words ${
-                                    tvLayout === 'classico'
-                                        ? 'text-6xl md:text-8xl uppercase'
-                                        : 'text-5xl md:text-7xl'
-                                } ${isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'}`}>
+                                <h1 className={`font-extrabold leading-[1.08] tracking-tight break-words ${tvLayout === 'classico'
+                                    ? 'text-6xl md:text-8xl uppercase'
+                                    : 'text-5xl md:text-7xl'
+                                    } ${isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'}`}>
                                     {displayActiveName}
                                 </h1>
 
                                 {activePatient.doctor?.user?.full_name && (
-                                    <p className={`text-xl md:text-2xl font-medium ${
-                                        isEditorialLight ? 'text-[#52605C]' : 'text-white/65'
-                                    }`}>
+                                    <p className={`text-xl md:text-2xl font-medium ${isEditorialLight ? 'text-[#52605C]' : 'text-white/65'
+                                        }`}>
                                         Atendimento com{' '}
                                         <strong className={isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'}>
                                             {activePatient.doctor.user.full_name}
@@ -738,11 +735,10 @@ export default function PainelTVPage() {
                                 )}
 
                                 <div className="pt-2">
-                                    <span className={`inline-block px-10 md:px-14 py-4 md:py-5 rounded-xl text-3xl md:text-5xl font-extrabold tracking-wide ${
-                                        isEditorialLight
-                                            ? 'bg-[#155E4B] text-white shadow-md'
-                                            : 'bg-[#155E4B] text-white border border-emerald-400/30 shadow-xl'
-                                    }`}>
+                                    <span className={`inline-block px-10 md:px-14 py-4 md:py-5 rounded-xl text-3xl md:text-5xl font-extrabold tracking-wide ${isEditorialLight
+                                        ? 'bg-[#155E4B] text-white shadow-md'
+                                        : 'bg-[#155E4B] text-white border border-emerald-400/30 shadow-xl'
+                                        }`}>
                                         {displayActiveRoom}
                                     </span>
                                 </div>
@@ -758,14 +754,12 @@ export default function PainelTVPage() {
                                             : ''
                                     }`}
                                 />
-                                <h1 className={`text-3xl md:text-5xl font-bold tracking-tight ${
-                                    isEditorialLight ? 'text-[#0F1F1B]' : 'text-white/85'
-                                }`}>
+                                <h1 className={`text-3xl md:text-5xl font-bold tracking-tight ${isEditorialLight ? 'text-[#0F1F1B]' : 'text-white/85'
+                                    }`}>
                                     Bem-vindo(a){clinicName ? ` à ${clinicName}` : ''}
                                 </h1>
-                                <p className={`text-base md:text-xl ${
-                                    isEditorialLight ? 'text-[#52605C]' : 'text-white/45'
-                                }`}>
+                                <p className={`text-base md:text-xl ${isEditorialLight ? 'text-[#52605C]' : 'text-white/45'
+                                    }`}>
                                     Aguarde confortavelmente. Seu nome e sala aparecerão nesta tela assim que o profissional chamar.
                                 </p>
 
@@ -775,15 +769,13 @@ export default function PainelTVPage() {
                                             <QRCodeSVG value={totemUrl} size={96} />
                                         </div>
                                         <div className="space-y-1 max-w-[220px]">
-                                            <p className={`text-sm font-semibold flex items-center gap-1.5 ${
-                                                isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'
-                                            }`}>
+                                            <p className={`text-sm font-semibold flex items-center gap-1.5 ${isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'
+                                                }`}>
                                                 <QrCode className="w-4 h-4 text-[#155E4B]" />
                                                 Check-in pelo celular
                                             </p>
-                                            <p className={`text-xs leading-relaxed ${
-                                                isEditorialLight ? 'text-[#52605C]' : 'text-white/60'
-                                            }`}>
+                                            <p className={`text-xs leading-relaxed ${isEditorialLight ? 'text-[#52605C]' : 'text-white/60'
+                                                }`}>
                                                 Aponte a câmera do seu celular para confirmar sua chegada na recepção.
                                             </p>
                                         </div>
@@ -826,11 +818,10 @@ export default function PainelTVPage() {
                         {/* Seção 1: Últimas Chamadas (Editorial e Executivo) */}
                         {(tvLayout === 'editorial' || tvLayout === 'executivo') && (
                             <div className="space-y-3">
-                                <h2 className={`text-xs font-bold uppercase tracking-widest pb-2.5 border-b flex items-center gap-2 ${
-                                    isEditorialLight
-                                        ? 'text-[#52605C] border-[#E4E6E2]'
-                                        : 'text-white/50 border-white/10'
-                                }`}>
+                                <h2 className={`text-xs font-bold uppercase tracking-widest pb-2.5 border-b flex items-center gap-2 ${isEditorialLight
+                                    ? 'text-[#52605C] border-[#E4E6E2]'
+                                    : 'text-white/50 border-white/10'
+                                    }`}>
                                     <Clock className="w-3.5 h-3.5" />
                                     Últimas Chamadas
                                 </h2>
@@ -844,31 +835,27 @@ export default function PainelTVPage() {
                                         {callHistory.map((item, idx) => (
                                             <div
                                                 key={item.id}
-                                                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-                                                    idx === 0
-                                                        ? isEditorialLight
-                                                            ? 'bg-[#155E4B]/5 border-[#155E4B]/30'
-                                                            : 'bg-[#155E4B]/25 border-emerald-400/35'
-                                                        : isEditorialLight
-                                                            ? 'bg-[#FAFAF8] border-[#E4E6E2]'
-                                                            : 'bg-white/[0.04] border-white/10'
-                                                }`}
+                                                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${idx === 0
+                                                    ? isEditorialLight
+                                                        ? 'bg-[#155E4B]/5 border-[#155E4B]/30'
+                                                        : 'bg-[#155E4B]/25 border-emerald-400/35'
+                                                    : isEditorialLight
+                                                        ? 'bg-[#FAFAF8] border-[#E4E6E2]'
+                                                        : 'bg-white/[0.04] border-white/10'
+                                                    }`}
                                             >
                                                 <div className="min-w-0">
-                                                    <p className={`font-semibold text-sm md:text-base truncate ${
-                                                        isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'
-                                                    }`}>
+                                                    <p className={`font-semibold text-sm md:text-base truncate ${isEditorialLight ? 'text-[#0F1F1B]' : 'text-white'
+                                                        }`}>
                                                         {item.patientName}
                                                     </p>
-                                                    <p className={`text-xs font-medium truncate ${
-                                                        isEditorialLight ? 'text-[#155E4B]' : 'text-emerald-300'
-                                                    }`}>
+                                                    <p className={`text-xs font-medium truncate ${isEditorialLight ? 'text-[#155E4B]' : 'text-emerald-300'
+                                                        }`}>
                                                         {item.roomName}
                                                     </p>
                                                 </div>
-                                                <span className={`text-xs font-mono tabular-nums shrink-0 ${
-                                                    isEditorialLight ? 'text-[#52605C]' : 'text-white/50'
-                                                }`}>
+                                                <span className={`text-xs font-mono tabular-nums shrink-0 ${isEditorialLight ? 'text-[#52605C]' : 'text-white/50'
+                                                    }`}>
                                                     {item.calledTime}
                                                 </span>
                                             </div>
@@ -880,11 +867,10 @@ export default function PainelTVPage() {
 
                         {/* Seção 2: Salas em Atendimento */}
                         <div className="space-y-3 flex-1">
-                            <h2 className={`text-xs font-bold uppercase tracking-widest pb-2.5 border-b ${
-                                isEditorialLight
-                                    ? 'text-[#52605C] border-[#E4E6E2]'
-                                    : 'text-white/50 border-white/10'
-                            }`}>
+                            <h2 className={`text-xs font-bold uppercase tracking-widest pb-2.5 border-b ${isEditorialLight
+                                ? 'text-[#52605C] border-[#E4E6E2]'
+                                : 'text-white/50 border-white/10'
+                                }`}>
                                 Salas em Atendimento
                             </h2>
 
@@ -896,40 +882,37 @@ export default function PainelTVPage() {
                                     return (
                                         <div
                                             key={room.id}
-                                            className={`p-3.5 rounded-xl border transition-colors ${
-                                                isRoomActive
-                                                    ? isEditorialLight
-                                                        ? 'bg-[#155E4B] text-white border-[#155E4B]'
-                                                        : 'bg-[#155E4B]/35 border-emerald-400/45 text-white'
-                                                    : isEditorialLight
-                                                        ? 'bg-[#FAFAF8] border-[#E4E6E2] text-[#0F1F1B]'
-                                                        : 'bg-white/[0.04] border-white/10 text-white'
-                                            }`}
+                                            className={`p-3.5 rounded-xl border transition-colors ${isRoomActive
+                                                ? isEditorialLight
+                                                    ? 'bg-[#155E4B] text-white border-[#155E4B]'
+                                                    : 'bg-[#155E4B]/35 border-emerald-400/45 text-white'
+                                                : isEditorialLight
+                                                    ? 'bg-[#FAFAF8] border-[#E4E6E2] text-[#0F1F1B]'
+                                                    : 'bg-white/[0.04] border-white/10 text-white'
+                                                }`}
                                         >
                                             <div className="flex justify-between items-center gap-2">
                                                 <span className="font-semibold text-sm truncate">
                                                     {room.display_name || room.name || `Sala ${room.room_number}`}
                                                 </span>
-                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${
-                                                    isRoomActive
-                                                        ? isEditorialLight
-                                                            ? 'bg-white text-[#155E4B]'
-                                                            : 'bg-emerald-400 text-[#0B1512]'
-                                                        : isEditorialLight
-                                                            ? 'bg-[#155E4B]/10 text-[#155E4B]'
-                                                            : 'bg-white/10 text-white/70'
-                                                }`}>
+                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${isRoomActive
+                                                    ? isEditorialLight
+                                                        ? 'bg-white text-[#155E4B]'
+                                                        : 'bg-emerald-400 text-[#0B1512]'
+                                                    : isEditorialLight
+                                                        ? 'bg-[#155E4B]/10 text-[#155E4B]'
+                                                        : 'bg-white/10 text-white/70'
+                                                    }`}>
                                                     {isRoomActive ? 'Chamando' : 'Ativa'}
                                                 </span>
                                             </div>
                                             {room.doctor?.user?.full_name && (
-                                                <p className={`text-xs truncate mt-1 ${
-                                                    isRoomActive
-                                                        ? 'text-white/90'
-                                                        : isEditorialLight
-                                                            ? 'text-[#52605C]'
-                                                            : 'text-white/60'
-                                                }`}>
+                                                <p className={`text-xs truncate mt-1 ${isRoomActive
+                                                    ? 'text-white/90'
+                                                    : isEditorialLight
+                                                        ? 'text-[#52605C]'
+                                                        : 'text-white/60'
+                                                    }`}>
                                                     {room.doctor.user.full_name}
                                                     {room.doctor.specialty ? ` · ${room.doctor.specialty}` : ''}
                                                 </p>
@@ -939,9 +922,8 @@ export default function PainelTVPage() {
                                 })}
 
                                 {visibleRooms.length === 0 && (
-                                    <p className={`text-xs text-center py-6 ${
-                                        isEditorialLight ? 'text-[#52605C]' : 'text-white/35'
-                                    }`}>
+                                    <p className={`text-xs text-center py-6 ${isEditorialLight ? 'text-[#52605C]' : 'text-white/35'
+                                        }`}>
                                         Nenhuma sala cadastrada para exibição.
                                     </p>
                                 )}
@@ -950,11 +932,10 @@ export default function PainelTVPage() {
 
                         {/* QR Code discreto no rodapé da lateral quando há paciente ativo */}
                         {tvShowQrCode && activePatient && (
-                            <div className={`p-3 rounded-xl border flex items-center gap-3 ${
-                                isEditorialLight
-                                    ? 'bg-[#FAFAF8] border-[#E4E6E2]'
-                                    : 'bg-white/5 border-white/10'
-                            }`}>
+                            <div className={`p-3 rounded-xl border flex items-center gap-3 ${isEditorialLight
+                                ? 'bg-[#FAFAF8] border-[#E4E6E2]'
+                                : 'bg-white/5 border-white/10'
+                                }`}>
                                 <div className="bg-white p-1.5 rounded-md shrink-0">
                                     <QRCodeSVG value={totemUrl} size={56} />
                                 </div>
@@ -974,11 +955,10 @@ export default function PainelTVPage() {
 
             {/* Faixa de Recados da Recepção (opcional) */}
             {tvTickerMessage && (
-                <div className={`px-8 py-2.5 border-t flex items-center gap-3 shrink-0 ${
-                    isEditorialLight
-                        ? 'bg-[#155E4B] text-white border-[#155E4B]'
-                        : 'bg-[#155E4B]/30 text-emerald-100 border-emerald-400/20'
-                }`}>
+                <div className={`px-8 py-2.5 border-t flex items-center gap-3 shrink-0 ${isEditorialLight
+                    ? 'bg-[#155E4B] text-white border-[#155E4B]'
+                    : 'bg-[#155E4B]/30 text-emerald-100 border-emerald-400/20'
+                    }`}>
                     <Megaphone className="w-4 h-4 shrink-0" />
                     <p className="text-sm md:text-base font-medium truncate">
                         {tvTickerMessage}
@@ -990,9 +970,8 @@ export default function PainelTVPage() {
             <footer className={`flex items-center justify-between px-8 py-3.5 border-t shrink-0 ${headerBorderClass}`}>
                 <div className="flex items-center gap-2.5">
                     <span className={`inline-flex rounded-full h-2.5 w-2.5 ${isConnected ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                    <span className={`text-xs font-semibold tracking-widest uppercase font-mono ${
-                        isEditorialLight ? 'text-[#52605C]' : 'text-white/45'
-                    }`}>
+                    <span className={`text-xs font-semibold tracking-widest uppercase font-mono ${isEditorialLight ? 'text-[#52605C]' : 'text-white/45'
+                        }`}>
                         {isConnected ? 'Canal em Tempo Real Ativo' : 'Reconectando...'}
                     </span>
                 </div>
@@ -1012,11 +991,10 @@ export default function PainelTVPage() {
                     <button
                         type="button"
                         onClick={toggleFullscreen}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                            isEditorialLight
-                                ? 'border-[#E4E6E2] text-[#52605C] hover:text-[#0F1F1B] hover:bg-[#FAFAF8]'
-                                : 'border-white/15 text-white/60 hover:text-white hover:bg-white/10'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${isEditorialLight
+                            ? 'border-[#E4E6E2] text-[#52605C] hover:text-[#0F1F1B] hover:bg-[#FAFAF8]'
+                            : 'border-white/15 text-white/60 hover:text-white hover:bg-white/10'
+                            }`}
                         title={isFullscreen ? 'Sair da Tela Cheia' : 'Expandir em Tela Cheia'}
                     >
                         {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -1028,19 +1006,17 @@ export default function PainelTVPage() {
             {/* Overlay de Chamada em Tela Cheia (suave no Editorial Sensorial, alto impacto no Dark) */}
             {calledPatient && (
                 <div
-                    className={`fixed inset-0 z-50 flex items-center justify-center p-8 ${
-                        isEditorialLight
-                            ? 'bg-[#FAFAF8]/98 text-[#0F1F1B]'
-                            : 'bg-[#081210]/96 text-white'
-                    }`}
+                    className={`fixed inset-0 z-50 flex items-center justify-center p-8 ${isEditorialLight
+                        ? 'bg-[#FAFAF8]/98 text-[#0F1F1B]'
+                        : 'bg-[#081210]/96 text-white'
+                        }`}
                     style={{ animation: 'fadeIn 0.25s ease-out' }}
                 >
                     <div
-                        className={`text-center max-w-5xl w-full mx-auto rounded-2xl p-10 md:p-16 space-y-6 ${
-                            isEditorialLight
-                                ? 'bg-white border-2 border-[#155E4B] shadow-2xl'
-                                : 'bg-[#0F1D19] border-2 border-emerald-400/40 shadow-2xl'
-                        }`}
+                        className={`text-center max-w-5xl w-full mx-auto rounded-2xl p-10 md:p-16 space-y-6 ${isEditorialLight
+                            ? 'bg-white border-2 border-[#155E4B] shadow-2xl'
+                            : 'bg-[#0F1D19] border-2 border-emerald-400/40 shadow-2xl'
+                            }`}
                     >
                         <div className="flex items-center justify-center gap-3 flex-wrap">
                             {calledPatient.isTest && (
@@ -1049,29 +1025,26 @@ export default function PainelTVPage() {
                                 </span>
                             )}
                             {calledPatient.ticketNumber && (
-                                <span className={`px-6 py-2 rounded-full text-2xl md:text-3xl font-bold font-mono tracking-widest uppercase ${
-                                    isEditorialLight
-                                        ? 'bg-[#155E4B]/10 text-[#155E4B]'
-                                        : 'bg-amber-400 text-slate-950'
-                                }`}>
+                                <span className={`px-6 py-2 rounded-full text-2xl md:text-3xl font-bold font-mono tracking-widest uppercase ${isEditorialLight
+                                    ? 'bg-[#155E4B]/10 text-[#155E4B]'
+                                    : 'bg-amber-400 text-slate-950'
+                                    }`}>
                                     SENHA {calledPatient.ticketNumber}
                                 </span>
                             )}
                         </div>
 
                         <h2
-                            className={`text-6xl md:text-8xl font-black leading-tight tracking-tight break-words ${
-                                isEditorialLight ? 'text-[#0F1F1B]' : 'text-white uppercase'
-                            }`}
+                            className={`text-6xl md:text-8xl font-black leading-tight tracking-tight break-words ${isEditorialLight ? 'text-[#0F1F1B]' : 'text-white uppercase'
+                                }`}
                             style={{ animation: 'slideUp 0.35s ease-out' }}
                         >
                             {calledPatient.patientName}
                         </h2>
 
                         {calledPatient.doctorName && (
-                            <p className={`text-xl md:text-2xl font-medium ${
-                                isEditorialLight ? 'text-[#52605C]' : 'text-white/70'
-                            }`}>
+                            <p className={`text-xl md:text-2xl font-medium ${isEditorialLight ? 'text-[#52605C]' : 'text-white/70'
+                                }`}>
                                 {calledPatient.doctorName}
                                 {calledPatient.specialty ? ` · ${calledPatient.specialty}` : ''}
                             </p>

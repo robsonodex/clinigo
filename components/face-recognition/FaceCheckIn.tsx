@@ -112,61 +112,16 @@ export function FaceCheckIn({ clinicId, onCheckInSuccess, onFallbackToQR }: Face
 
     const loadPatientsWithPhotos = async () => {
         try {
-        const supabase = createClient();
-        const today = new Date().toISOString().split('T')[0];
-
-        // Buscar apenas IDs dos agendamentos do dia (sem join para evitar 400)
-        const { data: appointments } = await supabase
-            .from('appointments')
-            .select('id, patient_id')
-            .eq('clinic_id', clinicId)
-            .eq('appointment_date', today)
-            .in('status', ['SCHEDULED', 'CONFIRMED', 'WAITING', 'WAITING_ROOM', 'PENDING_PAYMENT', 'PAYMENT_PENDING'])
-            .limit(50);
-
-        if (!appointments || appointments.length === 0) {
-            setPatientsWithPhotos([]);
-            return;
-        }
-
-        const patientIds = [...new Set(appointments.map(a => (a as any).patient_id).filter(Boolean))];
-
-        // Buscar nomes dos pacientes separadamente
-        const { data: patientsData } = await supabase
-            .from('patients')
-            .select('id, full_name')
-            .in('id', patientIds);
-
-        const patientMap = new Map<string, string>();
-        if (patientsData) {
-            for (const p of patientsData) {
-                patientMap.set((p as any).id, (p as any).full_name || 'Paciente');
+            const res = await fetch(
+                `/api/totem/face-patients?clinicId=${encodeURIComponent(clinicId)}`,
+                { cache: 'no-store' }
+            );
+            if (!res.ok) {
+                setPatientsWithPhotos([]);
+                return;
             }
-        }
-
-        // Buscar biometrias com foto para esses pacientes
-        const { data: biometricsRaw } = await supabase
-            .from('patient_face_biometrics')
-            .select('patient_id, reference_image_url')
-            .in('patient_id', patientIds);
-
-        const biometrics = (biometricsRaw || []) as Array<{ patient_id: string; reference_image_url: string | null }>;
-
-        const photoPatients: typeof patientsWithPhotos = [];
-        for (const apt of appointments) {
-            const aptAny = apt as any;
-            const bio = biometrics.find(b => b.patient_id === aptAny.patient_id);
-            if (bio?.reference_image_url) {
-                photoPatients.push({
-                    patientId: aptAny.patient_id,
-                    name: patientMap.get(aptAny.patient_id) || 'Paciente',
-                    photoUrl: bio.reference_image_url,
-                    appointmentId: aptAny.id
-                });
-            }
-        }
-
-        setPatientsWithPhotos(photoPatients);
+            const json = await res.json();
+            setPatientsWithPhotos(Array.isArray(json.patients) ? json.patients : []);
         } catch (err) {
             console.warn('[FaceCheckIn] loadPatientsWithPhotos falhou:', err);
             setPatientsWithPhotos([]);
@@ -315,18 +270,14 @@ export function FaceCheckIn({ clinicId, onCheckInSuccess, onFallbackToQR }: Face
             let appointmentId = detectedPatient.appointment_id;
 
             if (!appointmentId) {
-                const supabase = createClient();
-                const today = new Date().toISOString().split('T')[0];
-
-                const { data: aptData } = await supabase
-                    .from('appointments')
-                    .select('id')
-                    .eq('patient_id', detectedPatient.patient_id)
-                    .eq('appointment_date', today)
-                    .in('status', ['SCHEDULED', 'CONFIRMED'])
-                    .limit(1);
-
-                appointmentId = (aptData as any)?.[0]?.id;
+                const lookupRes = await fetch(
+                    `/api/totem/face-patients?clinicId=${encodeURIComponent(clinicId)}&patientId=${encodeURIComponent(detectedPatient.patient_id)}`,
+                    { cache: 'no-store' }
+                );
+                if (lookupRes.ok) {
+                    const lookupJson = await lookupRes.json();
+                    appointmentId = lookupJson?.appointmentId || undefined;
+                }
             }
 
             if (appointmentId) {

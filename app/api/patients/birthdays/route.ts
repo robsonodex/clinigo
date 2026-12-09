@@ -1,7 +1,7 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
-import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { cookies } from 'next/headers'
+import { NextResponse } from 'next/server'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { resolveClinicId } from '@/lib/utils/resolve-clinic-id'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,17 +24,19 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single()
 
-        let clinicId = userData?.clinic_id
-        if (!clinicId && userData?.role === 'SUPER_ADMIN') {
-            const cookieStore = await cookies()
-            clinicId = cookieStore.get('impersonation_clinic_id')?.value || cookieStore.get('clinic_id')?.value
-        }
+        const { clinicId, isImpersonating } = await resolveClinicId({
+            profileClinicId: userData?.clinic_id,
+            profileRole: userData?.role || '',
+        })
 
-        if (!clinicId && userData?.role !== 'SUPER_ADMIN') {
+        const isGlobalSuperAdmin = userData?.role === 'SUPER_ADMIN' && !isImpersonating
+        if (!clinicId && !isGlobalSuperAdmin) {
             return NextResponse.json({ error: 'Clínica não identificada' }, { status: 400 })
         }
 
-        let query = supabase
+        const dbClient = isImpersonating ? (createServiceRoleClient() as any) : supabase
+
+        let query = dbClient
             .from('patients')
             .select('id, full_name, date_of_birth, phone, email, clinic_id')
             .not('date_of_birth', 'is', null)
@@ -43,6 +45,8 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
 
         if (clinicId) {
             query = query.eq('clinic_id', clinicId)
+        } else if (!isGlobalSuperAdmin) {
+            return NextResponse.json({ success: true, today: [], upcoming: [], this_month: [], total_today: 0 })
         }
 
         const { data: patients, error } = await query

@@ -5,8 +5,9 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { useRole } from '@/lib/hooks/use-auth'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Clock, Stethoscope, CheckCircle } from 'lucide-react'
@@ -31,15 +32,27 @@ interface Appointment {
 
 export default function PainelChamadasPage() {
     const [appointments, setAppointments] = useState<Appointment[]>([])
+    const appointmentsRef = useRef<Appointment[]>([])
     const [lastCalled, setLastCalled] = useState<Appointment | null>(null)
     const [currentTime, setCurrentTime] = useState(new Date())
-
-    const supabase = createClient()
+    const { clinicId: effectiveClinicId } = useRole()
 
     useEffect(() => {
-        // Fetch today's appointments
+        appointmentsRef.current = appointments
+    }, [appointments])
+
+    useEffect(() => {
+        // Fail-closed LGPD: nunca consultar agendamentos sem clinic_id definido
+        if (!effectiveClinicId) {
+            setAppointments([])
+            return
+        }
+
+        const supabase = createClient()
+
+        // Fetch today's appointments restritos estritamente à clínica ativa/impersonada
         const fetchAppointments = async () => {
-            const today = new Date().toISOString().split('T')[0]
+            const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 
             const { data } = await supabase
                 .from('appointments')
@@ -48,6 +61,7 @@ export default function PainelChamadasPage() {
           patient:patients(full_name),
           doctor:doctors!appointments_doctor_id_fkey(user:users(full_name))
         `)
+                .eq('clinic_id', effectiveClinicId)
                 .eq('appointment_date', today)
                 .in('status', ['WAITING', 'IN_PROGRESS', 'COMPLETED', 'CONFIRMED'])
                 .order('appointment_time', { ascending: true })
@@ -57,18 +71,22 @@ export default function PainelChamadasPage() {
 
         fetchAppointments()
 
-        // Real-time subscription
+        // Real-time subscription isolada estritamente à clínica ativa
         const channel = supabase
-            .channel('appointments_realtime')
+            .channel(`appointments_realtime_${effectiveClinicId}`)
             .on(
                 'postgres_changes',
                 {
                     event: '*',
                     schema: 'public',
                     table: 'appointments',
+                    filter: `clinic_id=eq.${effectiveClinicId}`,
                 },
                 (payload: any) => {
                     if (payload.eventType === 'UPDATE') {
+                        if (payload.new?.clinic_id && payload.new.clinic_id !== effectiveClinicId) {
+                            return
+                        }
                         setAppointments((prev) =>
                             prev.map((apt) =>
                                 apt.id === payload.new.id ? { ...apt, ...(payload.new as any) } : apt
@@ -82,7 +100,7 @@ export default function PainelChamadasPage() {
                         ) {
                             fetchAppointments()
                             setTimeout(() => {
-                                const updatedApt = appointments.find(a => a.id === payload.new.id)
+                                const updatedApt = appointmentsRef.current.find(a => a.id === payload.new.id)
                                 if (updatedApt) {
                                     setLastCalled(updatedApt)
                                     setTimeout(() => setLastCalled(null), 5000)
@@ -101,7 +119,7 @@ export default function PainelChamadasPage() {
             channel.unsubscribe()
             clearInterval(interval)
         }
-    }, [])
+    }, [effectiveClinicId])
 
     const waiting = appointments.filter((a) => a.status === 'WAITING')
     const inProgress = appointments.filter((a) => a.status === 'IN_PROGRESS')
