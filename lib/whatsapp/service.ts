@@ -34,6 +34,21 @@ import pino from 'pino'
 // ========== LOGGER ==========
 const logger = pino({ level: 'warn' })
 
+/**
+ * Ignora grupos, broadcasts/status e canais na camada de protocolo do Baileys.
+ * O CliniGo opera exclusivamente com chats individuais de pacientes e profissionais,
+ * evitando processamento de eventos de grupo e travamentos do buffer offline.
+ */
+export function shouldIgnoreWhatsAppJid(jid: string | null | undefined): boolean {
+  if (!jid) return true
+  return (
+    jid.endsWith('@g.us') ||
+    jid === 'status@broadcast' ||
+    jid.endsWith('@broadcast') ||
+    jid.endsWith('@newsletter')
+  )
+}
+
 // ========== SUPABASE ADMIN ==========
 
 function getSupabaseAdmin() {
@@ -293,6 +308,11 @@ async function startBaileysSession(clinicId: string, sector: string = 'default')
       browser: ['CliniGo', 'Chrome', '120.0.0'],
       generateHighQualityLinkPreview: false,
       syncFullHistory: false,
+      shouldSyncHistoryMessage: () => false,
+      shouldIgnoreJid: shouldIgnoreWhatsAppJid,
+      fireInitQueries: false,
+      markOnlineOnConnect: false,
+      emitOwnEvents: false,
       getMessage: async (key: proto.IMessageKey) => {
         if (key.id) {
           const cached = sentMessagesCache.get(key.id)
@@ -415,7 +435,7 @@ async function startBaileysSession(clinicId: string, sector: string = 'default')
             // Backoff exponencial: 3s, 6s, 12s, 15s (max)
             const delay = Math.min(3000 * Math.pow(2, session.reconnectAttempts - 1), 15000)
 
-            console.log(`[WhatsApp] Reconexão ${session.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} em ${delay/1000}s (${clinicId}/${sector})`)
+            console.log(`[WhatsApp] Reconexão ${session.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS} em ${delay / 1000}s (${clinicId}/${sector})`)
             setTimeout(() => startBaileysSession(clinicId, sector), delay)
           } else {
             console.log(`[WhatsApp] Limite de tentativas imediatas em memória atingido (${clinicId}/${sector}). Credenciais mantidas no Storage para auto-restauração.`)
@@ -670,7 +690,7 @@ export async function sendWhatsAppToLeadAdmin(
   triggerSource: string = 'lead-notification'
 ): Promise<boolean> {
   const leadPhone = process.env.ADMIN_LEAD_WHATSAPP_NUMBER || '21966960684'
-  
+
   // Utiliza estritamente a sessão oficial do bot CliniGo ou sessão de plataforma configurada
   const platformClinicId = process.env.PLATFORM_WHATSAPP_CLINIC_ID || CLIN_SESSION_ID
   const platformSector = process.env.PLATFORM_WHATSAPP_SECTOR || 'default'
@@ -769,7 +789,7 @@ export async function sendWhatsAppMessage(
     if (authState) {
       // Start session and wait for it to be open (up to 10 seconds)
       startBaileysSession(clinicId, sector).catch(console.error)
-      
+
       let attempts = 0
       while (session.status !== 'open' && attempts < 20) {
         await new Promise(resolve => setTimeout(resolve, 500))
@@ -832,7 +852,7 @@ export async function sendWhatsAppMessage(
     if (sentMsg?.key?.id) {
       cacheSentMessage(sentMsg.key.id, sentMsg.message || { conversation: message })
     }
-    
+
     // Delay de 1.5s para garantir que a Vercel/Node Event Loop não mate a Serverless function antes do pacote TCP ser despachado pro Meta
     await new Promise(resolve => setTimeout(resolve, 1500))
 

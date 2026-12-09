@@ -22,7 +22,6 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { uploadClinicLogo } from '@/app/actions/white-label'
 import { toast } from 'sonner'
 import {
     ImageIcon,
@@ -136,10 +135,14 @@ export function ClinicLogoModal({
             formData.append('file', selectedFile)
             formData.append('clinicId', clinicId)
 
-            const result = await uploadClinicLogo(formData)
+            const response = await fetch('/api/clinics/logo', {
+                method: 'POST',
+                body: formData,
+            })
+            const result = await response.json().catch(() => ({}))
 
-            if (result.success && result.url) {
-                toast.success('Logotipo da clínica salvo com sucesso!')
+            if (response.ok && result.success && result.url) {
+                toast.success('Logotipo da clínica salvo com sucesso.')
                 if (typeof window !== 'undefined') {
                     window.dispatchEvent(
                         new CustomEvent('clinic-profile-updated', {
@@ -150,7 +153,7 @@ export function ClinicLogoModal({
                 await onLogoUpdated?.()
                 onOpenChange(false)
             } else {
-                toast.error(result.error || 'Erro ao enviar o logotipo.')
+                toast.error(result.error || 'Não foi possível enviar o logotipo. Tente novamente.')
             }
         } catch {
             toast.error('Erro ao processar a imagem. Tente novamente.')
@@ -330,6 +333,7 @@ export function ClinicLogoModal({
                                     size="sm"
                                     onClick={() => fileInputRef.current?.click()}
                                     disabled={isUploading || isRemoving}
+                                    className="min-h-[44px] sm:min-h-[36px] rounded-md"
                                 >
                                     <Upload className="w-3.5 h-3.5 mr-1.5" />
                                     {displayedLogo ? 'Trocar imagem' : 'Escolher imagem'}
@@ -341,7 +345,7 @@ export function ClinicLogoModal({
                                         size="sm"
                                         onClick={() => setConfirmRemoveOpen(true)}
                                         disabled={isUploading || isRemoving}
-                                        className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                                        className="min-h-[44px] sm:min-h-[36px] rounded-md text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
                                     >
                                         <Trash2 className="w-3.5 h-3.5 mr-1.5" />
                                         Remover logo
@@ -352,7 +356,7 @@ export function ClinicLogoModal({
                                 href="/dashboard/configuracoes"
                                 prefetch={false}
                                 onClick={() => onOpenChange(false)}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
+                                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[36px] text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
                             >
                                 <Settings className="w-3.5 h-3.5" />
                                 Mais opções em Configurações
@@ -366,6 +370,7 @@ export function ClinicLogoModal({
                             variant="outline"
                             onClick={() => onOpenChange(false)}
                             disabled={isUploading || isRemoving}
+                            className="min-h-[44px] sm:min-h-[40px] rounded-md"
                         >
                             Cancelar
                         </Button>
@@ -373,6 +378,7 @@ export function ClinicLogoModal({
                             type="button"
                             onClick={handleSave}
                             disabled={isUploading || isRemoving || (!selectedFile && Boolean(currentLogoUrl))}
+                            className="min-h-[44px] sm:min-h-[40px] rounded-md"
                         >
                             {isUploading ? (
                                 <>

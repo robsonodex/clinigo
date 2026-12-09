@@ -10,6 +10,23 @@
 
 ## Módulos
 
+### [09/12/2026] - Correção de Erros de Produção: Baileys (`SyntaxError` / Buffer / Timeout), Upload de Logotipo REST (`Failed to find Server Action`) e Conflitos `409` na Agenda
+- **Data**: 09/12/2026
+- **Escopo**: Global multi-tenant (`scripts/patch-baileys.mjs`, `package.json`, `Dockerfile`, `lib/whatsapp/service.ts`, `lib/services/clinic-logo-upload.ts`, `app/api/clinics/logo/route.ts`, `app/actions/white-label.ts`, `components/sidebar/clinic-logo-modal.tsx`, `app/dashboard/(clinic)/configuracoes/page.tsx`, `app/api/appointments/recurring/route.ts`, `app/api/appointments/recurring/[id]/route.ts`, `app/api/appointments/manual/route.ts`, `components/appointments/RecurringAppointmentModal.tsx`, `components/appointments/ManualAppointmentModal.tsx`, `__tests__/api/production-errors-2026-12-09.test.ts`). Sem alterações em banco de dados, RLS ou no alerta `WARN [LOGIN] Pre-auth blocked` de clínicas inativas/encerradas.
+- **Alterações**:
+  - **WhatsApp → Baileys In-Process → `scripts/patch-baileys.mjs`, `package.json`, `Dockerfile`, `lib/whatsapp/service.ts` → `shouldIgnoreWhatsAppJid()` e `startBaileysSession()`**:
+    - Adicionado patch determinístico e idempotente (`postinstall` no `package.json` + cópia pré-`npm install` no `Dockerfile`) corrigindo o `JSON.parse` inseguro em `node_modules/@whiskeysockets/baileys/lib/Utils/process-message.js` (`GROUP_PARTICIPANT_*` quando o WhatsApp envia LID/JID bruto não-JSON) e isolando exceções por nó com `try/catch/finally` em `Socket/messages-recv.js` (`makeOfflineNodeProcessor`) para nunca travar `isProcessing = true`.
+    - Configurados no `makeWASocket`: `shouldIgnoreJid: shouldIgnoreWhatsAppJid` (ignora `@g.us`, broadcasts/status e `@newsletter`, preservando chats individuais `@s.whatsapp.net` e `@lid`), `shouldSyncHistoryMessage: () => false` (elimina `Buffer timeout reached, auto-flushing`), `fireInitQueries: false` (elimina `timed out waiting for message` de queries iniciais não usadas), `markOnlineOnConnect: false` e `emitOwnEvents: false`.
+  - **Configurações → Identidade Visual → `lib/services/clinic-logo-upload.ts`, `app/api/clinics/logo/route.ts`, `app/actions/white-label.ts`, `components/sidebar/clinic-logo-modal.tsx`, `app/dashboard/(clinic)/configuracoes/page.tsx`**:
+    - Criado endpoint REST dedicado `POST /api/clinics/logo` com autenticação, validação RBAC (`CLINIC_ADMIN` da própria clínica ou `SUPER_ADMIN`), limite 5 MB e bucket `clinic-assets`, migrando os dois fluxos de upload de logotipo para `fetch('/api/clinics/logo')` e eliminando definitivamente `Error: Failed to find Server Action` entre deploys com abas abertas ou cache PWA.
+  - **Recepção → Agenda → `app/api/appointments/recurring/route.ts`, `app/api/appointments/recurring/[id]/route.ts`, `app/api/appointments/manual/route.ts`, `RecurringAppointmentModal.tsx`, `ManualAppointmentModal.tsx`**:
+    - Alinhada a checagem de conflitos de séries recorrentes (`POST /api/appointments/recurring` e `PATCH /api/appointments/recurring/[id]`) ao índice único parcial do PostgreSQL (excluindo `CANCELLED`, `COMPLETED`, `NO_SHOW` e `BLOCK`), adicionado isolamento explícito por `clinic_id`, eliminado duplo `.or()` no filtro de `co_doctor_id`, normalizados horários `HH:MM`/`HH:MM:00` e blindado o cleanup de `CANCELLED` com limpeza de FKs filhas.
+    - Adicionado suporte opt-in `skip_conflicts: true` na criação de séries recorrentes com exibição de datas em `dd/mm/aaaa` e botão "Pular datas ocupadas e criar N sessões livres" nos modais.
+    - Em `POST /api/appointments/manual` e `ManualAppointmentModal.tsx`: removida mensagem técnica (`/api/appointments/check-availability`), diferenciados conflitos de atendimento ativo (`APPOINTMENT`) vs bloqueio interno (`BLOCK`, liberado sob encaixe autorizado `ignore_schedule_constraints`), adicionada trava síncrona anti-duplo envio (`submitLockRef`) e alerta inline acessível (`role="alert"`).
+- **Como reverter**: `git revert <commit>` + `npm install --legacy-peer-deps` + redeploy da imagem anterior (`ghcr.io/robsonodex/clinigo`).
+
+---
+
 ### [08/12/2026] - Correção de Travamento no Cadastro de Biometria Facial (`FaceEnrollment.tsx`)
 - **Data**: 08/12/2026
 - **Escopo**: Global (`components/face-recognition/FaceEnrollment.tsx`). Sem alterações em banco de dados, `middleware.ts` ou `next.config.js`.

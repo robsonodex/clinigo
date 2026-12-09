@@ -27,6 +27,15 @@ interface RecurringSeriesRequest {
     notes?: string
     recurrence_interval?: number // 1 = Semanal, 2 = Quinzenal (15 em 15 dias), 4 = Mensal
     frequency?: string           // "weekly" | "biweekly" | "monthly"
+    skip_conflicts?: boolean     // Quando true, pula datas ocupadas e cria as demais sessões livres
+}
+
+function buildTimeVariants(rawTime: string): string[] {
+    const trimmed = (rawTime || '').trim()
+    if (!trimmed) return []
+    const shortTime = trimmed.slice(0, 5)
+    const fullTime = shortTime.length === 5 ? `${shortTime}:00` : trimmed
+    return Array.from(new Set([shortTime, fullTime]))
 }
 
 /**
@@ -232,41 +241,41 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
-        // Check ALL dates for conflicts for primary doctor (range query using service role to prevent RLS masking existing slots)
+        // Check ALL dates for conflicts for primary doctor (alinhado ao índice único parcial: exclui CANCELLED, COMPLETED, NO_SHOW e BLOCK)
         const allDatesSet = new Set(allDates)
-        const conflictDb = createServiceRoleClient()
-        const rawTime = body.appointment_time || ''
-        const timeWithSec = rawTime.length === 5 ? `${rawTime}:00` : rawTime
-        const timeWithoutSec = rawTime.slice(0, 5)
+        const conflictDb = createServiceRoleClient() as any
+        const timeVariants = buildTimeVariants(body.appointment_time || '')
 
         const { data: primaryRangeAppointments } = await conflictDb
             .from('appointments')
-            .select('appointment_date, appointment_time')
+            .select('appointment_date, appointment_time, status, appointment_type')
+            .eq('clinic_id', clinicId)
             .eq('doctor_id', body.doctor_id)
-            .or(`appointment_time.eq.${timeWithSec},appointment_time.eq.${timeWithoutSec}`)
+            .in('appointment_time', timeVariants)
             .gte('appointment_date', body.start_date)
             .lte('appointment_date', body.end_date)
-            .neq('status', 'CANCELLED')
+            .not('status', 'in', '("CANCELLED","COMPLETED","NO_SHOW")')
 
-        const primaryConflicts = (primaryRangeAppointments || []).filter((appt: any) =>
-            allDatesSet.has(appt.appointment_date)
+        const primaryConflicts = (primaryRangeAppointments || []).filter(
+            (appt: any) => allDatesSet.has(appt.appointment_date) && appt.appointment_type !== 'BLOCK'
         )
 
         let allConflicts: any[] = primaryConflicts || []
 
-        // Check conflicts for co-doctor if specified (range query to avoid 414 Request-URI Too Large)
+        // Check conflicts for co-doctor if specified (sem encadear dois .or() e com isolamento por clinic_id)
         if (body.co_doctor_id) {
             const { data: coRangeAppointments } = await conflictDb
                 .from('appointments')
-                .select('appointment_date, appointment_time')
+                .select('appointment_date, appointment_time, status, appointment_type')
+                .eq('clinic_id', clinicId)
                 .or(`doctor_id.eq.${body.co_doctor_id},co_doctor_id.eq.${body.co_doctor_id}`)
-                .or(`appointment_time.eq.${timeWithSec},appointment_time.eq.${timeWithoutSec}`)
+                .in('appointment_time', timeVariants)
                 .gte('appointment_date', body.start_date)
                 .lte('appointment_date', body.end_date)
-                .neq('status', 'CANCELLED')
+                .not('status', 'in', '("CANCELLED","COMPLETED","NO_SHOW")')
 
-            const coConflicts = (coRangeAppointments || []).filter((appt: any) =>
-                allDatesSet.has(appt.appointment_date)
+            const coConflicts = (coRangeAppointments || []).filter(
+                (appt: any) => allDatesSet.has(appt.appointment_date) && appt.appointment_type !== 'BLOCK'
             )
 
             if (coConflicts && coConflicts.length > 0) {
@@ -274,15 +283,25 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             }
         }
 
-        if (allConflicts.length > 0) {
-            const conflictDates = Array.from(new Set(allConflicts.map((c: any) => c.appointment_date))).sort()
+        const conflictDates = Array.from(new Set(allConflicts.map((c: any) => c.appointment_date))).sort()
+        const conflictDatesSet = new Set(conflictDates)
+        const datesToCreate = body.skip_conflicts
+            ? allDates.filter((date) => !conflictDatesSet.has(date))
+            : allDates
+
+        if (conflictDates.length > 0 && (!body.skip_conflicts || datesToCreate.length === 0)) {
+            const availableCount = allDates.length - conflictDates.length
             return NextResponse.json(
                 {
-                    error: 'Existem conflitos de horário nas datas abaixo. Resolva os conflitos antes de criar a série.',
+                    error:
+                        availableCount > 0
+                            ? `Existem ${conflictDates.length} data(s) já ocupada(s) neste horário. Você pode ajustar o horário ou pular as datas ocupadas para agendar as ${availableCount} sessões livres.`
+                            : 'Todas as datas selecionadas já possuem agendamentos neste horário. Escolha outro horário ou período.',
                     conflict: true,
                     conflicting_dates: conflictDates,
                     total_conflicts: conflictDates.length,
                     total_planned: allDates.length,
+                    available_dates_count: availableCount,
                 },
                 { status: 409 }
             )
@@ -323,24 +342,37 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
-        // Remove CANCELLED appointments that would conflict with the new series
-        // The UNIQUE constraint (doctor_id, appointment_date, appointment_time) blocks inserts
-        // even when the existing appointment is cancelled.
-        // Executado em chunks de no máximo 25 datas para evitar 414 Request-URI Too Large no Cloudflare.
+        // Remove CANCELLED appointments residuais com limpeza de FKs filhas (executado em chunks de 25 datas).
         const CLEANUP_CHUNK_SIZE = 25
-        for (let i = 0; i < allDates.length; i += CLEANUP_CHUNK_SIZE) {
-            const dateChunk = allDates.slice(i, i + CLEANUP_CHUNK_SIZE)
-            const adminDb = createServiceRoleClient()
-            const { error: cleanupError } = await adminDb
-                .from('appointments')
-                .delete()
-                .eq('doctor_id', body.doctor_id)
-                .eq('appointment_time', body.appointment_time)
-                .in('appointment_date', dateChunk)
-                .eq('status', 'CANCELLED')
+        for (let i = 0; i < datesToCreate.length; i += CLEANUP_CHUNK_SIZE) {
+            const dateChunk = datesToCreate.slice(i, i + CLEANUP_CHUNK_SIZE)
+            const adminDb = createServiceRoleClient() as any
+            try {
+                const { data: cancelledSlots } = await adminDb
+                    .from('appointments')
+                    .select('id')
+                    .eq('clinic_id', clinicId)
+                    .eq('doctor_id', body.doctor_id)
+                    .in('appointment_time', timeVariants)
+                    .in('appointment_date', dateChunk)
+                    .eq('status', 'CANCELLED')
 
-            if (cleanupError) {
-                console.error('Error cleaning up cancelled appointments chunk:', cleanupError)
+                if (cancelledSlots && cancelledSlots.length > 0) {
+                    const cancelledIds = cancelledSlots.map((s: { id: string }) => s.id)
+                    await adminDb.from('patient_checkin_events').delete().in('appointment_id', cancelledIds)
+                    await adminDb.from('appointment_qr_codes').delete().in('appointment_id', cancelledIds)
+                    await adminDb.from('video_rooms').delete().in('appointment_id', cancelledIds)
+                    const { error: cleanupError } = await adminDb
+                        .from('appointments')
+                        .delete()
+                        .in('id', cancelledIds)
+                        .eq('status', 'CANCELLED')
+                    if (cleanupError) {
+                        console.warn('[appointments/recurring] Aviso ao limpar cancelados residuais:', cleanupError.message)
+                    }
+                }
+            } catch (cleanupErr) {
+                console.warn('[appointments/recurring] Aviso ao liberar slots cancelados residuais:', cleanupErr)
             }
         }
 
@@ -349,7 +381,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             : `[Aluna / Mentoria] ${studentRecord?.full_name || ''}`.trim()
 
         // Generate all appointments in batch
-        const appointmentRecords = allDates.map(date => ({
+        const appointmentRecords = datesToCreate.map(date => ({
             id: uuidv4(),
             clinic_id: clinicId,
             doctor_id: body.doctor_id,
@@ -407,17 +439,24 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
+        const skippedDates = body.skip_conflicts ? conflictDates : []
+
         return NextResponse.json({
             success: true,
             series_id: seriesId,
             total_created: totalCreated,
             total_planned: allDates.length,
+            total_skipped: skippedDates.length,
+            skipped_dates: skippedDates.length > 0 ? skippedDates : undefined,
             patient_name: isStudent ? null : patient?.full_name,
             student_name: isStudent ? studentRecord?.full_name : null,
             doctor_name: (doctor as any).user?.full_name || 'Terapeuta',
             therapy_type: isStudent ? 'Mentoria Clínica' : body.therapy_type,
             errors: errors.length > 0 ? errors : undefined,
-            message: `${totalCreated} agendamentos criados com sucesso para a série recorrente`,
+            message:
+                skippedDates.length > 0
+                    ? `${totalCreated} agendamentos criados (${skippedDates.length} data(s) já ocupada(s) foram puladas).`
+                    : `${totalCreated} agendamentos criados com sucesso para a série recorrente.`,
         })
 
     } catch (error) {

@@ -198,26 +198,34 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
                 )
             }
 
-            // Check for conflicts with OTHER appointments (range query to avoid 414 Request-URI Too Large)
+            // Check for conflicts with OTHER appointments (alinhado ao índice único parcial: exclui CANCELLED, COMPLETED, NO_SHOW e BLOCK)
             const newDatesSorted = [...newDates].sort()
             const minDate = newDatesSorted[0]
             const maxDate = newDatesSorted[newDatesSorted.length - 1]
             const newDatesSet = new Set(newDates)
+            const shortNewTime = newTime.trim().slice(0, 5)
+            const fullNewTime = shortNewTime.length === 5 ? `${shortNewTime}:00` : newTime.trim()
+            const newTimeVariants = Array.from(new Set([shortNewTime, fullNewTime]))
 
             const { data: rangeConflicts } = await adminDb
                 .from('appointments')
-                .select('appointment_date, appointment_time')
+                .select('appointment_date, appointment_time, series_id, appointment_type')
+                .eq('clinic_id', effectiveClinicId)
                 .eq('doctor_id', doctorId)
-                .eq('appointment_time', newTime)
+                .in('appointment_time', newTimeVariants)
                 .gte('appointment_date', minDate)
                 .lte('appointment_date', maxDate)
-                .not('status', 'in', '("CANCELLED")')
-                .neq('series_id', seriesId)
+                .not('status', 'in', '("CANCELLED","COMPLETED","NO_SHOW")')
 
-            const conflicts = (rangeConflicts || []).filter((c: any) => newDatesSet.has(c.appointment_date))
+            const conflicts = (rangeConflicts || []).filter(
+                (c: any) =>
+                    newDatesSet.has(c.appointment_date) &&
+                    c.series_id !== seriesId &&
+                    c.appointment_type !== 'BLOCK'
+            )
 
             if (conflicts && conflicts.length > 0) {
-                const conflictDates = conflicts.map((c: any) => c.appointment_date)
+                const conflictDates = Array.from(new Set(conflicts.map((c: any) => c.appointment_date))).sort()
                 return NextResponse.json(
                     {
                         error: 'Existem conflitos de horário com outros agendamentos nas datas selecionadas.',
@@ -250,13 +258,26 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
             const CLEANUP_CHUNK_SIZE = 25
             for (let i = 0; i < newDates.length; i += CLEANUP_CHUNK_SIZE) {
                 const dateChunk = newDates.slice(i, i + CLEANUP_CHUNK_SIZE)
-                await adminDb
+                const { data: cancelledSlots } = await adminDb
                     .from('appointments')
-                    .delete()
+                    .select('id')
+                    .eq('clinic_id', effectiveClinicId)
                     .eq('doctor_id', doctorId)
-                    .eq('appointment_time', newTime)
+                    .in('appointment_time', newTimeVariants)
                     .in('appointment_date', dateChunk)
                     .eq('status', 'CANCELLED')
+
+                if (cancelledSlots && cancelledSlots.length > 0) {
+                    const cancelledIds = cancelledSlots.map((slot: { id: string }) => slot.id)
+                    await adminDb.from('patient_checkin_events').delete().in('appointment_id', cancelledIds)
+                    await adminDb.from('appointment_qr_codes').delete().in('appointment_id', cancelledIds)
+                    await adminDb.from('video_rooms').delete().in('appointment_id', cancelledIds)
+                    await adminDb
+                        .from('appointments')
+                        .delete()
+                        .in('id', cancelledIds)
+                        .eq('status', 'CANCELLED')
+                }
             }
 
             // Step 3: Create new appointments on the correct dates

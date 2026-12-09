@@ -46,6 +46,7 @@ interface ManualAppointmentRequest {
     patient_id?: string
     quick_registration?: QuickPatientRegistration
     doctor_id?: string
+    co_doctor_id?: string | null
     doctor_ids?: string[] // Múltiplos terapeutas no mesmo compromisso
     appointment_date: string // YYYY-MM-DD
     appointment_time: string // HH:MM
@@ -66,6 +67,14 @@ interface ManualAppointmentRequest {
     is_student?: boolean // Aluna / Mentoria (sem paciente e sem prontuário clínico)
     student_id?: string // ID da aluna cadastrada
     mentoring_notes?: string // Pauta e anotações da mentoria
+}
+
+function buildTimeVariants(rawTime: string): string[] {
+    const trimmed = (rawTime || '').trim()
+    if (!trimmed) return []
+    const shortTime = trimmed.slice(0, 5)
+    const fullTime = shortTime.length === 5 ? `${shortTime}:00` : trimmed
+    return Array.from(new Set([shortTime, fullTime]))
 }
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
@@ -423,14 +432,16 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         // Liberar slots que possuam agendamentos previamente CANCELADOS para qualquer dos profissionais envolvidos,
         // garantindo que não ocorra violação da constraint única (appointments_doctor_id_appointment_date_appointment_time_key)
+        const timeVariants = buildTimeVariants(body.appointment_time || '')
         try {
             const serviceClient = createServiceRoleClient() as any
             const { data: cancelledSlots } = await serviceClient
                 .from('appointments')
                 .select('id')
+                .eq('clinic_id', clinicId)
                 .in('doctor_id', requestedDoctorIds)
                 .eq('appointment_date', body.appointment_date)
-                .eq('appointment_time', body.appointment_time)
+                .in('appointment_time', timeVariants)
                 .eq('status', 'CANCELLED')
 
             if (cancelledSlots && cancelledSlots.length > 0) {
@@ -445,42 +456,64 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             console.warn('[appointments/manual] Aviso ao liberar slots cancelados residuais:', cleanErr)
         }
 
-        // Check for schedule conflicts (if not overriding, not a block/meeting, and no lock)
+        // Check for schedule conflicts (alinhado ao índice único parcial: exclui CANCELLED, COMPLETED e NO_SHOW; permite encaixe sobre BLOCK)
         if (!body.is_block && !body.overrides?.allow_double_booking && !body.lock_id) {
-            const { data: conflicts } = await supabase
+            const conflictClient = createServiceRoleClient() as any
+            const { data: existingSlots } = await conflictClient
                 .from('appointments')
-                .select('id')
+                .select('id, appointment_type, status')
+                .eq('clinic_id', clinicId)
                 .eq('doctor_id', primaryDoctorId)
                 .eq('appointment_date', body.appointment_date)
-                .eq('appointment_time', body.appointment_time)
+                .in('appointment_time', timeVariants)
                 .not('status', 'in', '("CANCELLED","COMPLETED","NO_SHOW")')
 
-            if (conflicts && conflicts.length > 0) {
+            const activeConflicts = (existingSlots || []).filter((slot: any) => slot.appointment_type !== 'BLOCK')
+            const blockConflicts = (existingSlots || []).filter((slot: any) => slot.appointment_type === 'BLOCK')
+
+            if (activeConflicts.length > 0) {
                 return NextResponse.json(
                     {
-                        error: 'Conflito de horário detectado',
+                        error: 'Horário já ocupado na agenda',
                         conflict: true,
-                        message: 'Já existe um agendamento para este horário. Use /api/appointments/check-availability primeiro.'
+                        conflict_type: 'APPOINTMENT',
+                        message: 'Já existe um atendimento agendado para este profissional nesta data e horário. Escolha outro horário disponível.',
+                    },
+                    { status: 409 }
+                )
+            }
+
+            if (blockConflicts.length > 0 && !body.overrides?.ignore_schedule_constraints) {
+                return NextResponse.json(
+                    {
+                        error: 'Horário reservado por bloqueio interno',
+                        conflict: true,
+                        conflict_type: 'BLOCK',
+                        message: 'Este horário possui um compromisso ou bloqueio interno na agenda. Escolha outro horário ou marque como encaixe autorizado.',
                     },
                     { status: 409 }
                 )
             }
 
             if (body.co_doctor_id) {
-                const { data: coConflicts } = await supabase
+                const { data: coSlots } = await conflictClient
                     .from('appointments')
-                    .select('id')
+                    .select('id, appointment_type, status')
+                    .eq('clinic_id', clinicId)
                     .or(`doctor_id.eq.${body.co_doctor_id},co_doctor_id.eq.${body.co_doctor_id}`)
                     .eq('appointment_date', body.appointment_date)
-                    .eq('appointment_time', body.appointment_time)
+                    .in('appointment_time', timeVariants)
                     .not('status', 'in', '("CANCELLED","COMPLETED","NO_SHOW")')
 
-                if (coConflicts && coConflicts.length > 0) {
+                const activeCoConflicts = (coSlots || []).filter((slot: any) => slot.appointment_type !== 'BLOCK')
+
+                if (activeCoConflicts.length > 0) {
                     return NextResponse.json(
                         {
-                            error: 'Conflito de horário do co-terapeuta detectado',
+                            error: 'Conflito de horário do co-terapeuta',
                             conflict: true,
-                            message: 'O co-terapeuta já possui um agendamento para este horário.'
+                            conflict_type: 'CO_DOCTOR',
+                            message: 'O co-terapeuta já possui um atendimento agendado nesta data e horário. Escolha outro horário ou profissional.',
                         },
                         { status: 409 }
                     )
@@ -642,9 +675,10 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const { data: residualCancelled } = await serviceClient
                     .from('appointments')
                     .select('id')
+                    .eq('clinic_id', clinicId)
                     .eq('doctor_id', primaryDoctorId)
                     .eq('appointment_date', appointmentDate)
-                    .eq('appointment_time', appointmentTime)
+                    .in('appointment_time', timeVariants)
                     .eq('status', 'CANCELLED')
                     .maybeSingle()
 
@@ -660,7 +694,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
                     appointmentError = retryResult.error
                 }
-            } catch { }
+            } catch {
+                // Melhor esforço de limpeza de registro cancelado residual; erro original 23505 tratado abaixo
+            }
         }
 
         if (appointmentError) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -273,6 +273,9 @@ export function ManualAppointmentModal({
     const isNonPatient = isSupervision || isStudent
     const paymentType = watch('payment_type') as ManualPaymentType
     const [recurringConflicts, setRecurringConflicts] = useState<string[]>([])
+    const [recurringAvailableCount, setRecurringAvailableCount] = useState<number>(0)
+    const [manualConflict, setManualConflict] = useState<{ message: string; type?: string } | null>(null)
+    const submitLockRef = useRef(false)
 
     const isRecurring = watch('is_recurring')
     const recurrenceFrequency = watch('recurrence_frequency')
@@ -494,10 +497,21 @@ export function ManualAppointmentModal({
         }
     }, [selectedDoctor, setValue, isEditing, appointmentToEdit])
 
+    // Limpa alertas de conflito ao alterar profissional, data ou horário
+    useEffect(() => {
+        setManualConflict(null)
+        setRecurringConflicts([])
+        setRecurringAvailableCount(0)
+    }, [selectedDoctorId, appointmentDate, appointmentTime])
+
     // Create/Update appointment mutation
     const { mutate: saveAppointment, isPending } = useMutation({
-        mutationFn: async (data: ManualAppointmentFormData) => {
-            setRecurringConflicts([])
+        mutationFn: async (data: ManualAppointmentFormData & { _skipConflicts?: boolean }) => {
+            setManualConflict(null)
+            if (!data._skipConflicts) {
+                setRecurringConflicts([])
+                setRecurringAvailableCount(0)
+            }
             const cleanCoDoctorId = data.co_doctor_id && data.co_doctor_id !== 'none' && data.co_doctor_id !== data.doctor_id
                 ? data.co_doctor_id
                 : null
@@ -536,6 +550,7 @@ export function ManualAppointmentModal({
                     mentoring_notes: data.mentoring_notes || undefined,
                     specialty: data.specialty || undefined,
                     appointment_type: data.type === 'telemedicina' ? 'online' : 'presencial',
+                    skip_conflicts: Boolean(data._skipConflicts),
                 }
 
                 const response = await fetch('/api/appointments/recurring', {
@@ -544,13 +559,21 @@ export function ManualAppointmentModal({
                     body: JSON.stringify(payload),
                 })
 
-                const resJson = await response.json()
+                const resJson = await response.json().catch(() => ({}))
                 if (!response.ok) {
-                    if (response.status === 409 && resJson.conflicting_dates) {
+                    if (response.status === 409 && Array.isArray(resJson.conflicting_dates)) {
                         setRecurringConflicts(resJson.conflicting_dates)
-                        throw new Error(`${resJson.total_conflicts} conflito(s) de horário encontrado(s). Ajuste o horário para prosseguir.`)
+                        setRecurringAvailableCount(
+                            typeof resJson.available_dates_count === 'number'
+                                ? resJson.available_dates_count
+                                : Math.max(0, dates.length - resJson.conflicting_dates.length)
+                        )
+                        throw new Error(
+                            resJson.error ||
+                            `${resJson.total_conflicts} conflito(s) de horário encontrado(s). Ajuste o horário ou pule as datas ocupadas.`
+                        )
                     }
-                    throw new Error(resJson.error || 'Erro ao criar série recorrente de mentoria')
+                    throw new Error(resJson.error || 'Não foi possível criar a série recorrente de mentoria.')
                 }
 
                 return { ...resJson, isRecurringMentoring: true, appointmentDate: data.appointment_date }
@@ -651,15 +674,22 @@ export function ManualAppointmentModal({
             }
 
             if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.error || 'Erro ao salvar agendamento')
+                const errorBody = await response.json().catch(() => ({}))
+                const detailedMessage = errorBody.message || errorBody.details || errorBody.error || 'Não foi possível salvar o agendamento. Tente novamente.'
+                if (response.status === 409) {
+                    setManualConflict({
+                        message: detailedMessage,
+                        type: errorBody.conflict_type,
+                    })
+                }
+                throw new Error(detailedMessage)
             }
 
             return response.json()
         },
         onSuccess: (data) => {
             if (data?.isRecurringMentoring) {
-                toast.success(data.message || `${data.total_created} sessões de mentoria criadas com sucesso!`)
+                toast.success(data.message || `${data.total_created} sessões de mentoria criadas com sucesso.`)
                 queryClient.invalidateQueries({ queryKey: ['appointments'], exact: false })
                 queryClient.invalidateQueries({ queryKey: ['recurring-series-list'], exact: false })
                 onSuccess?.(data.appointmentDate)
@@ -668,12 +698,12 @@ export function ManualAppointmentModal({
             }
 
             if (isEditing) {
-                toast.success('Agendamento atualizado!')
+                toast.success('Agendamento atualizado com sucesso.')
             } else {
                 // Store appointment data and show success modal
                 setCreatedAppointment(data.appointment)
                 setShowSuccessModal(true)
-                toast.success('Agendamento criado com sucesso!')
+                toast.success('Agendamento criado com sucesso.')
                 // Notify parent to navigate agenda to created appointment date
                 onSuccess?.(data.appointment.appointment_date)
             }
@@ -685,6 +715,9 @@ export function ManualAppointmentModal({
         },
         onError: (error: Error) => {
             toast.error(error.message)
+        },
+        onSettled: () => {
+            submitLockRef.current = false
         },
     })
 
@@ -729,11 +762,17 @@ export function ManualAppointmentModal({
         setShowSuccessModal(false)
         setCreatedAppointment(null)
         setRecurringConflicts([])
+        setRecurringAvailableCount(0)
+        setManualConflict(null)
+        submitLockRef.current = false
         form.reset()
         onOpenChange(false)
     }
 
     const onSubmit = (data: ManualAppointmentFormData) => {
+        if (submitLockRef.current || isPending || showSuccessModal) {
+            return
+        }
         if (data.event_category !== 'supervision' && data.event_category !== 'student' && !selectedPatient && !quickRegistration && !isEditing) {
             toast.error('Selecione ou cadastre um paciente')
             setStep('search')
@@ -747,6 +786,7 @@ export function ManualAppointmentModal({
             toast.error('Selecione ou cadastre o(a) mentorando(a)')
             return
         }
+        submitLockRef.current = true
         saveAppointment(data)
     }
 
@@ -1017,23 +1057,80 @@ export function ManualAppointmentModal({
                     {/* Step: Appointment Form */}
                     {step === 'form' && (
                         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                            {/* Alerta de Conflito em Agendamento Manual */}
+                            {manualConflict && (
+                                <div
+                                    role="alert"
+                                    aria-live="polite"
+                                    className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg space-y-2"
+                                >
+                                    <div className="flex items-start gap-2 text-amber-950 dark:text-amber-100 text-xs">
+                                        <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                                        <div className="space-y-1">
+                                            <p className="font-semibold">Conflito de horário</p>
+                                            <p className="text-amber-900/90 dark:text-amber-200/90">{manualConflict.message}</p>
+                                        </div>
+                                    </div>
+                                    {manualConflict.type === 'BLOCK' && (
+                                        <div className="flex justify-end pt-1">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="min-h-[44px] sm:min-h-[36px] rounded-md border-amber-300 text-amber-900 hover:bg-amber-100/70"
+                                                disabled={isPending}
+                                                onClick={() => {
+                                                    setValue('ignore_schedule_constraints', true)
+                                                    setValue('override_reason', 'Encaixe autorizado sobre bloqueio interno')
+                                                    setManualConflict(null)
+                                                    handleSubmit(onSubmit)()
+                                                }}
+                                            >
+                                                Confirmar como encaixe autorizado
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             {/* Alerta de Conflitos em Série Recorrente */}
                             {recurringConflicts.length > 0 && (
-                                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl space-y-2">
+                                <div
+                                    role="alert"
+                                    aria-live="polite"
+                                    className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg space-y-2"
+                                >
                                     <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-semibold text-xs">
                                         <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
                                         Conflitos de Horário Identificados na Agenda ({recurringConflicts.length})
                                     </div>
                                     <p className="text-xs text-amber-800/90 dark:text-amber-300/90">
-                                        O profissional já possui agendamentos nestas datas no horário selecionado. Ajuste o horário ou a data de início para prosseguir:
+                                        O profissional já possui agendamentos nestas datas no horário selecionado. Ajuste o horário ou pule as datas ocupadas:
                                     </p>
                                     <div className="flex flex-wrap gap-1.5 pt-1">
                                         {recurringConflicts.map((d) => (
-                                            <Badge key={d} variant="outline" className="bg-white dark:bg-slate-900 text-amber-800 border-amber-300 text-[10px]">
+                                            <Badge key={d} variant="outline" className="bg-white dark:bg-slate-900 text-amber-800 border-amber-300 text-[10px] tabular-nums">
                                                 {format(new Date(d + 'T00:00:00'), "dd/MM/yyyy", { locale: ptBR })}
                                             </Badge>
                                         ))}
                                     </div>
+                                    {recurringAvailableCount > 0 && (
+                                        <div className="flex justify-end pt-1">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                className="min-h-[44px] sm:min-h-[36px] rounded-md bg-emerald-700 hover:bg-emerald-800 text-white"
+                                                disabled={isPending}
+                                                onClick={() => {
+                                                    if (submitLockRef.current || isPending) return
+                                                    submitLockRef.current = true
+                                                    saveAppointment({ ...form.getValues(), _skipConflicts: true })
+                                                }}
+                                            >
+                                                Pular datas ocupadas e criar {recurringAvailableCount} sessões livres
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -1375,7 +1472,7 @@ export function ManualAppointmentModal({
                             )}
 
                             {/* Date and Time */}
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label className="flex items-center gap-2">
                                         <Calendar className="h-4 w-4" />
@@ -1384,7 +1481,7 @@ export function ManualAppointmentModal({
                                     <Input
                                         type="date"
                                         {...form.register('appointment_date')}
-                                        className={errors.appointment_date ? 'border-destructive' : ''}
+                                        className={cn('min-h-[44px] text-base sm:text-sm', errors.appointment_date ? 'border-destructive' : '')}
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -1396,7 +1493,7 @@ export function ManualAppointmentModal({
                                         type="time"
                                         step="60"
                                         {...form.register('appointment_time')}
-                                        className={errors.appointment_time ? 'border-destructive' : ''}
+                                        className={cn('min-h-[44px] text-base sm:text-sm', errors.appointment_time ? 'border-destructive' : '')}
                                     />
                                     {errors.appointment_time && (
                                         <p className="text-xs text-destructive">{errors.appointment_time.message}</p>
@@ -1754,23 +1851,24 @@ export function ManualAppointmentModal({
 
                             {/* Actions */}
                             <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
-                                <Button 
-                                    type="button" 
-                                    variant="outline" 
+                                <Button
+                                    type="button"
+                                    variant="outline"
                                     onClick={handleClose}
-                                    className="h-11 sm:h-10 min-h-[44px] text-xs sm:text-sm"
+                                    disabled={isPending}
+                                    className="h-11 sm:h-10 min-h-[44px] sm:min-h-[40px] rounded-md text-xs sm:text-sm"
                                 >
                                     Cancelar
                                 </Button>
-                                <Button 
-                                    type="submit" 
-                                    disabled={isPending} 
+                                <Button
+                                    type="submit"
+                                    disabled={isPending || showSuccessModal}
                                     className={cn(
-                                        "h-11 sm:h-10 min-h-[44px] text-xs sm:text-sm font-semibold",
-                                        isStudent 
-                                            ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs" 
-                                            : isSupervision 
-                                                ? "bg-indigo-700 hover:bg-indigo-800 text-white shadow-xs" 
+                                        "h-11 sm:h-10 min-h-[44px] sm:min-h-[40px] rounded-md text-xs sm:text-sm font-semibold",
+                                        isStudent
+                                            ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+                                            : isSupervision
+                                                ? "bg-indigo-700 hover:bg-indigo-800 text-white shadow-xs"
                                                 : ""
                                     )}
                                 >

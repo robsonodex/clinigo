@@ -15,7 +15,6 @@ import Link from 'next/link'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-import { uploadClinicLogo } from '@/app/actions/white-label'
 import { PlanAndBilling } from './components/PlanAndBilling'
 import { SMTPSettings } from './components/SMTPSettings'
 import { ConsultingRoomsSettings } from './components/ConsultingRoomsSettings'
@@ -257,20 +256,28 @@ export default function SettingsPage() {
             formData.append('file', file)
             formData.append('clinicId', clinicId)
 
-            const result = await uploadClinicLogo(formData)
+            const response = await fetch('/api/clinics/logo', {
+                method: 'POST',
+                body: formData,
+            })
+            const result = await response.json().catch(() => ({}))
 
-            if (result.success && result.url) {
+            if (response.ok && result.success && result.url) {
                 setPreviewLogo(result.url)
                 setValue('logo_url', result.url, { shouldDirty: true })
-                toast.success('Logo enviado com sucesso!')
+                toast.success('Logotipo enviado com sucesso.')
                 if (typeof window !== 'undefined') {
-                    window.dispatchEvent(new CustomEvent('clinic-profile-updated'))
+                    window.dispatchEvent(
+                        new CustomEvent('clinic-profile-updated', {
+                            detail: { logo_url: result.url },
+                        })
+                    )
                 }
             } else {
-                toast.error(result.error || 'Erro ao enviar logo')
+                toast.error(result.error || 'Não foi possível enviar o logotipo. Tente novamente.')
             }
-        } catch (error) {
-            toast.error('Erro ao processar imagem')
+        } catch {
+            toast.error('Não foi possível processar a imagem. Tente novamente.')
         } finally {
             setUploadingLogo(false)
             e.target.value = ''

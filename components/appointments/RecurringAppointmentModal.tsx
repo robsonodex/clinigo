@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -106,6 +106,14 @@ export function RecurringAppointmentModal({
 
     // Conflict state
     const [conflictDates, setConflictDates] = useState<string[]>([])
+    const [conflictAvailableCount, setConflictAvailableCount] = useState<number>(0)
+    const submitLockRef = useRef(false)
+
+    const formatIsoDatePtBr = (isoDate: string): string => {
+        const parts = isoDate.split('-')
+        if (parts.length !== 3) return isoDate
+        return `${parts[2]}/${parts[1]}/${parts[0]}`
+    }
 
     // Fetch doctors
     const { data: doctors, isLoading: doctorsLoading } = useQuery({
@@ -160,7 +168,7 @@ export function RecurringAppointmentModal({
 
     // Create mutation
     const createMutation = useMutation({
-        mutationFn: async () => {
+        mutationFn: async (options?: { skipConflicts?: boolean }) => {
             const recurrenceInterval = frequency === 'biweekly' ? 2 : frequency === 'monthly' ? 4 : 1
             const response = await fetch('/api/appointments/recurring', {
                 method: 'POST',
@@ -179,23 +187,32 @@ export function RecurringAppointmentModal({
                     payment_type: paymentType,
                     appointment_type: 'presencial',
                     notes: notes || undefined,
+                    skip_conflicts: Boolean(options?.skipConflicts),
                 }),
             })
 
-            const data = await response.json()
+            const data = await response.json().catch(() => ({}))
 
             if (!response.ok) {
-                if (response.status === 409 && data.conflicting_dates) {
+                if (response.status === 409 && Array.isArray(data.conflicting_dates)) {
                     setConflictDates(data.conflicting_dates)
-                    throw new Error(`${data.total_conflicts} conflito(s) de horário encontrado(s). Resolva os conflitos antes de criar a série.`)
+                    const available =
+                        typeof data.available_dates_count === 'number'
+                            ? data.available_dates_count
+                            : Math.max(0, totalSessions - data.conflicting_dates.length)
+                    setConflictAvailableCount(available)
+                    throw new Error(
+                        data.error ||
+                        `${data.total_conflicts} data(s) já ocupada(s) neste horário. Ajuste o horário ou pule as datas ocupadas.`
+                    )
                 }
-                throw new Error(data.error || 'Erro ao criar série recorrente')
+                throw new Error(data.error || 'Não foi possível criar a série recorrente. Tente novamente.')
             }
 
             return data
         },
         onSuccess: (data) => {
-            toast.success(data.message || `${data.total_created} agendamentos criados com sucesso!`)
+            toast.success(data.message || `${data.total_created} agendamentos criados com sucesso.`)
             queryClient.invalidateQueries({ queryKey: ['appointments'], exact: false })
             queryClient.invalidateQueries({ queryKey: ['recurring-series-list'], exact: false })
             onSuccess?.({ doctorId, startDate })
@@ -204,7 +221,20 @@ export function RecurringAppointmentModal({
         onError: (error: Error) => {
             toast.error(error.message)
         },
+        onSettled: () => {
+            submitLockRef.current = false
+        },
     })
+
+    const handleTriggerCreate = (skipConflicts = false) => {
+        if (submitLockRef.current || createMutation.isPending) return
+        submitLockRef.current = true
+        if (!skipConflicts) {
+            setConflictDates([])
+            setConflictAvailableCount(0)
+        }
+        createMutation.mutate({ skipConflicts })
+    }
 
     const handleClose = () => {
         setStep('patient')
@@ -220,6 +250,8 @@ export function RecurringAppointmentModal({
         setPaymentType('PARTICULAR')
         setNotes('')
         setConflictDates([])
+        setConflictAvailableCount(0)
+        submitLockRef.current = false
         onOpenChange(false)
     }
 
@@ -470,19 +502,32 @@ export function RecurringAppointmentModal({
                             <Input
                                 type="time"
                                 value={appointmentTime}
-                                onChange={(e) => setAppointmentTime(e.target.value)}
-                                className="w-full"
+                                onChange={(e) => {
+                                    setAppointmentTime(e.target.value)
+                                    if (conflictDates.length > 0) {
+                                        setConflictDates([])
+                                        setConflictAvailableCount(0)
+                                    }
+                                }}
+                                className="w-full min-h-[44px] text-base sm:text-sm"
                             />
                         </div>
 
                         {/* Date Range */}
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label>Data Início</Label>
                                 <Input
                                     type="date"
                                     value={startDate}
-                                    onChange={(e) => setStartDate(e.target.value)}
+                                    onChange={(e) => {
+                                        setStartDate(e.target.value)
+                                        if (conflictDates.length > 0) {
+                                            setConflictDates([])
+                                            setConflictAvailableCount(0)
+                                        }
+                                    }}
+                                    className="min-h-[44px] text-base sm:text-sm"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -490,7 +535,14 @@ export function RecurringAppointmentModal({
                                 <Input
                                     type="date"
                                     value={endDate}
-                                    onChange={(e) => setEndDate(e.target.value)}
+                                    onChange={(e) => {
+                                        setEndDate(e.target.value)
+                                        if (conflictDates.length > 0) {
+                                            setConflictDates([])
+                                            setConflictAvailableCount(0)
+                                        }
+                                    }}
+                                    className="min-h-[44px] text-base sm:text-sm"
                                 />
                             </div>
                         </div>
@@ -548,47 +600,76 @@ export function RecurringAppointmentModal({
 
                         {/* Conflict Warning */}
                         {conflictDates.length > 0 && (
-                            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                                <div className="flex items-start gap-2">
-                                    <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-                                    <div>
-                                        <p className="font-semibold text-red-800">
-                                            {conflictDates.length} conflito(s) encontrado(s)
+                            <div
+                                role="alert"
+                                aria-live="polite"
+                                className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg space-y-3"
+                            >
+                                <div className="flex items-start gap-2.5">
+                                    <AlertTriangle className="h-5 w-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                                    <div className="space-y-1.5 min-w-0">
+                                        <p className="font-semibold text-sm text-amber-950 dark:text-amber-100">
+                                            {conflictDates.length} data(s) já ocupada(s) neste horário
                                         </p>
-                                        <p className="text-sm text-red-700 mt-1">
-                                            Já existem agendamentos nos seguintes dias:
+                                        <p className="text-xs text-amber-900/90 dark:text-amber-200/90">
+                                            Já existem atendimentos ativos nos seguintes dias:
                                         </p>
-                                        <div className="flex flex-wrap gap-1 mt-2">
-                                            {conflictDates.slice(0, 10).map(date => (
-                                                <Badge key={date} variant="destructive" className="text-xs">
-                                                    {date}
+                                        <div className="flex flex-wrap gap-1.5 pt-1">
+                                            {conflictDates.slice(0, 12).map(date => (
+                                                <Badge key={date} variant="outline" className="text-xs bg-white dark:bg-slate-900 border-amber-300 text-amber-900 dark:text-amber-200 tabular-nums">
+                                                    {formatIsoDatePtBr(date)}
                                                 </Badge>
                                             ))}
-                                            {conflictDates.length > 10 && (
+                                            {conflictDates.length > 12 && (
                                                 <Badge variant="outline" className="text-xs">
-                                                    +{conflictDates.length - 10} mais
+                                                    +{conflictDates.length - 12} mais
                                                 </Badge>
                                             )}
                                         </div>
-                                        <p className="text-xs text-red-600 mt-2">
-                                            Cancele ou mova esses agendamentos antes de criar a série.
+                                        <p className="text-xs text-amber-800 dark:text-amber-300 pt-1">
+                                            {conflictAvailableCount > 0
+                                                ? `Você pode alterar o horário ou pular as datas ocupadas e criar as ${conflictAvailableCount} sessões livres.`
+                                                : 'Altere o horário ou o período para prosseguir com a série.'}
                                         </p>
                                     </div>
                                 </div>
+
+                                {conflictAvailableCount > 0 && (
+                                    <div className="flex justify-end pt-1">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="default"
+                                            className="min-h-[44px] sm:min-h-[38px] rounded-md"
+                                            onClick={() => handleTriggerCreate(true)}
+                                            disabled={createMutation.isPending}
+                                        >
+                                            {createMutation.isPending && (
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            )}
+                                            Pular datas ocupadas e criar {conflictAvailableCount} sessões livres
+                                        </Button>
+                                    </div>
+                                )}
                             </div>
                         )}
 
                         {/* Actions */}
-                        <DialogFooter>
-                            <Button variant="outline" onClick={handleClose}>
+                        <DialogFooter className="gap-2 sm:gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleClose}
+                                disabled={createMutation.isPending}
+                                className="min-h-[44px] sm:min-h-[40px] rounded-md"
+                            >
                                 Cancelar
                             </Button>
                             <Button
-                                onClick={() => {
-                                    setConflictDates([])
-                                    createMutation.mutate()
-                                }}
+                                type="button"
+                                onClick={() => handleTriggerCreate(false)}
                                 disabled={!canProceedToReview || createMutation.isPending}
+                                className="min-h-[44px] sm:min-h-[40px] rounded-md"
                             >
                                 {createMutation.isPending && (
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

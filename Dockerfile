@@ -3,6 +3,7 @@ FROM node:22-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
 COPY package.json package-lock.json ./
+COPY scripts/patch-baileys.mjs ./scripts/patch-baileys.mjs
 RUN npm install --legacy-peer-deps
 
 FROM node:22-alpine AS builder
