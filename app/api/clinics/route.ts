@@ -78,15 +78,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const userRole = request.headers.get('x-user-role')
         const userId = request.headers.get('x-user-id')
 
-        // Debug logging
-        console.log('[POST /api/clinics] ========== DEBUG ==========')
-        console.log('[POST /api/clinics] User Role from header:', userRole)
-        console.log('[POST /api/clinics] User ID from header:', userId)
-        console.log('[POST /api/clinics] All headers:', Object.fromEntries(request.headers.entries()))
-        console.log('[POST /api/clinics] ============================')
-
         if (userRole !== 'SUPER_ADMIN') {
-            console.log('[POST /api/clinics] REJECTING - userRole is not SUPER_ADMIN:', userRole)
             throw new ForbiddenError('Apenas super administradores podem criar clínicas')
         }
 
@@ -288,7 +280,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                     })
 
                     if (emailResult.success) {
-                        console.log(`[POST /api/clinics] Welcome email sent successfully to: ${validatedData.admin_email}`)
                         // Log success in db
                         await (supabase as any)
                             .from('email_logs')

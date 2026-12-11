@@ -4,6 +4,12 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { z } from 'zod'
 import { getDoctorLinkedPatientIds, matchesPatientSearch } from '@/lib/patients/doctor-patient-scope'
+import {
+    formatPatientDbError,
+    normalizePatientCpf,
+    normalizePatientEmail,
+    normalizePatientPhone,
+} from '@/lib/patients/patient-input'
 import { resolveClinicId } from '@/lib/utils/resolve-clinic-id'
 
 export const dynamic = 'force-dynamic'
@@ -247,13 +253,25 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
     }
 })
 
+const optionalEmailSchema = z.preprocess(
+    (value) => {
+        if (value === null || value === undefined) return null
+        if (typeof value === 'string') {
+            const trimmed = value.trim()
+            return trimmed === '' ? null : trimmed
+        }
+        return value
+    },
+    z.string().email('Informe um endereço de e-mail válido ou deixe o campo em branco.').nullable().optional()
+)
+
 const createPatientSchema = z.object({
-    full_name: z.string().min(3),
-    cpf: z.string().optional().or(z.literal('')),
-    email: z.string().email().optional().or(z.literal('')),
-    phone: z.string().optional(),
-    date_of_birth: z.string().optional(),
-    gender: z.string().optional(),
+    full_name: z.string().trim().min(3, 'Nome completo deve ter pelo menos 3 caracteres.'),
+    cpf: z.string().nullable().optional().or(z.literal('')),
+    email: optionalEmailSchema,
+    phone: z.string().nullable().optional().or(z.literal('')),
+    date_of_birth: z.string().nullable().optional().or(z.literal('')),
+    gender: z.string().nullable().optional().or(z.literal('')),
     address: z.any().optional(),
     address_street: z.string().optional().or(z.literal('')),
     address_number: z.string().optional().or(z.literal('')),
@@ -284,8 +302,10 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const body = await request.json()
         const data = createPatientSchema.parse(body)
 
-        // Clean CPF if provided
-        const cleanCPF = data.cpf ? data.cpf.replace(/\D/g, '') : null
+        // Normalizar campos opcionais (evita string vazia colidir na UNIQUE de CPF ou na CHECK de e-mail)
+        const cleanCPF = normalizePatientCpf(data.cpf)
+        const cleanEmail = normalizePatientEmail(data.email)
+        const cleanPhone = normalizePatientPhone(data.phone)
 
         // Resolver clínica e perfil efetivos (impede body.clinic_id arbitrário para não-SUPER_ADMIN e respeita impersonação)
         const access = await resolvePatientAccessContext(supabase, user.id)
@@ -347,8 +367,8 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const insertData = {
             full_name: data.full_name,
             cpf: cleanCPF,
-            email: data.email || null,
-            phone: data.phone || null,
+            email: cleanEmail,
+            phone: cleanPhone,
             date_of_birth: data.date_of_birth || null,
             gender: data.gender || null,
             billing_type: billingType,
@@ -387,8 +407,8 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             .single()
 
         if (error) {
-            console.error('Error creating patient:', error)
-            return NextResponse.json({ error: error.message }, { status: 400 })
+            console.error('Error creating patient:', { code: error.code, message: error.message })
+            return NextResponse.json({ error: formatPatientDbError(error) }, { status: 400 })
         }
 
         if (isDoctor && patient) {
@@ -409,7 +429,8 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         request.log.error('patients', { error: error instanceof Error ? error.message : String(error) })
         console.error('Error in patients POST:', error)
         if (error instanceof z.ZodError) {
-            return NextResponse.json({ error: error.errors }, { status: 400 })
+            const firstMessage = error.errors?.[0]?.message || 'Verifique os campos informados no cadastro do paciente.'
+            return NextResponse.json({ error: firstMessage, details: error.errors }, { status: 400 })
         }
         return NextResponse.json({ error: 'Erro ao criar paciente' }, { status: 500 })
     }

@@ -10,6 +10,20 @@
 
 ## Módulos
 
+### [11/12/2026] - Liberação de CPF, E-mail e Telefone Opcionais em `public.patients` e Remoção de Logs Sensíveis em `/api/doctors` e `/api/clinics`
+- **Data**: 11/12/2026
+- **Escopo**: Global multi-tenant (`app/api/doctors/route.ts`, `app/api/clinics/route.ts`, `app/api/patients/route.ts`, `app/api/patients/[id]/route.ts`, `lib/patients/patient-input.ts`, `lib/utils.ts`, `supabase/migrations/20261211140000_allow_nullable_patient_cpf_email_phone.sql`, `__tests__/security/patient-nullable-and-log-sanitization.test.ts`).
+- **Causa raiz tratada**:
+  1. Em `POST /api/doctors` e `POST /api/clinics`, logs de debug imprimiam `Object.fromEntries(request.headers.entries())` (incluindo o cookie `sb-db-auth-token` com JWT de sessão e `refresh_token`), o corpo completo de `POST /api/doctors` (incluindo senha em texto puro) e endereços de e-mail em stdout/Dozzle.
+  2. Os formulários de cadastro completo e cadastro rápido de paciente tratam CPF e e-mail como campos opcionais enviando `null` quando em branco, mas a tabela `public.patients` no PostgreSQL ainda mantinha `NOT NULL` em `cpf`, `email` e `phone`, gerando erro `23502` (`HTTP 400`) no cadastro.
+- **Alterações**:
+  - **Segurança / LGPD → APIs → `app/api/doctors/route.ts`, `app/api/clinics/route.ts`**: removidos integralmente os logs de headers completos, corpo de requisição com credenciais e e-mails em texto puro.
+  - **Pacientes → APIs e Utilitários → `lib/patients/patient-input.ts`, `app/api/patients/route.ts`, `app/api/patients/[id]/route.ts`, `lib/utils.ts`**: criada normalização compartilhada (`normalizePatientCpf`, `normalizePatientEmail`, `normalizePatientPhone`) convertendo strings vazias ou sem dígitos em `null` (evitando colisão em `UNIQUE (clinic_id, cpf)` e violação de `valid_patient_email`), traduzidos os códigos PostgreSQL `23505`, `23502` e `23514` para mensagens claras em português (`formatPatientDbError`), bloqueada alteração de `clinic_id` no `PATCH` e tornadas `formatCPF` e `formatPhone` seguras para `null`/`undefined`.
+  - **Banco PostgreSQL (`20261211140000_allow_nullable_patient_cpf_email_phone.sql`)**: removido `NOT NULL` das colunas `cpf`, `email` e `phone` em `public.patients` e atualizada a constraint `valid_patient_email` para `CHECK (email IS NULL OR email ~* ...)`.
+- **Como reverter**: `git revert <commit>` + redeploy da imagem anterior + SQL reverso (preenchendo eventuais valores `NULL` antes de restaurar `SET NOT NULL` em `cpf`, `email` e `phone` e a constraint original `valid_patient_email`).
+
+---
+
 ### [09/12/2026] - Correção de Isolamento Multi-Tenant na Impersonação de Pacientes e Endurecimento LGPD de Políticas RLS (`patients`, `appointments`, `patient_consents`, `teleconsulta_consents`)
 - **Data**: 09/12/2026
 - **Escopo**: Global multi-tenant (`app/api/patients/route.ts`, `app/api/patients/search/route.ts`, `app/api/patients/birthdays/route.ts`, `app/dashboard/recepcao/painel/page.tsx`, `app/api/totem/face-patients/route.ts`, `components/face-recognition/FaceCheckIn.tsx`, `app/painel-tv/[clinicId]/page.tsx`, `supabase/migrations/20261209203000_hardening_rls_patients_appointments_consents.sql`, `__tests__/security/tenant-isolation-impersonation-and-rls.test.ts`).

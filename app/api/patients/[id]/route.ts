@@ -1,6 +1,12 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import {
+    formatPatientDbError,
+    normalizePatientCpf,
+    normalizePatientEmail,
+    normalizePatientPhone,
+} from '@/lib/patients/patient-input'
 
 // GET - Get single patient
 export const GET = withAxiom(async (request: AxiomRequest, { params }: { params: Promise<{ id: string }> }) => {
@@ -79,6 +85,10 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
         const body = await request.json()
 
         const updatePayload: any = { ...body }
+        delete updatePayload.clinic_id
+        if ('cpf' in body) updatePayload.cpf = normalizePatientCpf(body.cpf)
+        if ('email' in body) updatePayload.email = normalizePatientEmail(body.email)
+        if ('phone' in body) updatePayload.phone = normalizePatientPhone(body.phone)
 
         if (isDoctor) {
             // Profissionais não têm permissão para cadastrar ou modificar convênios
@@ -156,8 +166,12 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
             .single()
 
         if (error) {
-            console.error('Patient update error:', error)
-            return NextResponse.json({ error: 'Erro ao atualizar paciente' }, { status: 500 })
+            console.error('Patient update error:', { code: error.code, message: error.message })
+            const isConstraintError = error.code === '23505' || error.code === '23502' || error.code === '23514'
+            return NextResponse.json(
+                { error: isConstraintError ? formatPatientDbError(error) : 'Erro ao atualizar paciente' },
+                { status: isConstraintError ? 400 : 500 }
+            )
         }
 
         if (isDoctor && patient) {

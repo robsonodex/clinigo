@@ -36,7 +36,8 @@ export function formatTime(time: string): string {
 /**
  * Format CPF with mask
  */
-export function formatCPF(cpf: string): string {
+export function formatCPF(cpf?: string | null): string {
+    if (!cpf) return ''
     const cleaned = cpf.replace(/\D/g, '')
     if (cleaned.length !== 11) return cpf
     return `${cleaned.slice(0, 3)}.${cleaned.slice(3, 6)}.${cleaned.slice(6, 9)}-${cleaned.slice(9, 11)}`
@@ -45,7 +46,8 @@ export function formatCPF(cpf: string): string {
 /**
  * Format phone with mask
  */
-export function formatPhone(phone: string): string {
+export function formatPhone(phone?: string | null): string {
+    if (!phone) return ''
     const cleaned = phone.replace(/\D/g, '')
     if (cleaned.length === 11) {
         return `(${cleaned.slice(0, 2)}) ${cleaned.slice(2, 7)}-${cleaned.slice(7)}`

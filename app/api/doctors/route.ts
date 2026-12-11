@@ -155,12 +155,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const userId = request.headers.get('x-user-id')
         const userRole = request.headers.get('x-user-role')
 
-        console.log('[POST /api/doctors] Auth Debug:', {
-            userId,
-            userRole,
-            headers: Object.fromEntries(request.headers.entries())
-        })
-
         // Only CLINIC_ADMIN, SUPER_ADMIN or DOCTOR can create doctors
         const allowedRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR']
         if (!userRole || !allowedRoles.includes(userRole)) {
@@ -168,7 +162,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         }
 
         const body = await request.json()
-        console.log('[POST /api/doctors] Body:', body)
 
         const validatedData = createDoctorSchema.parse(body)
 
@@ -206,9 +199,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         // 🔥 COST PROTECTION: Check plan limits with plan_type validation
         // Use adminClient to ensure we can read the clinic details regardless of RLS
-
-        console.log('[POST /api/doctors] Lookup Clinic ID:', JSON.stringify(clinicId))
-
         const { data: clinic, error: clinicError } = await adminClient
             .from('clinics')
             .select('name, plan_type, plan_limits, addons')
@@ -420,7 +410,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                     </div>
                 `,
             })
-            console.log('[POST /api/doctors] Welcome email sent to:', validatedData.email)
         } catch (emailError) {
         request.log.error('doctors', { error: emailError instanceof Error ? emailError.message : String(emailError) })
             console.error('[POST /api/doctors] Failed to send welcome email:', emailError)
