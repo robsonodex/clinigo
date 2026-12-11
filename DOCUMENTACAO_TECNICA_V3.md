@@ -10,6 +10,19 @@
 
 ## Módulos
 
+### [11/12/2026] - Atualização do Microserviço Bot Clin (`robsonodex/clinigo-clin-bot`) para Baileys `7.2.1` (Arquitetura LID) e Blindagem de Envios
+- **Data**: 11/12/2026
+- **Escopo**: Global plataforma comercial (`robsonodex/clinigo-clin-bot`: `package.json`, `package-lock.json`, `tsconfig.json`, `src/index.ts`, `src/clin-chatbot.ts`; container Coolify `55eohwpoi8oivdw6sa4sezkq` em `https://bot.clinigo.app`). Sem alterações no esquema do banco ou no container `clinigo-web`.
+- **Causa raiz tratada**:
+  1. O microserviço `clinigo-clin-bot` ainda executava `@whiskeysockets/baileys@6.7.24` (sem arquitetura LID: ausência de `lid-mapping`, `device-list` e `tctoken`), causando rejeição `Error: bad-request (data: 400)` em `assertSessions` tanto no reenvio de mensagens recebidas marcadas como `<unavailable>` (descartando leads antes de `messages.upsert`) quanto em envios ativos para `@s.whatsapp.net` (notificação de lead qualificado ao Especialista e envios manuais).
+  2. `POST /clin/send` e `POST /clin/send-image` não registravam o ID enviado via `trackBotSentId`, fazendo o eco `fromMe` pausar o bot automaticamente por 12 horas em conversas recuperadas.
+  3. `downloadAuthFromSupabase` e `clearAuthFromSupabase` listavam o bucket `whatsapp-sessions` sem paginação (limite padrão de 100 arquivos frente a ~645 arquivos de credenciais em `.clin-auth`).
+- **Alterações**:
+  - **Bot Clin → Microserviço WhatsApp → `package.json`, `tsconfig.json`, `src/index.ts`, `src/clin-chatbot.ts`**: atualizado `@whiskeysockets/baileys` para `7.2.1` com ESM nativo (`NodeNext` em Node 22), criado listener `lid-mapping.update`, criado helper compartilhado `resolveTargetJids` + `sendTextResilient` (com resolução de 9º dígito via `onWhatsApp`, fallback PN/LID, `linkPreview: null` eliminando erro de `link-preview-js` e registro `trackBotSentId`), paginada a sincronização completa de arquivos no Supabase Storage (`limit: 1000` em lotes concorrentes de 10), adicionados `fireInitQueries: false` e `shouldIgnoreJid` para grupos/newsletters e exposto `baileys_version: "7.2.1"` em `/clin/status`.
+- **Como reverter**: reverter para imagem Docker `clin-bot-rollback:pre-baileys7` (`sha256:d7d6c170...`, commit `ff5b9212`) ou `git revert 634902bfc29ce772e50e8dd2a0204a9acceaf019` em `robsonodex/clinigo-clin-bot` e redeploy no Coolify (`55eohwpoi8oivdw6sa4sezkq`).
+
+---
+
 ### [11/12/2026] - Liberação de CPF, E-mail e Telefone Opcionais em `public.patients` e Remoção de Logs Sensíveis em `/api/doctors` e `/api/clinics`
 - **Data**: 11/12/2026
 - **Escopo**: Global multi-tenant (`app/api/doctors/route.ts`, `app/api/clinics/route.ts`, `app/api/patients/route.ts`, `app/api/patients/[id]/route.ts`, `lib/patients/patient-input.ts`, `lib/utils.ts`, `supabase/migrations/20261211140000_allow_nullable_patient_cpf_email_phone.sql`, `__tests__/security/patient-nullable-and-log-sanitization.test.ts`).
