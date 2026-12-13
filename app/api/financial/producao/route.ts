@@ -21,7 +21,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ success: false, error: 'Clínica não encontrada' }, { status: 403 });
         }
 
-        if (!['CLINIC_ADMIN', 'SUPER_ADMIN', 'DOCTOR'].includes(profile.role)) {
+        if (!['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL', 'DOCTOR'].includes(profile.role)) {
             return NextResponse.json({ success: false, error: 'Sem permissão' }, { status: 403 });
         }
 

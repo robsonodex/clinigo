@@ -10,15 +10,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
-import { Save, CreditCard, Building, ShieldCheck, Zap, Mail, Building2, Users, ShieldAlert, ArrowLeft, Sliders } from 'lucide-react'
+import { Save, CreditCard, Building, ShieldCheck, Mail, Building2, Users, ShieldAlert, ArrowLeft, Sliders, Stethoscope } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
-import { PlanAndBilling } from './components/PlanAndBilling'
 import { SMTPSettings } from './components/SMTPSettings'
 import { ConsultingRoomsSettings } from './components/ConsultingRoomsSettings'
 import { ClinicalModulesSettings } from './components/ClinicalModulesSettings'
+import TerapiasPage from './terapias/page'
 import { createClient } from '@/lib/supabase/client'
 import { PROFESSIONAL_LABEL_OPTIONS } from '@/lib/hooks/use-professional-label'
 import { COUNCIL_LABEL_OPTIONS } from '@/lib/hooks/use-council-label'
@@ -52,6 +53,7 @@ const clinicSettingsSchema = z.object({
 type ClinicSettingsData = z.infer<typeof clinicSettingsSchema>
 
 export default function SettingsPage() {
+    const router = useRouter()
     const [activeTab, setActiveTab] = useState('general')
     const [uploadingLogo, setUploadingLogo] = useState(false)
     const [previewLogo, setPreviewLogo] = useState<string | null>(null)
@@ -64,10 +66,14 @@ export default function SettingsPage() {
     useEffect(() => {
         if (typeof window === 'undefined' || !isAuthorized) return
         const requestedTab = new URLSearchParams(window.location.search).get('tab')
-        if (requestedTab && ['general', 'modulos', 'consultorios', 'plan', 'smtp'].includes(requestedTab)) {
+        if (requestedTab === 'plan') {
+            router.replace('/dashboard/configuracoes/assinatura')
+            return
+        }
+        if (requestedTab && ['general', 'modulos', 'consultorios', 'terapias', 'smtp'].includes(requestedTab)) {
             setActiveTab(requestedTab)
         }
-    }, [isAuthorized])
+    }, [isAuthorized, router])
     const [clinicId, setClinicId] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [professionalLabel, setProfessionalLabel] = useState('Médico(a)')
@@ -385,11 +391,21 @@ export default function SettingsPage() {
 
     return (
         <div className="space-y-6 max-w-5xl">
-            <div>
-                <h1 className="text-2xl font-bold">Configurações da Clínica</h1>
-                <p className="text-muted-foreground">
-                    Gerencie as informações e preferências da sua clínica
-                </p>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-bold">Configurações da Clínica</h1>
+                    <p className="text-muted-foreground">
+                        Gerencie as informações e preferências da sua clínica
+                    </p>
+                </div>
+                {isAuthorized && (
+                    <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 self-start sm:self-auto">
+                        <Link href="/dashboard/configuracoes/assinatura">
+                            <CreditCard className="w-4 h-4" />
+                            Plano e Assinatura
+                        </Link>
+                    </Button>
+                )}
             </div>
 
             <Tabs value={activeTab} onValueChange={(tab) => {
@@ -399,7 +415,7 @@ export default function SettingsPage() {
                 }
                 setActiveTab(tab)
             }}>
-                <TabsList className={`grid w-full h-auto gap-1 ${isAuthorized ? 'grid-cols-2 sm:grid-cols-5 lg:w-[860px]' : 'grid-cols-1 lg:w-[220px]'}`}>
+                <TabsList className={`grid w-full h-auto gap-1 ${isAuthorized ? 'grid-cols-2 sm:grid-cols-5 lg:w-[880px]' : 'grid-cols-1 lg:w-[220px]'}`}>
                     <TabsTrigger value="general" className="py-2">Minha Clínica</TabsTrigger>
                     {isAuthorized && (
                         <>
@@ -411,7 +427,10 @@ export default function SettingsPage() {
                                 <Building className="h-3.5 w-3.5" />
                                 Consultórios e TV
                             </TabsTrigger>
-                            <TabsTrigger value="plan" className="py-2">Plano e Assinatura</TabsTrigger>
+                            <TabsTrigger value="terapias" className="flex items-center gap-1.5 py-2">
+                                <Stethoscope className="h-3.5 w-3.5" />
+                                Tipos de Terapia
+                            </TabsTrigger>
                             <TabsTrigger value="smtp" className="flex items-center gap-1.5 py-2">
                                 <Mail className="h-3.5 w-3.5" />
                                 E-mail (SMTP)
@@ -693,8 +712,8 @@ export default function SettingsPage() {
                             <ConsultingRoomsSettings />
                         </TabsContent>
 
-                        <TabsContent value="plan" className="mt-6">
-                            <PlanAndBilling />
+                        <TabsContent value="terapias" className="mt-6">
+                            <TerapiasPage />
                         </TabsContent>
 
                         <TabsContent value="smtp" className="mt-6">

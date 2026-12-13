@@ -61,7 +61,7 @@ const PLAN_DETAILS: Record<PlanType, { name: string; price: number; features: st
             'Teleconsulta WebRTC',
             'Check-in QR Code',
             'DRE + Repasse Médico',
-            'Fluxo de Caixa',
+            'Fechamento mensal e movimentações',
             'Templates customizados',
             'Relatórios avançados',
             'Importação de dados',
@@ -84,7 +84,7 @@ const PLAN_DETAILS: Record<PlanType, { name: string; price: number; features: st
         ],
     },
     ENTERPRISE: {
-        name: 'CliniGo Enterprise',
+        name: 'CliniGo Personalizado',
         price: 699,
         features: [
             'Profissionais ilimitados',
@@ -101,7 +101,7 @@ const PLAN_DETAILS: Record<PlanType, { name: string; price: number; features: st
     NETWORK: {
         name: 'CliniGo Network (Legacy)',
         price: 999,
-        features: ['Migrado para Enterprise'],
+        features: ['Migrado para Personalizado'],
     },
 }
 

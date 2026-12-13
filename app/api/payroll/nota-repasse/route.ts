@@ -24,7 +24,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         }
 
         // Apenas CLINIC_ADMIN, SUPER_ADMIN ou o próprio DOCTOR podem emitir
-        if (!['CLINIC_ADMIN', 'SUPER_ADMIN', 'DOCTOR'].includes(profile.role)) {
+        if (!['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL', 'DOCTOR'].includes(profile.role)) {
             return NextResponse.json({ success: false, error: 'Sem permissão' }, { status: 403 });
         }
 
@@ -178,10 +178,19 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const valor_liquido = total_repasse - total_deducoes;
         const docUser = Array.isArray(doctor.user) ? doctor.user[0] : doctor.user;
 
+        const { data: clinicRow } = await adminClient
+            .from('clinics')
+            .select('name')
+            .eq('id', profile.clinic_id)
+            .maybeSingle();
+
         // 5. Retorna dados estruturados
         return NextResponse.json({
             success: true,
             data: {
+                clinica: {
+                    nome: clinicRow?.name || 'Clínica',
+                },
                 profissional: {
                     nome: docUser?.full_name || 'Profissional',
                     documento: doctor.crm || 'N/A',

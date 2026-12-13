@@ -44,7 +44,6 @@ const paymentOptions: PaymentOption[] = [
     { value: 'pix_presencial', label: 'PIX Presencial', icon: <QrCode className="h-4 w-4 text-emerald-600" />, showPrice: true },
     { value: 'credit_card', label: 'Cartão de Crédito', icon: <CreditCard className="h-4 w-4 text-sky-600" />, showPrice: true },
     { value: 'debit_card', label: 'Cartão de Débito', icon: <CreditCard className="h-4 w-4 text-indigo-600" />, showPrice: true },
-    { value: 'cash', label: 'Dinheiro', icon: <Banknote className="h-4 w-4 text-green-600" />, showPrice: true },
     { value: 'health_insurance', label: 'Convênio', icon: <Shield className="h-4 w-4 text-amber-600" /> },
     { value: 'payment_link', label: 'Link de Pagamento', icon: <Link className="h-4 w-4 text-purple-600" />, showPrice: true },
     { value: 'courtesy', label: 'Cortesia (Gratuito)', icon: <Gift className="h-4 w-4 text-teal-600" /> },

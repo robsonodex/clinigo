@@ -384,7 +384,7 @@ export function DoctorCheckinButton({
               </div>
               <div>
                 <AlertDialogTitle className="text-lg font-bold text-foreground">
-                  Confirmar Presença & Iniciar
+                  Confirmar Presença e Iniciar
                 </AlertDialogTitle>
                 <p className="text-xs text-muted-foreground">Validação de atendimento clínico</p>
               </div>

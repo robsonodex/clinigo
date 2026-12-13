@@ -153,7 +153,12 @@ export default function ProntuariosPage() {
                 .from('doctors')
                 .select('id, user:users(full_name)')
                 .eq('clinic_id', profile.clinic_id)
-            if (data) setClinicDoctors(data)
+            if (data) {
+                setClinicDoctors(data)
+                if (data.length === 1) {
+                    setDoctorId((prev) => prev || data[0].id)
+                }
+            }
         } catch (e) {
             console.error('Error fetching clinic doctors:', e)
         }
@@ -458,7 +463,7 @@ export default function ProntuariosPage() {
 
     return (
         <div className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Header Corporativo Enterprise */}
+            {/* Cabeçalho Corporativo */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
                 <div className="flex items-center gap-2.5">
                     <FileText className="w-5 h-5 text-muted-foreground shrink-0" />
@@ -874,7 +879,7 @@ export default function ProntuariosPage() {
                             </Button>
                             <Button
                                 onClick={handleCreateRecord}
-                                disabled={(!selectedPatientId && !quickPatientData) || isCreating}
+                                disabled={(!selectedPatientId && !quickPatientData) || (profile?.role !== 'DOCTOR' && !doctorId) || isCreating}
                             >
                                 {isCreating ? (
                                     <>

@@ -154,7 +154,7 @@ export function SessionPlansDropdown({
                         variant={variant}
                         className={`h-10 min-h-[40px] px-3.5 text-xs gap-2 font-medium border-border hover:bg-muted text-foreground rounded-md shadow-none transition-colors ${className}`}
                     >
-                        <ClipboardList className="h-4 w-4 text-purple-600 shrink-0" />
+                        <ClipboardList className="h-4 w-4 text-[#155E4B] shrink-0" />
                         <span>Planos de Sessão</span>
                         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground ml-0.5 shrink-0" />
                     </Button>

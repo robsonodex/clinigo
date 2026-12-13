@@ -162,7 +162,7 @@ export default function MeuFinanceiroPage() {
                     )}
                 >
                     <Receipt className="w-4 h-4" />
-                    Notas Fiscais & Demonstrativos
+                    Demonstrativos e Comprovantes Fiscais
                 </button>
                 <button
                     type="button"

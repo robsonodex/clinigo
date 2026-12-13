@@ -64,7 +64,6 @@ const paymentMethods: { value: PaymentMethod; label: string; icon: React.ReactNo
     { value: 'PIX', label: 'PIX', icon: <QrCode className="h-4 w-4" /> },
     { value: 'CREDIT_CARD', label: 'Cartão Crédito', icon: <CreditCard className="h-4 w-4" /> },
     { value: 'DEBIT_CARD', label: 'Cartão Débito', icon: <CreditCard className="h-4 w-4" /> },
-    { value: 'CASH', label: 'Dinheiro', icon: <Wallet className="h-4 w-4" /> },
     { value: 'BANK_TRANSFER', label: 'Transferência', icon: <Building2 className="h-4 w-4" /> },
     { value: 'OTHER', label: 'Outro', icon: <MoreHorizontal className="h-4 w-4" /> },
 ]

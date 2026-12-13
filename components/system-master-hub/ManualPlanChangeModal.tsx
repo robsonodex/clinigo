@@ -99,7 +99,7 @@ export function ManualPlanChangeModal({
                                 <SelectItem value="BASICO">Básico (R$ 149/mês)</SelectItem>
                                 <SelectItem value="AVANCADO">Avançado (R$ 249/mês)</SelectItem>
                                 <SelectItem value="PROFESSIONAL">Professional (R$ 449/mês)</SelectItem>
-                                <SelectItem value="ENTERPRISE">Enterprise (R$ 699/mês)</SelectItem>
+                                <SelectItem value="ENTERPRISE">Personalizado (R$ 699/mês)</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>

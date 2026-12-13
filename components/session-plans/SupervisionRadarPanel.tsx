@@ -90,7 +90,7 @@ export function SupervisionRadarPanel() {
                     <div>
                         <CardTitle className="text-base font-semibold flex items-center gap-2 text-foreground">
                             <TrendingUp className="w-4 h-4 text-[#155E4B]" />
-                            Mesa de Supervisão Clínica — Radar ABA & PEI
+                            Mesa de Supervisão Clínica — Radar ABA e PEI
                         </CardTitle>
                         <CardDescription className="text-xs mt-0.5">
                             Semáforo automático de estagnação, metas prontas para promoção, descalibração entre aplicadores e comparativo de níveis de suporte.

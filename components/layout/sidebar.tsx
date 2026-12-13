@@ -119,13 +119,6 @@ const navigationSections: NavSection[] = [
                 icon: CheckSquare,
                 roles: ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'STAFF'],
             },
-            {
-                title: 'Checklist Inicial',
-                href: '/dashboard/onboarding',
-                icon: CheckCircle2,
-                roles: ['CLINIC_ADMIN'],
-                // Visível apenas para CLINIC_ADMIN — após 30 dias some automaticamente
-            },
         ],
     },
     {
@@ -143,13 +136,6 @@ const navigationSections: NavSection[] = [
                 href: '/dashboard/minha-agenda',
                 icon: Calendar,
                 roles: ['DOCTOR'],
-                featureKey: FEATURE_KEYS.AGENDA,
-            },
-            {
-                title: 'Meu Dia Clínico',
-                href: '/dashboard/meu-dia',
-                icon: ClipboardList,
-                roles: ['DOCTOR', 'CLINIC_ADMIN'],
                 featureKey: FEATURE_KEYS.AGENDA,
             },
             {
@@ -193,7 +179,7 @@ const navigationSections: NavSection[] = [
                 featureKey: FEATURE_KEYS.PACIENTES,
             },
             {
-                title: 'Pre-cadastros',
+                title: 'Pré-cadastros',
                 href: '/dashboard/pre-cadastros',
                 icon: ClipboardPen,
                 roles: ['CLINIC_ADMIN', 'RECEPTIONIST'],
@@ -213,14 +199,6 @@ const navigationSections: NavSection[] = [
                 // Acessível a todos os planos (BASICO+)
             },
             {
-                title: 'Prescrições',
-                href: '/dashboard/prescricoes',
-                icon: Clipboard,
-                roles: ['DOCTOR'],
-                minPlan: 'PROFESSIONAL',
-                featureKey: FEATURE_KEYS.PRESCRICOES,
-            },
-            {
                 title: 'Documentos',
                 href: '/dashboard/documentos',
                 icon: FileArchive,
@@ -233,19 +211,6 @@ const navigationSections: NavSection[] = [
                 href: '/dashboard/contratos',
                 icon: FileSignature,
                 roles: ['CLINIC_ADMIN', 'RECEPTIONIST'],
-            },
-            {
-                title: 'Modelos de Contratos',
-                href: '/dashboard/contratos/modelos',
-                icon: ShieldCheck,
-                roles: ['CLINIC_ADMIN', 'RECEPTIONIST'],
-            },
-            {
-                title: 'Templates Prontuário',
-                href: '/dashboard/configuracoes/templates-prontuario',
-                icon: FileText,
-                roles: ['CLINIC_ADMIN', 'DOCTOR'],
-                featureKey: FEATURE_KEYS.TEMPLATES_PRONTUARIO,
             },
             {
                 title: 'Planos Terapêuticos',
@@ -268,13 +233,6 @@ const navigationSections: NavSection[] = [
                 roles: ['CLINIC_ADMIN'],
                 featureKey: FEATURE_KEYS.EVOLUCOES,
             },
-            {
-                title: 'Controle de Faltas',
-                href: '/dashboard/controle-faltas',
-                icon: UserX,
-                roles: ['CLINIC_ADMIN'],
-                featureKey: FEATURE_KEYS.CONTROLE_FALTAS,
-            },
         ],
     },
     {
@@ -293,13 +251,6 @@ const navigationSections: NavSection[] = [
                         featureKey: FEATURE_KEYS.FILA_ESPERA,
                     },
                     {
-                        title: 'Encaminhamentos',
-                        href: '/dashboard/terapia/encaminhamentos',
-                        icon: Send,
-                        minPlan: 'AVANCADO',
-                        featureKey: FEATURE_KEYS.ENCAMINHAMENTOS,
-                    },
-                    {
                         title: 'Supervisão',
                         href: '/dashboard/terapia/supervisao',
                         icon: Stethoscope,
@@ -314,7 +265,7 @@ const navigationSections: NavSection[] = [
         title: 'Financeiro',
         items: [
             {
-                title: 'Transações e Caixa',
+                title: 'Movimentações',
                 href: '/dashboard/financeiro',
                 icon: DollarSign,
                 roles: ['CLINIC_ADMIN', 'FINANCIAL'],
@@ -333,17 +284,10 @@ const navigationSections: NavSection[] = [
                         featureKey: FEATURE_KEYS.PAGAMENTOS,
                     },
                     {
-                        title: 'Fechamentos de Caixa',
+                        title: 'Fechamento Mensal',
                         href: '/dashboard/financeiro/fechamento',
                         icon: FileText,
                         featureKey: FEATURE_KEYS.FECHAMENTO_CAIXA,
-                    },
-                    {
-                        title: 'Créditos de Pacientes',
-                        href: '/dashboard/financial/credits',
-                        icon: Wallet,
-                        minPlan: 'PROFESSIONAL',
-                        featureKey: FEATURE_KEYS.CREDITOS_PACIENTES,
                     },
                 ]
             },
@@ -371,7 +315,7 @@ const navigationSections: NavSection[] = [
                         icon: TrendingUp,
                     },
                     {
-                        title: 'Notas e Demonstrativos',
+                        title: 'Demonstrativos e Comprovantes',
                         href: '/dashboard/financial/notas-demonstrativos',
                         icon: Receipt,
                     },
@@ -386,15 +330,9 @@ const navigationSections: NavSection[] = [
                 featureKey: FEATURE_KEYS.DRE,
                 children: [
                     {
-                        title: 'DRE Consolidada',
+                        title: 'DRE Gerencial',
                         href: '/dashboard/financial/dre',
                         icon: TrendingUp,
-                    },
-                    {
-                        title: 'Metas e Projeção',
-                        href: '/dashboard/financial/goals',
-                        icon: Target,
-                        minPlan: 'PROFESSIONAL',
                     },
                 ]
             },
@@ -427,7 +365,7 @@ const navigationSections: NavSection[] = [
                 title: 'Meu Financeiro',
                 href: '/dashboard/meu-financeiro',
                 icon: Wallet,
-                roles: ['DOCTOR', 'CLINIC_ADMIN', 'SUPER_ADMIN'],
+                roles: ['DOCTOR'],
                 minPlan: 'AVANCADO',
                 featureKey: FEATURE_KEYS.MEU_FINANCEIRO,
                 children: [
@@ -446,11 +384,6 @@ const navigationSections: NavSection[] = [
                         href: '/dashboard/meu-financeiro/producao',
                         icon: BarChart3,
                     },
-                    {
-                        title: 'Notas e Demonstrativos',
-                        href: '/dashboard/meu-financeiro/notas-demonstrativos',
-                        icon: Receipt,
-                    }
                 ]
             },
             {
@@ -499,14 +432,6 @@ const navigationSections: NavSection[] = [
                 featureKey: FEATURE_KEYS.WHATSAPP,
             },
             {
-                title: 'Notificações',
-                href: '/dashboard/notificacoes',
-                icon: Send,
-                roles: ['CLINIC_ADMIN', 'FINANCIAL'],
-                featureKey: FEATURE_KEYS.NOTIFICACOES,
-                // Acessível a todos os planos (BASICO+)
-            },
-            {
                 title: 'FluxoMed',
                 href: '/dashboard/crm',
                 icon: Megaphone,
@@ -515,15 +440,15 @@ const navigationSections: NavSection[] = [
                 featureKey: FEATURE_KEYS.FLUXOMED,
                 children: [
                     {
-                        title: 'Automações',
-                        href: '/dashboard/crm',
-                        icon: Megaphone,
-                        minPlan: 'AVANCADO',
-                    },
-                    {
                         title: 'Pipeline',
                         href: '/dashboard/crm/pipeline',
                         icon: TrendingUp,
+                        minPlan: 'AVANCADO',
+                    },
+                    {
+                        title: 'Campanhas',
+                        href: '/dashboard/crm',
+                        icon: Megaphone,
                         minPlan: 'AVANCADO',
                     },
                 ],
@@ -566,28 +491,6 @@ const navigationSections: NavSection[] = [
                 featureKey: FEATURE_KEYS.IMPORTACAO,
             },
             {
-                title: 'Automação',
-                href: '/dashboard/automacao',
-                icon: Bot,
-                roles: ['CLINIC_ADMIN'],
-                minPlan: 'AVANCADO',
-                featureKey: FEATURE_KEYS.AUTOMACAO,
-                children: [
-                    {
-                        title: 'Painel',
-                        href: '/dashboard/automacao',
-                        icon: Bot,
-                        minPlan: 'AVANCADO',
-                    },
-                    {
-                        title: 'Configurações',
-                        href: '/dashboard/automacao/configuracoes',
-                        icon: Settings,
-                        minPlan: 'AVANCADO',
-                    }
-                ]
-            },
-            {
                 title: 'Auditoria',
                 href: '/dashboard/logs-auditoria',
                 icon: Shield,
@@ -614,25 +517,11 @@ const navigationSections: NavSection[] = [
                 featureKey: FEATURE_KEYS.USUARIOS,
             },
             {
-                title: 'Terapias',
-                href: '/dashboard/configuracoes/terapias',
-                icon: Stethoscope,
-                roles: ['CLINIC_ADMIN'],
-                featureKey: FEATURE_KEYS.TERAPIAS_CONFIG,
-            },
-            {
                 title: 'Assinatura',
                 href: '/dashboard/configuracoes/assinatura',
                 icon: CreditCard,
                 roles: ['CLINIC_ADMIN'],
                 featureKey: FEATURE_KEYS.ASSINATURA,
-            },
-            {
-                title: 'Segurança',
-                href: '/dashboard/seguranca',
-                icon: Lock,
-                roles: ['CLINIC_ADMIN'],
-                featureKey: FEATURE_KEYS.SEGURANCA,
             },
             {
                 title: 'Dispositivos Pareados',
@@ -649,48 +538,6 @@ const navigationSections: NavSection[] = [
             {
                 title: 'Master Hub',
                 href: '/system-master-hub',
-                icon: Shield,
-                roles: ['SUPER_ADMIN'],
-            },
-            {
-                title: 'Clínicas',
-                href: '/dashboard/clinicas',
-                icon: Building2,
-                roles: ['SUPER_ADMIN'],
-            },
-            {
-                title: 'Planos',
-                href: '/dashboard/planos',
-                icon: Layers,
-                roles: ['SUPER_ADMIN'],
-            },
-            {
-                title: 'Cobrança',
-                href: '/dashboard/cobranca',
-                icon: Wallet,
-                roles: ['SUPER_ADMIN'],
-            },
-            {
-                title: 'Grupos',
-                href: '/dashboard/grupos',
-                icon: Users2,
-                roles: ['SUPER_ADMIN'],
-            },
-            {
-                title: 'Relatórios Globais',
-                href: '/dashboard/relatorios-globais',
-                icon: BarChart3,
-                roles: ['SUPER_ADMIN'],
-            },
-            {
-                title: 'API Keys',
-                href: '/dashboard/api-keys',
-                icon: Key,
-                roles: ['SUPER_ADMIN'],
-            },
-            {
-                title: 'Auditoria',
-                href: '/dashboard/auditoria',
                 icon: Shield,
                 roles: ['SUPER_ADMIN'],
             },

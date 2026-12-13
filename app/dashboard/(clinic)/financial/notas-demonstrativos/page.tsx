@@ -74,19 +74,25 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; border: stri
         bg: 'bg-slate-100 dark:bg-slate-800/60'
     },
     PENDING_INVOICE: {
-        label: 'Aguardando Nota Fiscal',
+        label: 'Aguardando Comprovante',
         color: 'text-amber-700 dark:text-amber-400',
         border: 'border-amber-200 dark:border-amber-800/40',
         bg: 'bg-amber-50 dark:bg-amber-950/30'
     },
     INVOICE_SENT: {
-        label: 'NF Enviada (Conferir)',
+        label: 'Comprovante Enviado (Conferir)',
         color: 'text-blue-700 dark:text-blue-400',
         border: 'border-blue-200 dark:border-blue-800/40',
         bg: 'bg-blue-50 dark:bg-blue-950/40'
     },
+    UNDER_REVIEW: {
+        label: 'Inconsistência em Análise',
+        color: 'text-orange-700 dark:text-orange-400',
+        border: 'border-orange-200 dark:border-orange-800/40',
+        bg: 'bg-orange-50 dark:bg-orange-950/40'
+    },
     INVOICE_APPROVED: {
-        label: 'NF Aprovada',
+        label: 'Comprovante Aprovado',
         color: 'text-emerald-700 dark:text-emerald-300',
         border: 'border-emerald-200 dark:border-emerald-800/40',
         bg: 'bg-emerald-50 dark:bg-emerald-950/40'
@@ -528,8 +534,8 @@ export default function CentralNotasEDemonstrativosPage() {
             if (!res.ok) throw new Error(result.error || 'Erro ao aprovar')
 
             toast({
-                title: 'Nota Fiscal Aprovada!',
-                description: `A nota fiscal de ${doctorName} foi aprovada para pagamento.`
+                title: 'Comprovante Fiscal Aprovado!',
+                description: `O comprovante fiscal de ${doctorName} foi aprovado para pagamento.`
             })
             queryClient.invalidateQueries({ queryKey: ['professional-financial-documents', selectedMonth] })
         } catch (err: any) {
@@ -627,9 +633,9 @@ export default function CentralNotasEDemonstrativosPage() {
         if (item.status === 'NO_STATEMENT') {
             message = `Olá ${firstName}! Seu repasse de ${selectedMonth} está em processamento pela administração da clínica.`
         } else if (item.status === 'PENDING_INVOICE') {
-            message = `Olá ${firstName}! Seu demonstrativo financeiro de repasse referente a ${selectedMonth} já está disponível no Clinigo (Valor: ${formatCurrency(item.statementAmount)}). Por favor, acesse seu painel e anexe sua Nota Fiscal para liberação do pagamento!`
+            message = `Olá ${firstName}! Seu demonstrativo financeiro de repasse referente a ${selectedMonth} já está disponível no Clinigo (Valor: ${formatCurrency(item.statementAmount)}). Por favor, acesse seu painel e anexe o comprovante fiscal de prestador para liberação do pagamento.`
         } else if (item.status === 'INVOICE_REJECTED') {
-            message = `Olá ${firstName}! Identificamos uma necessidade de correção na sua Nota Fiscal referente a ${selectedMonth}: "${item.rejectionReason}". Por favor, verifique no painel do Clinigo e reenvie a nota corrigida.`
+            message = `Olá ${firstName}! Identificamos uma necessidade de correção no seu comprovante fiscal referente a ${selectedMonth}: "${item.rejectionReason}". Por favor, verifique no painel do Clinigo e reenvie o documento corrigido.`
         } else if (item.status === 'PAID') {
             message = `Olá ${firstName}! Seu repasse de ${selectedMonth} foi pago com sucesso pela clínica. Obrigado pela dedicação!`
         } else {
@@ -649,10 +655,10 @@ export default function CentralNotasEDemonstrativosPage() {
                     </div>
                     <div>
                         <h1 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
-                            Central de Notas Fiscais e Demonstrativos
+                            Demonstrativos e Comprovantes Fiscais (Prestadores)
                         </h1>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                            Gestão de demonstrativos de repasse enviados pela clínica e conferência de notas fiscais dos terapeutas
+                            Gestão de demonstrativos de repasse enviados pela clínica e conferência de documentos fiscais anexados pelos profissionais prestadores
                         </p>
                     </div>
                 </div>
@@ -718,7 +724,7 @@ export default function CentralNotasEDemonstrativosPage() {
                 <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs">
                     <CardContent className="p-4 flex items-center justify-between">
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aguardando NF</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aguardando Comprovante</p>
                             <p className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{metrics.waitingInvoice}</p>
                             <p className="text-[11px] text-slate-500 mt-0.5">Terapeutas a enviar</p>
                         </div>
@@ -731,7 +737,7 @@ export default function CentralNotasEDemonstrativosPage() {
                 <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs">
                     <CardContent className="p-4 flex items-center justify-between">
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">NF Enviadas</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Enviados</p>
                             <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{metrics.invoiceSent}</p>
                             <p className="text-[11px] text-slate-500 mt-0.5">Prontas p/ conferir</p>
                         </div>
@@ -744,7 +750,7 @@ export default function CentralNotasEDemonstrativosPage() {
                 <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs">
                     <CardContent className="p-4 flex items-center justify-between">
                         <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">NF Aprovadas</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aprovados</p>
                             <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{metrics.invoiceApproved}</p>
                             <p className="text-[11px] text-slate-500 mt-0.5">Autorizadas p/ pagar</p>
                         </div>
@@ -813,7 +819,7 @@ export default function CentralNotasEDemonstrativosPage() {
                                 : "text-slate-500 hover:text-slate-700"
                         )}
                     >
-                        NF p/ Conferir ({metrics.invoiceSent})
+                        Pendentes de Conferência ({metrics.invoiceSent})
                     </button>
                     <button
                         type="button"
@@ -870,7 +876,7 @@ export default function CentralNotasEDemonstrativosPage() {
                                     <TableRow className="border-none">
                                         <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Profissional</TableHead>
                                         <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Demonstrativo da Clínica</TableHead>
-                                        <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Nota Fiscal do Terapeuta</TableHead>
+                                        <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Comprovante do Prestador</TableHead>
                                         <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center">Status</TableHead>
                                         <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-right">Ações</TableHead>
                                     </TableRow>
@@ -968,10 +974,10 @@ export default function CentralNotasEDemonstrativosPage() {
                                                                     target="_blank"
                                                                     rel="noreferrer"
                                                                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 hover:underline"
-                                                                    title="Visualizar arquivo da Nota Fiscal"
+                                                                    title="Visualizar comprovante fiscal anexado pelo prestador"
                                                                 >
                                                                     <FileText className="w-3.5 h-3.5 shrink-0" />
-                                                                    <span className="truncate max-w-[140px]">{item.invoiceFileName || 'Arquivo da NF'}</span>
+                                                                    <span className="truncate max-w-[140px]">{item.invoiceFileName || 'Comprovante anexado'}</span>
                                                                     <Eye className="w-3 h-3 shrink-0" />
                                                                 </a>
                                                             )}
@@ -1036,7 +1042,7 @@ export default function CentralNotasEDemonstrativosPage() {
                                                                     size="sm"
                                                                     onClick={() => handleApproveInvoice(item.docId, doctorName)}
                                                                     className="h-8 px-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
-                                                                    title="Aprovar Nota Fiscal"
+                                                                    title="Aprovar comprovante fiscal do prestador"
                                                                 >
                                                                     <Check className="w-3.5 h-3.5 mr-1" />
                                                                     Aprovar
@@ -1283,7 +1289,7 @@ export default function CentralNotasEDemonstrativosPage() {
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-base font-bold text-rose-600">
                             <AlertTriangle className="w-5 h-5" />
-                            Solicitar Correção de Nota Fiscal
+                            Solicitar Correção de Comprovante Fiscal
                         </DialogTitle>
                         <DialogDescription className="text-xs">
                             Profissional: <strong className="text-slate-800 dark:text-slate-200">{selectedDocForReject?.doctor?.user?.full_name}</strong>
@@ -1350,7 +1356,7 @@ export default function CentralNotasEDemonstrativosPage() {
                             <span className="font-bold text-emerald-600">{formatCurrency(selectedDocForPay?.statementAmount)}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-slate-400">Nota Fiscal:</span>
+                            <span className="text-slate-400">Comprovante Fiscal:</span>
                             <span className="font-mono">nº {selectedDocForPay?.invoiceNumber || 'Anexada'}</span>
                         </div>
                     </div>

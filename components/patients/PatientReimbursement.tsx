@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
-import { Loader2, FileDown, Receipt, FileText, Download } from 'lucide-react'
+import { Loader2, FileDown, Receipt, FileText, Download, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { format, endOfMonth, startOfMonth } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -343,7 +343,7 @@ export function PatientReimbursement({ patientId, clinicId, patientName, patient
                                     />
                                     {activeRule ? (
                                         <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3 py-2 flex items-center gap-1.5 mt-2">
-                                            <span>🛡️</span>
+                                            <ShieldCheck className="w-4 h-4 shrink-0 text-[#155E4B]" />
                                             <span>Regra de Reembolso Ativa para {activeRule.therapy_type}: <strong>R$ {Number(activeRule.billing_amount).toFixed(2).replace('.', ',')}</strong> por sessão.</span>
                                         </div>
                                     ) : (

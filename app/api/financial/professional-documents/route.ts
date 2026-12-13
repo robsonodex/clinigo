@@ -42,7 +42,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         const year = searchParams.get('year')
 
         // Administradores e recepção usam service role para evitar RLS restritivo; doutores usam client seguro
-        const isAdmin = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST'].includes(userRole || '')
+        const isAdmin = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')
         const supabase: any = isAdmin ? createServiceRoleClient() : authClient
 
         // Se for DOCTOR não admin, descobre o doctor_id dele
@@ -169,7 +169,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ error: 'Não autorizado ou clínica não identificada' }, { status: 401 })
         }
 
-        const isAdmin = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST'].includes(userRole || '')
+        const isAdmin = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')
         const supabase: any = createServiceRoleClient()
 
         const formData = await request.formData()

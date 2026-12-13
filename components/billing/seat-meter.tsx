@@ -121,7 +121,7 @@ export function SeatMeter({ className = '' }: SeatMeterProps) {
             {/* Informações complementares */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-600 gap-1 pt-1">
                 {isEnterprise ? (
-                    <span>Plano Enterprise com acesso irrestrito para toda a equipe médica e administrativa.</span>
+                    <span>Plano Personalizado com acesso irrestrito para toda a equipe médica e administrativa.</span>
                 ) : (
                     <>
                         <span>

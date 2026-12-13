@@ -529,7 +529,19 @@ describe('Blindagem RBAC Completa — Barra de Endereço (Middleware) + Central 
             const navBlock = sidebarContent.slice(start, end)
 
             const hrefMatches = [...navBlock.matchAll(/href:\s*'([^']+)'/g)].map((m) => m[1])
-            expect(hrefMatches.length).toBeGreaterThanOrEqual(80)
+            expect(hrefMatches.length).toBeGreaterThanOrEqual(50)
+            // Garante que rotas descontinuadas / fachada não retornem à sidebar
+            for (const retiredHref of [
+                '/dashboard/prescricoes',
+                '/dashboard/financial/goals',
+                '/dashboard/financial/credits',
+                '/dashboard/automacao',
+                '/dashboard/controle-faltas',
+                '/dashboard/encaminhamentos',
+                '/dashboard/debug-tools',
+            ]) {
+                expect(hrefMatches).not.toContain(retiredHref)
+            }
 
             const validAnchors = new Set(KNOWLEDGE_BASE_ARTICLES.map((a) => a.anchor))
 

@@ -1,12 +1,13 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { Loader2, TrendingUp, TrendingDown, Users, Calendar, DollarSign, BarChart3, PieChart, Download, RefreshCcw, Shield, FileText, Receipt, UserCheck, ListChecks } from 'lucide-react'
+import { Loader2, TrendingUp, TrendingDown, Users, Calendar, DollarSign, BarChart3, PieChart, Download, RefreshCcw, Shield, FileText, Receipt, UserCheck, ListChecks, ArrowUpRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { useProfessionalLabel } from '@/lib/hooks/use-professional-label'
 
@@ -88,61 +89,60 @@ export default function ReportsPage() {
             const { start_date, end_date } = getDateRange()
             const params = new URLSearchParams({ start_date, end_date })
 
-            // Fetch KPIs
-            const kpisRes = await fetch(`/api/reports?type=kpis&${params}`)
-            if (kpisRes.ok) {
-                const data = await kpisRes.json()
-                setKpis(data.kpis)
-            }
+            const [
+                kpisRes,
+                revenueRes,
+                appointmentsRes,
+                insuranceRes,
+                agendaRes,
+                reimbursementRes,
+                freqRes,
+                sessRes,
+            ] = await Promise.all([
+                fetch(`/api/reports?type=kpis&${params}`),
+                fetch(`/api/reports?type=revenue_by_doctor&${params}`),
+                fetch(`/api/reports?type=appointments_by_day&${params}`),
+                fetch(`/api/reports?type=health_insurance_stats&${params}`),
+                fetch(`/api/reports?type=agenda_report&${params}`),
+                fetch(`/api/reports?type=reimbursement_report&${params}`),
+                fetch(`/api/reports?type=patient_frequency&${params}`),
+                fetch(`/api/reports?type=patient_sessions&${params}`),
+            ])
 
-            // Fetch Revenue by Doctor
-            const revenueRes = await fetch(`/api/reports?type=revenue_by_doctor&${params}`)
-            if (revenueRes.ok) {
-                const data = await revenueRes.json()
-                setRevenueByDoctor(data.data || [])
-            }
+            const [
+                kpisData,
+                revenueData,
+                appointmentsData,
+                insuranceData,
+                agendaData,
+                reimbursementData,
+                freqData,
+                sessData,
+            ] = await Promise.all([
+                kpisRes.ok ? kpisRes.json() : null,
+                revenueRes.ok ? revenueRes.json() : null,
+                appointmentsRes.ok ? appointmentsRes.json() : null,
+                insuranceRes.ok ? insuranceRes.json() : null,
+                agendaRes.ok ? agendaRes.json() : null,
+                reimbursementRes.ok ? reimbursementRes.json() : null,
+                freqRes.ok ? freqRes.json() : null,
+                sessRes.ok ? sessRes.json() : null,
+            ])
 
-            // Fetch Appointments by Day
-            const appointmentsRes = await fetch(`/api/reports?type=appointments_by_day&${params}`)
-            if (appointmentsRes.ok) {
-                const data = await appointmentsRes.json()
-                setAppointmentsByDay(data.data || [])
+            if (kpisData) setKpis(kpisData.kpis)
+            if (revenueData) setRevenueByDoctor(revenueData.data || [])
+            if (appointmentsData) setAppointmentsByDay(appointmentsData.data || [])
+            if (insuranceData) setInsuranceStats(insuranceData.data || [])
+            if (agendaData) setAgendaReport({ data: agendaData.data || [], summary: agendaData.summary || {} })
+            if (reimbursementData) {
+                setReimbursementReport({
+                    data: reimbursementData.data || [],
+                    patient_summary: reimbursementData.patient_summary || [],
+                    summary: reimbursementData.summary || {},
+                })
             }
-
-            // Fetch Insurance Stats
-            const insuranceRes = await fetch(`/api/reports?type=health_insurance_stats&${params}`)
-            if (insuranceRes.ok) {
-                const data = await insuranceRes.json()
-                setInsuranceStats(data.data || [])
-            }
-
-            // Fetch Agenda Report
-            const agendaRes = await fetch(`/api/reports?type=agenda_report&${params}`)
-            if (agendaRes.ok) {
-                const data = await agendaRes.json()
-                setAgendaReport({ data: data.data || [], summary: data.summary || {} })
-            }
-
-            // Fetch Reimbursement Report
-            const reimbursementRes = await fetch(`/api/reports?type=reimbursement_report&${params}`)
-            if (reimbursementRes.ok) {
-                const data = await reimbursementRes.json()
-                setReimbursementReport({ data: data.data || [], patient_summary: data.patient_summary || [], summary: data.summary || {} })
-            }
-
-            // Fetch Patient Frequency
-            const freqRes = await fetch(`/api/reports?type=patient_frequency&${params}`)
-            if (freqRes.ok) {
-                const data = await freqRes.json()
-                setFrequencyReport({ data: data.data || [], summary: data.summary || {} })
-            }
-
-            // Fetch Patient Sessions
-            const sessRes = await fetch(`/api/reports?type=patient_sessions&${params}`)
-            if (sessRes.ok) {
-                const data = await sessRes.json()
-                setSessionsReport({ data: data.data || [], summary: data.summary || {} })
-            }
+            if (freqData) setFrequencyReport({ data: freqData.data || [], summary: freqData.summary || {} })
+            if (sessData) setSessionsReport({ data: sessData.data || [], summary: sessData.summary || {} })
 
         } catch (error) {
             console.error('Error fetching reports:', error)
@@ -337,7 +337,7 @@ export default function ReportsPage() {
 
                 <Card className="rounded-md border border-border shadow-xs bg-card">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">No-Show Rate</CardTitle>
+                        <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Taxa de Faltas</CardTitle>
                         {(kpis?.no_show_rate || 0) > 10 ? (
                             <TrendingUp className="h-4 w-4 text-rose-500" />
                         ) : (
@@ -875,6 +875,44 @@ export default function ReportsPage() {
                     </div>
                 </TabsContent>
             </Tabs>
+
+            {/* Painéis Analíticos Clínicos e Terapêuticos */}
+            <Card className="rounded-md border border-border shadow-xs bg-card">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-base font-semibold">Indicadores Clínicos e Terapêuticos</CardTitle>
+                    <CardDescription className="text-xs">
+                        Acesso rápido aos painéis especializados de gestão clínica e acompanhamento de terapias
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        {[
+                            { title: 'Aderência Terapêutica', desc: 'Assiduidade e engajamento nos tratamentos', href: '/dashboard/terapia/aderencia' },
+                            { title: 'Carga de Trabalho', desc: 'Ocupação e distribuição da equipe', href: '/dashboard/terapia/carga-trabalho' },
+                            { title: 'Retenção de Pacientes', desc: 'Continuidade assistencial e permanência', href: '/dashboard/terapia/retencao' },
+                            { title: 'Risco de Evasão', desc: 'Alertas preventivos de abandono', href: '/dashboard/terapia/risco-evasao' },
+                            { title: 'Perfil Demográfico', desc: 'Distribuição etária e perfil atendido', href: '/dashboard/terapia/demografico' },
+                            { title: 'Receita por Modalidade', desc: 'Desempenho por especialidade e terapia', href: '/dashboard/terapia/receita-modalidade' },
+                            { title: 'Sazonalidade', desc: 'Tendências de demanda ao longo do ano', href: '/dashboard/terapia/sazonalidade' },
+                            { title: 'Desfechos Clínicos', desc: 'Evolução de metas e resultados clínicos', href: '/dashboard/terapia/desfechos' },
+                        ].map((panel) => (
+                            <Link
+                                key={panel.href}
+                                href={panel.href}
+                                className="group flex flex-col justify-between p-3.5 rounded-md border border-border hover:border-[#155E4B]/50 hover:bg-muted/40 transition-colors"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <span className="text-sm font-medium text-foreground group-hover:text-[#155E4B] transition-colors">
+                                        {panel.title}
+                                    </span>
+                                    <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-[#155E4B] shrink-0 transition-colors" />
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">{panel.desc}</p>
+                            </Link>
+                        ))}
+                    </div>
+                </CardContent>
+            </Card>
         </div>
     )
 }

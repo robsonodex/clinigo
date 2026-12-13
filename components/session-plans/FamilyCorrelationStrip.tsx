@@ -50,7 +50,7 @@ export function FamilyCorrelationStrip({ patientId }: FamilyCorrelationStripProp
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-foreground flex items-center gap-1.5">
                     <HeartHandshake className="w-4 h-4 text-[#155E4B]" />
-                    Correlação Casa &times; Clínica &amp; Escola (CliniGo Família)
+                    Correlação Casa &times; Clínica e Escola (CliniGo Família)
                 </p>
 
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -69,8 +69,8 @@ export function FamilyCorrelationStrip({ patientId }: FamilyCorrelationStripProp
                                 confidence <= 2
                                     ? 'bg-rose-50 text-rose-800 border-rose-200 text-[10px] gap-1'
                                     : confidence === 3
-                                    ? 'bg-amber-50 text-amber-800 border-amber-200 text-[10px]'
-                                    : 'bg-[#E6F2EE] text-[#114D3E] border-[#C4E1D7] text-[10px]'
+                                        ? 'bg-amber-50 text-amber-800 border-amber-200 text-[10px]'
+                                        : 'bg-[#E6F2EE] text-[#114D3E] border-[#C4E1D7] text-[10px]'
                             }
                         >
                             {confidence <= 2 && <AlertTriangle className="w-3 h-3" />}

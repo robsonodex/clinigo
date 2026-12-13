@@ -728,7 +728,7 @@ export default function InventoryPage() {
                             <Input
                                 value={movementForm.notes}
                                 onChange={(e) => setMovementForm(f => ({ ...f, notes: e.target.value }))}
-                                placeholder="Nota fiscal, motivo, etc."
+                                placeholder="Comprovante, lote, motivo, etc."
                             />
                         </div>
                         <Button onClick={handleMovement} disabled={saving} className="w-full">

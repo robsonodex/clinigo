@@ -170,7 +170,7 @@ export const FEATURE_METADATA: Record<FeatureKey, FeatureMetadata> = {
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.MODELOS_DOCUMENTOS]: {
-        label: 'Modelos de Termos & Contratos',
+        label: 'Modelos de Termos e Contratos',
         category: 'PRONTUARIO',
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
@@ -212,7 +212,7 @@ export const FEATURE_METADATA: Record<FeatureKey, FeatureMetadata> = {
         defaultPlans: ['AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.BI_TERAPIA]: {
-        label: 'BI & Indicadores Terapêuticos',
+        label: 'BI e Indicadores Terapêuticos',
         category: 'TERAPIA',
         defaultPlans: ['AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
@@ -242,12 +242,12 @@ export const FEATURE_METADATA: Record<FeatureKey, FeatureMetadata> = {
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.PAGAMENTOS]: {
-        label: 'Pagamentos & Cobranças',
+        label: 'Pagamentos e Cobranças',
         category: 'FINANCEIRO',
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.FECHAMENTO_CAIXA]: {
-        label: 'Fechamentos de Caixa',
+        label: 'Fechamento Mensal',
         category: 'FINANCEIRO',
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
@@ -257,12 +257,12 @@ export const FEATURE_METADATA: Record<FeatureKey, FeatureMetadata> = {
         defaultPlans: ['PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.REPASSE_MEDICO]: {
-        label: 'Repasse & Folha de Produção',
+        label: 'Repasse e Folha de Produção',
         category: 'FINANCEIRO',
         defaultPlans: ['AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.DRE]: {
-        label: 'DRE & Controladoria',
+        label: 'DRE e Controladoria',
         category: 'FINANCEIRO',
         defaultPlans: ['AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
@@ -277,7 +277,7 @@ export const FEATURE_METADATA: Record<FeatureKey, FeatureMetadata> = {
         defaultPlans: ['PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.CONVENIOS]: {
-        label: 'Convênios & Reembolsos',
+        label: 'Convênios e Reembolsos',
         category: 'FINANCEIRO',
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
@@ -336,7 +336,7 @@ export const FEATURE_METADATA: Record<FeatureKey, FeatureMetadata> = {
         defaultPlans: ['AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.LOGS_AUDITORIA]: {
-        label: 'Logs de Auditoria & LGPD',
+        label: 'Logs de Auditoria e LGPD',
         category: 'GESTAO',
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
@@ -358,12 +358,12 @@ export const FEATURE_METADATA: Record<FeatureKey, FeatureMetadata> = {
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.USUARIOS]: {
-        label: 'Usuários & Perfis',
+        label: 'Usuários e Perfis',
         category: 'CONFIGURACOES',
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
     [FEATURE_KEYS.TERAPIAS_CONFIG]: {
-        label: 'Terapias & Especialidades',
+        label: 'Terapias e Especialidades',
         category: 'CONFIGURACOES',
         defaultPlans: ['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'],
     },
@@ -390,7 +390,7 @@ export const CATEGORY_LABELS: Record<FeatureCategory, string> = {
     AGENDAMENTO: 'Agendamento',
     EQUIPE: 'Equipe',
     PRONTUARIO: 'Prontuário',
-    TERAPIA: 'Terapia & Desenvolvimento',
+    TERAPIA: 'Terapia e Desenvolvimento',
     FINANCEIRO: 'Financeiro',
     COMUNICACAO: 'Comunicação',
     GESTAO: 'Gestão',

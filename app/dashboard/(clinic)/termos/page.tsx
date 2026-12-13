@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/components/ui/use-toast'
 import {
@@ -13,14 +13,13 @@ import {
     CheckCircle2,
     AlertCircle,
     Clock,
-    Download,
-    Upload,
     Eye,
     Edit,
     Shield,
     Plus,
     PenTool,
     Users,
+    ExternalLink,
 } from 'lucide-react'
 
 
@@ -117,28 +116,59 @@ export default function TermosPage() {
                         <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Gerencie os termos e políticas da sua clínica</p>
                     </div>
                 </div>
-                <Button onClick={handleNew} className="rounded-md bg-primary hover:bg-primary/90 text-white shadow-xs h-9 px-4 text-xs font-medium">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Novo Termo
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="outline" className="rounded-md h-9 px-3 text-xs font-medium">
+                        <Link href="/dashboard/contratos">
+                            <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                            Contratos e Assinaturas
+                        </Link>
+                    </Button>
+                    <Button asChild variant="outline" className="rounded-md h-9 px-3 text-xs font-medium">
+                        <Link href="/dashboard/configuracoes/modelos-documentos">
+                            <FileText className="w-3.5 h-3.5 mr-1.5" />
+                            Modelos de Documentos
+                        </Link>
+                    </Button>
+                    <Button onClick={handleNew} className="rounded-md bg-primary hover:bg-primary/90 text-white shadow-xs h-9 px-4 text-xs font-medium">
+                        <Plus className="w-4 h-4 mr-2" />
+                        Novo Termo
+                    </Button>
+                </div>
             </div>
 
             {/* LGPD Status */}
-            <Card className="bg-green-50 border-green-200">
+            <Card className={publishedDocs > 0 ? 'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-900' : 'bg-amber-50/70 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900'}>
                 <CardContent className="pt-6">
                     <div className="flex items-center gap-4">
-                        <div className="p-3 bg-green-100 rounded-full">
-                            <Shield className="w-6 h-6 text-green-600" />
+                        <div className={`p-3 rounded-full ${publishedDocs > 0 ? 'bg-emerald-100 dark:bg-emerald-900/40' : 'bg-amber-100 dark:bg-amber-900/40'}`}>
+                            {publishedDocs > 0 ? (
+                                <Shield className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />
+                            ) : (
+                                <AlertCircle className="w-6 h-6 text-amber-700 dark:text-amber-400" />
+                            )}
                         </div>
                         <div className="flex-1">
-                            <h3 className="font-semibold text-green-900">Conformidade LGPD</h3>
-                            <p className="text-sm text-green-700">
-                                Sua clínica está em conformidade com os requisitos básicos da LGPD.
+                            <h3 className={`font-semibold ${publishedDocs > 0 ? 'text-emerald-950 dark:text-emerald-200' : 'text-amber-950 dark:text-amber-200'}`}>
+                                {publishedDocs > 0 ? 'Termos LGPD Publicados' : 'Atenção: Nenhum Termo Publicado'}
+                            </h3>
+                            <p className={`text-sm ${publishedDocs > 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}`}>
+                                {publishedDocs > 0
+                                    ? `${publishedDocs} ${publishedDocs === 1 ? 'documento publicado e ativo' : 'documentos publicados e ativos'} com ${signatures.length} ${signatures.length === 1 ? 'assinatura registrada' : 'assinaturas registradas'}.`
+                                    : 'Crie e publique ao menos um termo de privacidade ou consentimento para coletar aceites formais pela LGPD.'}
                             </p>
                         </div>
-                        <Badge variant="success" className="text-sm">
-                            <CheckCircle2 className="w-4 h-4 mr-1" />
-                            Ativo
+                        <Badge variant={publishedDocs > 0 ? 'success' : 'secondary'} className="text-xs shrink-0">
+                            {publishedDocs > 0 ? (
+                                <>
+                                    <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                                    Ativo
+                                </>
+                            ) : (
+                                <>
+                                    <AlertCircle className="w-3.5 h-3.5 mr-1" />
+                                    Pendente
+                                </>
+                            )}
                         </Badge>
                     </div>
                 </CardContent>
@@ -148,37 +178,36 @@ export default function TermosPage() {
             <div className="grid gap-4 md:grid-cols-4">
                 <Card>
                     <CardContent className="pt-6">
-                        <div className="text-2xl font-bold">{totalDocs}</div>
+                        <div className="text-2xl font-bold tabular-nums">{totalDocs}</div>
                         <p className="text-sm text-muted-foreground">Total de documentos</p>
                     </CardContent>
                 </Card>
                 <Card>
                     <CardContent className="pt-6">
-                        <div className="text-2xl font-bold text-green-600">{publishedDocs}</div>
+                        <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{publishedDocs}</div>
                         <p className="text-sm text-muted-foreground">Publicados</p>
                     </CardContent>
                 </Card>
                 <Card>
                     <CardContent className="pt-6">
-                        <div className="text-2xl font-bold text-amber-600">{draftDocs}</div>
+                        <div className="text-2xl font-bold text-amber-600 tabular-nums">{draftDocs}</div>
                         <p className="text-sm text-muted-foreground">Rascunhos</p>
                     </CardContent>
                 </Card>
                 <Card>
                     <CardContent className="pt-6">
-                        <div className="text-2xl font-bold"> - </div>
-                        <p className="text-sm text-muted-foreground">Aceites este mês</p>
+                        <div className="text-2xl font-bold tabular-nums">{signatures.length}</div>
+                        <p className="text-sm text-muted-foreground">Assinaturas registradas</p>
                     </CardContent>
                 </Card>
             </div>
 
             <Tabs defaultValue="documents" className="space-y-4">
                 <TabsList>
-                    <TabsTrigger value="documents">Documentos</TabsTrigger>
+                    <TabsTrigger value="documents">Documentos ({totalDocs})</TabsTrigger>
                     <TabsTrigger value="signatures">
                         <PenTool className="w-4 h-4 mr-1" /> Assinaturas ({signatures.length})
                     </TabsTrigger>
-                    <TabsTrigger value="settings">Configurações</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="documents" className="space-y-4">
@@ -295,46 +324,6 @@ export default function TermosPage() {
                                     ))}
                                 </div>
                             )}
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-
-                <TabsContent value="settings" className="space-y-4">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Configurações de Consentimento</CardTitle>
-                            <CardDescription>
-                                Configure como os pacientes devem aceitar os termos
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="flex items-center justify-between py-3 border-b">
-                                <div>
-                                    <p className="font-medium">Exigir aceite no cadastro</p>
-                                    <p className="text-sm text-muted-foreground">
-                                        Pacientes devem aceitar os termos ao se cadastrar
-                                    </p>
-                                </div>
-                                <Switch defaultChecked />
-                            </div>
-                            <div className="flex items-center justify-between py-3 border-b">
-                                <div>
-                                    <p className="font-medium">Exigir re-aceite em atualizações</p>
-                                    <p className="text-sm text-muted-foreground">
-                                        Solicitar novo aceite quando os termos forem atualizados
-                                    </p>
-                                </div>
-                                <Switch defaultChecked />
-                            </div>
-                            <div className="flex items-center justify-between py-3">
-                                <div>
-                                    <p className="font-medium">Registrar IP e data do aceite</p>
-                                    <p className="text-sm text-muted-foreground">
-                                        Guardar informações de auditoria do consentimento
-                                    </p>
-                                </div>
-                                <Switch defaultChecked />
-                            </div>
                         </CardContent>
                     </Card>
                 </TabsContent>

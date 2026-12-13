@@ -162,7 +162,7 @@ export default function TherapeuticPlansPage() {
                 <div className="flex items-center gap-2.5 min-w-0">
                     <ClipboardList className="w-5 h-5 text-muted-foreground shrink-0" />
                     <div className="min-w-0">
-                        <h1 className="text-xl font-semibold text-foreground tracking-tight">Planos Terapêuticos & ABA</h1>
+                        <h1 className="text-xl font-semibold text-foreground tracking-tight">Planos Terapêuticos e ABA</h1>
                         <p className="text-xs text-muted-foreground mt-0.5 max-w-xl">Planos individuais, metas e folhas de registro clínico (tentativas, linha de base e ensino naturalista)</p>
                     </div>
                 </div>
@@ -176,7 +176,7 @@ export default function TherapeuticPlansPage() {
                             className={`rounded-md text-xs font-medium h-8 px-3 gap-1.5 ${mainTab === 'plans' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-muted-foreground'}`}
                         >
                             <Layers className="w-3.5 h-3.5" />
-                            Planos & Metas ({plans.length})
+                            Planos e Metas ({plans.length})
                         </Button>
                         <Button
                             variant={mainTab === 'questionnaires' ? 'default' : 'ghost'}
@@ -185,7 +185,7 @@ export default function TherapeuticPlansPage() {
                             className={`rounded-md text-xs font-medium h-8 px-3 gap-1.5 ${mainTab === 'questionnaires' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-muted-foreground'}`}
                         >
                             <FileSpreadsheet className="w-3.5 h-3.5" />
-                            Folhas de Registro & ABA
+                            Folhas de Registro e ABA
                         </Button>
                     </div>
 

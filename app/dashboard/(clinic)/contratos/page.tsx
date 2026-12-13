@@ -261,7 +261,7 @@ export default function ContratosPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
                 <div>
                     <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
-                        Contratos & Assinaturas Eletrônicas
+                        Contratos e Assinaturas Eletrônicas
                     </h1>
                     <p className="text-sm text-slate-600 mt-1">
                         Biblioteca jurídica institucional, emissão com dados dinâmicos e trilha probatória de validade legal.
@@ -488,7 +488,7 @@ export default function ContratosPage() {
                                                             className="h-9 text-xs bg-slate-800 hover:bg-slate-900 text-white"
                                                         >
                                                             <Eye className="w-3.5 h-3.5 mr-1.5" />
-                                                            Detalhes & Trilha
+                                                            Detalhes e Trilha
                                                         </Button>
                                                     </Link>
 

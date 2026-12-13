@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { User, Lock } from 'lucide-react'
 import ProfileHeader from './components/profile-header'
@@ -9,6 +9,14 @@ import SecurityTab from './components/security-tab'
 
 export default function ProfilePage() {
     const [activeTab, setActiveTab] = useState('general')
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return
+        const tab = new URLSearchParams(window.location.search).get('tab')
+        if (tab === 'security' || tab === 'general') {
+            setActiveTab(tab)
+        }
+    }, [])
 
     return (
         <div className="container max-w-5xl mx-auto py-4 sm:py-6 px-4 space-y-6">

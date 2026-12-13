@@ -10,6 +10,41 @@
 
 ## Módulos
 
+### [13/12/2026] - Auditoria Completa do Sistema, Blindagem de Segurança e RBAC, Redesign Ficha 360º, Novo Módulo Financeiro e DRE Gerencial/Contábil, e Limpeza Global de Menu e Copy
+- **Data**: 13/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`). Nenhuma alteração de esquema no banco de dados PostgreSQL (100% compatível com o esquema em produção).
+- **Causa raiz tratada**:
+  1. **Segurança e RBAC**: rota `/dashboard/debug-tools` exposta sem guarda; salas instantâneas de Teleconsulta (`quick_*`) aceitando qualquer token `patient_*` previsível em `/api/video/validate-token`; ausência de filtro `clinic_id` em `PUT/DELETE /api/referrals` e `PUT /api/absence-rules`; aprovação de reembolso simulando transferência PIX Banco Inter; 11 APIs financeiras/folha bloqueando o perfil `FINANCIAL`; submenu `Meu Financeiro` visível indevidamente para `CLINIC_ADMIN`.
+  2. **Páginas mortas, mockadas ou de fachada**: 23 rotas sem backend real, com dados simulados ou duplicadas poluindo o menu lateral e enganando usuários.
+  3. **Padrão editorial e comercial**: ocorrências de `&` em rótulos em português, termos proibidos (`Caixa`, `Fluxo de Caixa`, `Fechamentos de Caixa`, `Dinheiro`, `Enterprise`) e `window.confirm()` nativos.
+  4. **UX da Ficha 360º do Paciente**: 9 abas transbordando em linha única, 6 botões concorrentes no cabeçalho, 4 duplicações visuais, bug de renderização duplicada para modalidade `ambos`, aba falsa de `Psicomotricidade` e `window.confirm()` nativos.
+  5. **Módulo Financeiro e DRE**: 4 cartões de atalho quebrados em Lançamentos, bugs de consulta (`tiss_guides.glosa_value`, fuso horário off-by-1), `Fechamento Mensal` exibindo `Receitas R$ 0,00` e `-100%`, `Histórico de Repasses` sem retenções/margem/exportações, `my-history` com status hardcoded `'pendente'` e `DRE` estática exigindo clique manual e sem exportações.
+  6. **Menu lateral e bugs funcionais**: excesso de itens duplicados na sidebar, 8 requisições sequenciais em Relatórios, aba de fachada em CRM (`Automações`), switches falsos em `Termos Legais`, botões inoperantes em `TISS`, `DropdownMenuSeparator` inválido em `Horários` e gate incompleto em `Importação`.
+- **Alterações**:
+  - **Fase 1 — Segurança, RBAC, Retirada de Fachadas e Copy**:
+    - Criados `lib/video/quick-room-token.ts` (assinatura HMAC-SHA256 com validade e `crypto.timingSafeEqual`) e `app/api/video/quick-room/route.ts`; atualizados `app/api/video/validate-token/route.ts` e `app/dashboard/(clinic)/teleconsulta/page.tsx`.
+    - Blindados `app/api/referrals/route.ts`, `app/api/absence-rules/route.ts` e `app/api/financial/reimbursements/[id]/approve/route.ts` (HTTP `501` no lugar de PIX simulado).
+    - Removido `app/dashboard/debug-tools/page.tsx`.
+    - Liberado perfil `FINANCIAL` nas 11 APIs financeiras e de folha (`financial/dre`, `financial/producao`, `financial/professional-documents`, `financial/payments`, `payroll`, `payroll/close-month`, `payroll/[id]`, `payroll/history`, `payroll/report`, `payroll/nota-repasse`, `reports/goals`).
+    - Substituídas 23 rotas descontinuadas/fachada por `redirect(...)` server-side para rotas reais correspondentes (preservando compatibilidade de favoritos e links).
+    - Removido `&` e termos comerciais proibidos em mais de 40 páginas, componentes e constantes (`lib/constants/plans.ts`, `lib/constants/features.ts`, `components/layout/sidebar.tsx`, `lib/help/knowledge-base.ts`).
+  - **Fase 2 — Ficha 360º do Paciente (Padrão Premium Internacional)**:
+    - Atualizado `components/ui/tabs.tsx` (`max-w-full overflow-x-auto`) e criado `components/patients/PatientSessionPlansHub.tsx`.
+    - Redesenhado `app/dashboard/(clinic)/pacientes/[id]/page.tsx` com cabeçalho editorial em 2 linhas, máximo 2 CTAs + menu `Ações`, 5 abas de domínio (`Visão Geral`, `Agenda`, `Prontuário`, `Documentos`, `Reembolso`) com sub-abas internas, compatibilidade total com `?tab=`, correção do bug `ambos` e `AlertDialog` unificado (também em `PatientDocuments.tsx` e sem emoji em `PatientReimbursement.tsx`).
+  - **Fase 3 — Módulo Financeiro e Nova DRE Gerencial e Contábil**:
+    - Reescritos `app/api/financial/dashboard/executive/route.ts`, `app/api/financial/entries/[id]/route.ts` e `app/dashboard/(clinic)/financeiro/page.tsx` (remoção dos 4 cards quebrados, busca, `Dar baixa`, exportação ExcelJS).
+    - Aprimorado `app/dashboard/(clinic)/pagamentos/page.tsx` (modal `Registrar Pagamento`, `Dar baixa` inline, busca e CSV).
+    - Reescritos `app/api/financial/closing/route.ts` e `app/dashboard/(clinic)/financeiro/fechamento/page.tsx` (receita consistente nos meses atual e anterior, correção singular/plural, exportação Excel e PDF).
+    - Reescritos `app/api/payroll/history/route.ts`, `app/dashboard/(clinic)/financial/payroll/historico/page.tsx` (tabela executiva com retenções, margem da clínica, Holerite PDF, Excel e PDF) e corrigido `app/api/payroll/my-history/route.ts`.
+    - Construída **Nova DRE Gerencial e Contábil** em `app/api/financial/dre/route.ts` e `app/dashboard/(clinic)/financial/dre/page.tsx` (carregamento automático, regime Competência/Financeiro, estrutura contábil em 9 níveis com `% AV` e `% AH`, abas Mensal / Acompanhamento Diário / Acumulado Anual YTD, ExcelJS 4 abas com fórmulas nativas e PDF timbrado via `jsPDF` + `jspdf-autotable`); redirecionado `dre-costcenter` para `/dashboard/financial/dre`.
+  - **Fase 4 — Consolidação da Sidebar e Correções Funcionais**:
+    - Consolidada `components/layout/sidebar.tsx` (reduzida de 80+ para 59 rotas reais, mantendo RBAC estrito entre `Agenda` e `Minha Agenda`).
+    - Corrigidos `horarios/page.tsx` (`?doctor_id` + `SelectSeparator`), `importacao/page.tsx` (gate `BASICO` e copy sem `Enterprise`), `relatorios/page.tsx` (`Promise.all` paralelo + acesso aos 8 painéis clínicos de terapia), `termos/page.tsx` (LGPD real, contagem de assinaturas, remoção dos 3 switches falsos), `prontuarios/page.tsx`, `crm/page.tsx` (focado em Campanhas reais + `AlertDialog`), `configuracoes/page.tsx` (aba `Tipos de Terapia` integrada e atalho `Plano e Assinatura`), `health/page.tsx` (`Next.js 16.1` / `PostgreSQL 17`), `configuracoes/reembolso` e `reembolso-paciente` (`AlertDialog`), `tiss/page.tsx` (filtro de período + exportação CSV reais) e `seguranca/page.tsx` (redirect para `/dashboard/perfil?tab=security`).
+    - Atualizados testes `__tests__/security/dashboard-rbac-url-guard.test.ts` e criado `__tests__/security/quick-room-token.test.ts`.
+- **Como reverter**: `git revert <commit>` (ponto de restauração anterior: `83ea3dfd0dfbc8d513cd9971eed0e6823258135f`) e push para `master` (redeploy da imagem GHCR no Coolify/Hetzner). Sem migração de banco a reverter.
+
+---
+
 ### [11/12/2026] - Atualização do Microserviço Bot Clin (`robsonodex/clinigo-clin-bot`) para Baileys `7.2.1` (Arquitetura LID) e Blindagem de Envios
 - **Data**: 11/12/2026
 - **Escopo**: Global plataforma comercial (`robsonodex/clinigo-clin-bot`: `package.json`, `package-lock.json`, `tsconfig.json`, `src/index.ts`, `src/clin-chatbot.ts`; container Coolify `55eohwpoi8oivdw6sa4sezkq` em `https://bot.clinigo.app`). Sem alterações no esquema do banco ou no container `clinigo-web`.

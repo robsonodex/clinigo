@@ -341,7 +341,7 @@ export function QuestionnairesTab({
                     <FileSpreadsheet className="w-5 h-5 text-muted-foreground shrink-0" />
                     <div>
                         <h2 className="text-base font-semibold text-foreground">
-                            Folhas de Registro Clínico & Questionários ABA
+                            Folhas de Registro Clínico e Questionários ABA
                         </h2>
                         <p className="text-xs text-muted-foreground">
                             Padronização de treinos, linha de base, dicas e evolução dos planos terapêuticos

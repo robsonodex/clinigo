@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
         // Authorization: Only CLINIC_ADMIN and SUPER_ADMIN can create payments
-        const authResult = await requireRole(['CLINIC_ADMIN', 'SUPER_ADMIN'])
+        const authResult = await requireRole(['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL'])
 
         if (!authResult.authorized) {
             if (authResult.error?.includes('No valid session')) {
@@ -102,7 +102,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 export const GET = withAxiom(async (request: AxiomRequest) => {
     try {
         // Authorization: Only CLINIC_ADMIN and SUPER_ADMIN can view payments
-        const authResult = await requireRole(['CLINIC_ADMIN', 'SUPER_ADMIN'])
+        const authResult = await requireRole(['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL'])
 
         if (!authResult.authorized) {
             if (authResult.error?.includes('No valid session')) {

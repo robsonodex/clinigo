@@ -569,7 +569,7 @@ export function SessionPlanFormClient({
                         className="h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
                     >
                         <FileCheck className="w-4 h-4 mr-1.5" />
-                        Finalizar & Assinar
+                        Finalizar e Assinar
                     </Button>
                 </div>
             </div>

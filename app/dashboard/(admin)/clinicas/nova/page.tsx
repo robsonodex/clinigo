@@ -199,7 +199,7 @@ export default function NewClinicPage() {
                                                 <SelectItem value="BASICO">CliniGo Básico</SelectItem>
                                                 <SelectItem value="AVANCADO">CliniGo Avançado</SelectItem>
                                                 <SelectItem value="PROFESSIONAL">CliniGo Professional</SelectItem>
-                                                <SelectItem value="ENTERPRISE">CliniGo Enterprise</SelectItem>
+                                                <SelectItem value="ENTERPRISE">CliniGo Personalizado</SelectItem>
                                             </SelectContent>
                                         </Select>
                                         <FormDescription>

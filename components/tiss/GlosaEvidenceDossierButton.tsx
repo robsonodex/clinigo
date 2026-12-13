@@ -256,7 +256,7 @@ export function GlosaEvidenceDossierButton({
                     <DialogHeader>
                         <DialogTitle className="text-base font-semibold flex items-center gap-2 text-[#0F1F1B]">
                             <FileCheck2 className="w-5 h-5 text-[#155E4B]" />
-                            Dossiê Probatório & Advogado Anti-Glosa TISS
+                            Dossiê Probatório e Advogado Anti-Glosa TISS
                         </DialogTitle>
                         <DialogDescription className="text-xs">
                             Revise as provas reais reunidas para a guia {guideNumber || dossierData?.guide?.guideNumber || ''}, redija a Carta Técnica de Recurso ANS com IA em 1 clique e emita o PDF pronto.

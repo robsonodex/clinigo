@@ -49,7 +49,7 @@ const SIM_STEPS = [
         short: '4. Dossiê 1-Clique',
         title: 'Dossiê Probatório Automático e Recuperação',
         founderCue:
-            'Fale ao cliente: "Aqui é onde sua clínica para de perder dinheiro: em 1 clique o CliniGo junta espelho da guia + biometria facial + evolução assinada no recurso. O valor volta para o caixa e para o repasse."',
+            'Fale ao cliente: "Aqui é onde sua clínica para de perder receita: em 1 clique o CliniGo junta espelho da guia + biometria facial + evolução assinada no recurso. O valor volta para o faturamento e para o repasse."',
     },
 ]
 
@@ -359,7 +359,7 @@ export function GlosaZeroSimulator({
                                 <div className="space-y-0.5">
                                     <p className="text-sm font-bold text-[#0F1F1B] inline-flex items-center gap-2">
                                         <CheckCircle2 className="w-4 h-4 text-[#155E4B]" />
-                                        Recurso Deferido — R$ 180,00 Recuperados para o Caixa
+                                        Recurso Deferido — R$ 180,00 Recuperados na Conta Bancária
                                     </p>
                                     <p className="text-xs text-[#354540]">
                                         O Dossiê Probatório e o XML de Recurso ANS foram gerados em 1 clique e a liquidação já atualiza o repasse da terapeuta.

@@ -29,6 +29,16 @@ import {
     DialogDescription,
     DialogFooter,
 } from '@/components/ui/dialog'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { Receipt, Plus, Pencil, Trash2, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -57,6 +67,7 @@ export default function ReembolsoConfigPage() {
     const [showModal, setShowModal] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [isSaving, setIsSaving] = useState(false)
+    const [confirmDeleteConfig, setConfirmDeleteConfig] = useState<ReimbursementConfig | null>(null)
     const [doctors, setDoctors] = useState<any[]>([])
     const [form, setForm] = useState({
         name: '',
@@ -157,13 +168,17 @@ export default function ReembolsoConfigPage() {
         }
     }
 
-    const handleDelete = async (id: string) => {
-        if (!confirm('Tem certeza que deseja desativar esta configuração?')) return
+    const handleConfirmDelete = async () => {
+        if (!confirmDeleteConfig) return
+        const id = confirmDeleteConfig.id
+        setConfirmDeleteConfig(null)
         try {
             const res = await fetch(`/api/reimbursement-configs?id=${id}`, { method: 'DELETE' })
             if (res.ok) {
                 toast.success('Configuração desativada.')
                 fetchConfigs()
+            } else {
+                toast.error('Erro ao desativar configuração')
             }
         } catch {
             toast.error('Erro ao desativar')
@@ -262,7 +277,7 @@ export default function ReembolsoConfigPage() {
                                                         type="button"
                                                         variant="ghost"
                                                         size="icon"
-                                                        onClick={() => handleDelete(config.id)}
+                                                        onClick={() => setConfirmDeleteConfig(config)}
                                                         aria-label="Desativar configuração"
                                                         className="h-8 w-8 p-0 rounded-md hover:bg-red-50 dark:hover:bg-red-950/20"
                                                     >
@@ -393,6 +408,26 @@ export default function ReembolsoConfigPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={Boolean(confirmDeleteConfig)} onOpenChange={(open) => !open && setConfirmDeleteConfig(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Desativar configuração de reembolso</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Tem certeza que deseja desativar a configuração &quot;{confirmDeleteConfig?.name}&quot;? Esta ação não pode ser desfeita.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleConfirmDelete}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                            Desativar
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

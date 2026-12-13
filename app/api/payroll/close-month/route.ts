@@ -23,7 +23,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single();
 
-        if (!profile?.clinic_id || !['CLINIC_ADMIN', 'SUPER_ADMIN'].includes(profile.role)) {
+        if (!profile?.clinic_id || !['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL'].includes(profile.role)) {
             return NextResponse.json({ success: false, error: 'Sem permissão' }, { status: 403 });
         }
 

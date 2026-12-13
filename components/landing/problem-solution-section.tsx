@@ -26,7 +26,7 @@ const problems = [
     {
         icon: DollarSign,
         emoji: '💸',
-        title: 'Você perde dinheiro',
+        title: 'Você perde receita',
         description: 'Cada "não atendi" é R$ 300 que saiu pela janela. Todo mês.',
         color: 'from-amber-500 to-yellow-500',
         bgColor: 'bg-amber-50',

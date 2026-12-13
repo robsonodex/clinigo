@@ -33,7 +33,7 @@ export function NotaRepasseButton({ doctorId, periodStart, periodEnd }: NotaRepa
             setNotaData(json.data);
             setOpen(true);
         } catch (err: any) {
-            toast.error(err.message || 'Erro ao carregar nota de repasse');
+            toast.error(err.message || 'Erro ao carregar demonstrativo de repasse');
         } finally {
             setLoading(false);
         }
@@ -46,10 +46,10 @@ export function NotaRepasseButton({ doctorId, periodStart, periodEnd }: NotaRepa
         
         // Configurações básicas
         doc.setFontSize(18);
-        doc.text('NOTA DE REPASSE', 105, 20, { align: 'center' });
+        doc.text('DEMONSTRATIVO DE REPASSE', 105, 20, { align: 'center' });
         
         doc.setFontSize(12);
-        doc.text(`Clínica: CliniGo`, 14, 35);
+        doc.text(`Clínica: ${notaData.clinica?.nome || notaData.clinic_name || 'Clínica'}`, 14, 35);
         doc.text(`Período: ${periodStart} a ${periodEnd}`, 14, 42);
         
         doc.text(`Profissional: ${notaData.profissional.nome}`, 14, 55);
@@ -84,7 +84,7 @@ export function NotaRepasseButton({ doctorId, periodStart, periodEnd }: NotaRepa
         doc.setFont('helvetica', 'bold');
         doc.text(`VALOR LÍQUIDO: ${formatCurrency(notaData.resumo.valor_liquido)}`, 140, finalY + 23, { align: 'right' });
 
-        doc.save(`nota-repasse-${notaData.profissional.nome.replace(/\s+/g, '-')}-${periodStart}.pdf`);
+        doc.save(`demonstrativo-repasse-${notaData.profissional.nome.replace(/\s+/g, '-')}-${periodStart}.pdf`);
         toast.success('PDF baixado com sucesso!');
     };
 
@@ -97,13 +97,13 @@ export function NotaRepasseButton({ doctorId, periodStart, periodEnd }: NotaRepa
                 disabled={loading}
             >
                 {loading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <FileText className="w-4 h-4 mr-1" />}
-                Nota PDF
+                Extrato PDF
             </Button>
 
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle>Pré-visualização: Nota de Repasse</DialogTitle>
+                        <DialogTitle>Pré-visualização: Demonstrativo de Repasse</DialogTitle>
                         <DialogDescription>
                             Revise os valores antes de gerar o PDF ou enviar por e-mail.
                         </DialogDescription>

@@ -29,6 +29,16 @@ import {
     DialogDescription,
     DialogFooter,
 } from '@/components/ui/dialog'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { Receipt, Plus, Pencil, Trash2, Loader2, DollarSign, Users } from 'lucide-react'
 import { toast } from 'sonner'
@@ -75,6 +85,7 @@ export default function ReembolsoPacientePage() {
     const [showModal, setShowModal] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [isSaving, setIsSaving] = useState(false)
+    const [confirmDeleteRule, setConfirmDeleteRule] = useState<PatientReimbursementRule | null>(null)
     const [patients, setPatients] = useState<any[]>([])
     const [filterPatient, setFilterPatient] = useState<string>('all')
     const [form, setForm] = useState(INITIAL_FORM)
@@ -156,8 +167,10 @@ export default function ReembolsoPacientePage() {
         setShowModal(true)
     }
 
-    const handleDelete = async (id: string) => {
-        if (!confirm('Tem certeza que deseja desativar esta regra? Esta ação poderá ser revertida criando uma nova regra.')) return
+    const handleConfirmDelete = async () => {
+        if (!confirmDeleteRule) return
+        const id = confirmDeleteRule.id
+        setConfirmDeleteRule(null)
 
         try {
             const res = await fetch(`/api/patient-reimbursement-rules?id=${id}`, { method: 'DELETE' })
@@ -283,7 +296,7 @@ export default function ReembolsoPacientePage() {
                                                         type="button"
                                                         variant="ghost"
                                                         size="icon"
-                                                        onClick={() => handleDelete(rule.id)}
+                                                        onClick={() => setConfirmDeleteRule(rule)}
                                                         aria-label="Desativar regra"
                                                         className="h-8 w-8 p-0 rounded-md hover:bg-red-50 dark:hover:bg-red-950/20 text-red-500"
                                                     >
@@ -457,6 +470,26 @@ export default function ReembolsoPacientePage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={Boolean(confirmDeleteRule)} onOpenChange={(open) => !open && setConfirmDeleteRule(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Desativar regra de reembolso</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Tem certeza que deseja desativar a regra de {confirmDeleteRule?.therapy_type} para {confirmDeleteRule?.patient?.full_name || 'este paciente'}? Esta ação não pode ser desfeita.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleConfirmDelete}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                            Desativar
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

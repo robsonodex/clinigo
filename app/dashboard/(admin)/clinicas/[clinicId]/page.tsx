@@ -150,7 +150,7 @@ export default function ClinicDetailsPage() {
             <Tabs defaultValue="addons" className="w-full">
                 <TabsList>
                     <TabsTrigger value="info">Informações</TabsTrigger>
-                    <TabsTrigger value="addons">Add-ons & Premium</TabsTrigger>
+                    <TabsTrigger value="addons">Add-ons e Recursos Premium</TabsTrigger>
                     <TabsTrigger value="billing">Faturamento</TabsTrigger>
                 </TabsList>
 

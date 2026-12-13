@@ -1,16 +1,14 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
+import { verifyQuickRoomToken } from '@/lib/video/quick-room-token'
 
 export const dynamic = 'force-dynamic'
 
 /**
  * POST /api/video/validate-token
- * Validates patient/doctor token for video room access
- * Returns appointment info if token is valid
- * 
- * NOTE: Uses Service Role Client to bypass RLS because patients access
- * via token URL without being logged in. The token itself is the authentication.
+ * Validates patient/doctor token for video room access.
+ * Uses Service Role Client to bypass RLS because patients access via token URL.
  */
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
@@ -23,33 +21,35 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
-        // Use Service Role to bypass RLS - patients access via token URL without auth session
-        // The patient_token/doctor_token IS the authentication mechanism
         const supabase = createServiceRoleClient()
 
-        // Suporte resiliente a salas instantâneas avulsas emitidas pela recepção
+        // Salas instantâneas avulsas: exige assinatura HMAC-SHA256 válida e não expirada emitida pelo servidor
         if (typeof roomId === 'string' && roomId.startsWith('quick_')) {
-            const isPatient = role === 'patient' && typeof token === 'string' && token.startsWith('patient_')
-            const isDoctor = role === 'doctor' && typeof token === 'string' && token.startsWith('doctor_')
+            const verified = typeof token === 'string' ? verifyQuickRoomToken(roomId, token, String(role || '')) : null
 
-            if (isPatient || isDoctor) {
-                return NextResponse.json({
-                    valid: true,
-                    role: isPatient ? 'patient' : 'doctor',
-                    roomId,
-                    appointmentId: roomId,
-                    appointment: {
-                        id: roomId,
-                        date: new Date().toISOString().split('T')[0],
-                        time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-                        status: 'CONFIRMED',
-                        type: 'online',
-                        patient: { full_name: 'Atendimento Online Imediato', email: '' },
-                        doctor: { full_name: 'Profissional de Saúde', specialty: 'Teleatendimento' },
-                        clinic: { name: 'Teleatendimento', slug: 'teleatendimento' }
-                    }
-                })
+            if (!verified) {
+                return NextResponse.json(
+                    { error: 'Token inválido ou expirado para sala instantânea' },
+                    { status: 401 }
+                )
             }
+
+            return NextResponse.json({
+                valid: true,
+                role: verified.role,
+                roomId,
+                appointmentId: roomId,
+                appointment: {
+                    id: roomId,
+                    date: new Date().toISOString().split('T')[0],
+                    time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                    status: 'CONFIRMED',
+                    type: 'online',
+                    patient: { full_name: verified.pn, email: '' },
+                    doctor: { full_name: verified.dn, specialty: 'Teleatendimento' },
+                    clinic: { id: verified.c, name: verified.cn, slug: verified.cs }
+                }
+            })
         }
 
         // Find video room by room_id or appointment_id and validate token
@@ -123,7 +123,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
-        // Check if appointment is for telemedicine
         const appointment = videoRoom.appointment
         if (!appointment) {
             return NextResponse.json(
@@ -132,8 +131,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
-        // Return success with appointment info
-        // Normalize doctor structure: extract full_name from nested user
         const doctor = appointment.doctor
         const normalizedDoctor = doctor ? {
             id: doctor.id,

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api-client'
 import { useDoctors, useUpdateSchedules } from '@/lib/hooks/use-doctors'
@@ -15,6 +16,7 @@ import {
     Select,
     SelectContent,
     SelectItem,
+    SelectSeparator,
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select'
@@ -97,14 +99,23 @@ function calculateSlotPreview(start: string, end: string, duration: number): { c
     return { count: slots.length, slots }
 }
 
-export default function SchedulePage() {
+function SchedulePageContent() {
+    const searchParams = useSearchParams()
+    const doctorIdFromUrl = searchParams.get('doctor_id')
     const { clinicId } = useRole()
     const { data: doctors } = useDoctors(clinicId)
     const updateSchedules = useUpdateSchedules()
     const profLabel = useProfessionalLabel()
 
-    const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null)
+    const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(doctorIdFromUrl)
     const [shifts, setShifts] = useState<ShiftBlock[]>([])
+
+    useEffect(() => {
+        if (!doctorIdFromUrl) return
+        if (!doctors || doctors.some((d) => d.id === doctorIdFromUrl)) {
+            setSelectedDoctorId(doctorIdFromUrl)
+        }
+    }, [doctorIdFromUrl, doctors])
 
     // Fetch schedules for selected doctor
     const { data: currentSchedules, isLoading: isLoadingSchedules } = useQuery({
@@ -492,7 +503,7 @@ export default function SchedulePage() {
                                                                                                 {dur.label}
                                                                                             </SelectItem>
                                                                                         ))}
-                                                                                        <DropdownMenuSeparator />
+                                                                                        <SelectSeparator />
                                                                                         <SelectItem value="custom">
                                                                                             Personalizado (digitar minutos)...
                                                                                         </SelectItem>
@@ -577,5 +588,19 @@ export default function SchedulePage() {
                 </Card>
             )}
         </div>
+    )
+}
+
+export default function SchedulePage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="flex items-center justify-center p-12">
+                    <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+            }
+        >
+            <SchedulePageContent />
+        </Suspense>
     )
 }

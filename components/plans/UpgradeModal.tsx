@@ -39,7 +39,7 @@ const PLAN_INFO: Record<string, { name: string; price: number; features: string[
         features: ['30 Médicos', 'TISS', 'Tudo do Avançado'],
     },
     ENTERPRISE: {
-        name: 'Enterprise',
+        name: 'Personalizado',
         price: 699,
         features: ['Médicos Ilimitados', 'Suporte 24/7', 'Gerente de Conta'],
     },

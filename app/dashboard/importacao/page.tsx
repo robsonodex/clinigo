@@ -52,11 +52,11 @@ export default function ImportacoesPage() {
                 .eq('id', (userData as any).clinic_id)
                 .single();
 
-            const plan = (clinicData as any)?.plan_type || 'BASIC';
+            const plan = (clinicData as any)?.plan_type || 'BASICO';
             setPlanType(plan);
 
-            // BASIC and STARTER plans do NOT have access to import
-            if (plan === 'BASIC' || plan === 'STARTER') {
+            // BASICO, BASIC and STARTER plans do NOT have access to import
+            if (['BASIC', 'STARTER', 'BASICO'].includes(String(plan).toUpperCase())) {
                 setHasAccess(false);
             } else {
                 setHasAccess(true);
@@ -93,14 +93,14 @@ export default function ImportacoesPage() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <p className="text-amber-800">
-                            A <strong>Importação de Dados</strong> está disponível apenas nos planos <strong>PRO</strong> e <strong>ENTERPRISE</strong>.
+                            A <strong>Importação de Dados</strong> está disponível a partir dos planos <strong>Avançado</strong> e <strong>Professional</strong>.
                         </p>
                         <p className="text-sm text-amber-700">
                             Faça upgrade do seu plano para importar pacientes, consultas e prontuários de sistemas anteriores.
                         </p>
                         <div className="flex gap-3 pt-2">
                             <Button asChild variant="default">
-                                <Link href="/dashboard/configuracoes?tab=plan">
+                                <Link href="/dashboard/configuracoes/assinatura">
                                     Fazer Upgrade
                                 </Link>
                             </Button>

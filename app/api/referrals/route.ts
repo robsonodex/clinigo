@@ -1,12 +1,12 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
 /**
  * GET /api/referrals — Listar encaminhamentos clínicos
  * POST /api/referrals — Criar encaminhamento
- * PUT /api/referrals — Atualizar encaminhamento
- * DELETE /api/referrals — Excluir encaminhamento
+ * PUT /api/referrals — Atualizar encaminhamento (isolado por clinic_id)
+ * DELETE /api/referrals — Excluir encaminhamento (isolado por clinic_id)
  */
 
 export const GET = withAxiom(async (request: AxiomRequest) => {
@@ -32,9 +32,9 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .from('referrals')
             .select(`
                 *,
-                patients!inner(name, phone, email),
-                referring_doctor:referring_doctor_id(name),
-                target_doctor:target_doctor_id(name)
+                patients!inner(full_name, phone, email),
+                referring_doctor:doctors!referring_doctor_id(id, user:users(full_name)),
+                target_doctor:doctors!target_doctor_id(id, user:users(full_name))
             `)
             .eq('clinic_id', profile.clinic_id)
             .order('created_at', { ascending: false })
@@ -46,7 +46,6 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         const { data: referrals, error } = await query
         if (error) throw error
 
-        // Stats
         const total = referrals?.length || 0
         const converted = referrals?.filter((r: any) => r.status === 'completed' || r.status === 'scheduled').length || 0
         const conversionRate = total > 0 ? Math.round((converted / total) * 100) : 0
@@ -56,10 +55,9 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             byStatus[r.status] = (byStatus[r.status] || 0) + 1
         })
 
-        // Top referrers
-        const referrerCounts: Record<string, { name: string, count: number }> = {}
+        const referrerCounts: Record<string, { name: string; count: number }> = {}
         referrals?.forEach((r: any) => {
-            const name = r.referring_external_name || r.referring_doctor?.name || 'Não informado'
+            const name = r.referring_external_name || r.referring_doctor?.user?.full_name || 'Não informado'
             if (!referrerCounts[name]) referrerCounts[name] = { name, count: 0 }
             referrerCounts[name].count++
         })
@@ -75,10 +73,10 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             top_referrers: topReferrers,
             referrals: referrals?.map((r: any) => ({
                 ...r,
-                patient_name: r.patients?.name || 'N/A',
+                patient_name: r.patients?.full_name || 'N/A',
                 patient_phone: r.patients?.phone,
-                referring_doctor_name: r.referring_doctor?.name || r.referring_external_name || 'Externo',
-                target_doctor_name: r.target_doctor?.name || 'N/A',
+                referring_doctor_name: r.referring_doctor?.user?.full_name || r.referring_external_name || 'Externo',
+                target_doctor_name: r.target_doctor?.user?.full_name || 'N/A',
             })),
         })
     } catch (error: any) {
@@ -103,20 +101,24 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         if (!profile?.clinic_id) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
 
         const body = await request.json()
+        if (!body.patient_id) {
+            return NextResponse.json({ error: 'Paciente obrigatório' }, { status: 400 })
+        }
+
         const { data, error } = await supabase
             .from('referrals')
             .insert({
                 clinic_id: profile.clinic_id,
                 patient_id: body.patient_id,
-                referring_doctor_id: body.referring_doctor_id,
-                referring_external_name: body.referring_external_name,
-                referring_external_specialty: body.referring_external_specialty,
-                referring_external_phone: body.referring_external_phone,
-                target_doctor_id: body.target_doctor_id,
-                target_specialty: body.target_specialty,
-                reason: body.reason,
-                diagnosis_code: body.diagnosis_code,
-                notes: body.notes,
+                referring_doctor_id: body.referring_doctor_id || null,
+                referring_external_name: body.referring_external_name || null,
+                referring_external_specialty: body.referring_external_specialty || null,
+                referring_external_phone: body.referring_external_phone || null,
+                target_doctor_id: body.target_doctor_id || null,
+                target_specialty: body.target_specialty || null,
+                reason: body.reason || null,
+                diagnosis_code: body.diagnosis_code || null,
+                notes: body.notes || null,
             })
             .select()
             .single()
@@ -136,6 +138,14 @@ export const PUT = withAxiom(async (request: AxiomRequest) => {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
+        const { data: profile } = await supabase
+            .from('users')
+            .select('clinic_id')
+            .eq('id', user.id)
+            .single()
+
+        if (!profile?.clinic_id) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
+
         const body = await request.json()
         if (!body.id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
 
@@ -152,6 +162,7 @@ export const PUT = withAxiom(async (request: AxiomRequest) => {
             .from('referrals')
             .update(updateData)
             .eq('id', body.id)
+            .eq('clinic_id', profile.clinic_id)
             .select()
             .single()
 
@@ -170,6 +181,14 @@ export const DELETE = withAxiom(async (request: AxiomRequest) => {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
+        const { data: profile } = await supabase
+            .from('users')
+            .select('clinic_id')
+            .eq('id', user.id)
+            .single()
+
+        if (!profile?.clinic_id) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
+
         const body = await request.json()
         if (!body.id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
 
@@ -177,6 +196,7 @@ export const DELETE = withAxiom(async (request: AxiomRequest) => {
             .from('referrals')
             .delete()
             .eq('id', body.id)
+            .eq('clinic_id', profile.clinic_id)
 
         if (error) throw error
         return NextResponse.json({ success: true })

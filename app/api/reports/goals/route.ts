@@ -22,7 +22,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ success: false, error: 'Clínica não encontrada' }, { status: 403 });
         }
 
-        if (!['CLINIC_ADMIN', 'SUPER_ADMIN'].includes(profile.role)) {
+        if (!['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL'].includes(profile.role)) {
             return NextResponse.json({ success: false, error: 'Acesso negado' }, { status: 403 });
         }
 
@@ -105,7 +105,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single();
 
-        if (!['CLINIC_ADMIN', 'SUPER_ADMIN'].includes(profile?.role || '')) {
+        if (!['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL'].includes(profile?.role || '')) {
             return NextResponse.json({ success: false, error: 'Acesso negado' }, { status: 403 });
         }
 

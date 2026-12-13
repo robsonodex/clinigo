@@ -46,7 +46,7 @@ export function ManualEvolucaoReader() {
     }
 
     const sections = [
-        { id: '0', title: '0. Apresentação & Regra Central' },
+        { id: '0', title: '0. Apresentação e Regra Central' },
         { id: '2', title: '2. O que é uma Evolução Clínica' },
         { id: '4', title: '4. Os 7 Componentes da Boa Evolução' },
         { id: '5', title: '5. Objetivo vs Atividade vs Procedimento' },
@@ -59,7 +59,7 @@ export function ManualEvolucaoReader() {
         { id: '15', title: '15. Antes e Depois (Transformações)' },
         { id: '16', title: '16. Estrutura em 5 Frases (Fórmula)' },
         { id: '17', title: '17. Checklist e Auditoria de Qualidade' },
-        { id: '18', title: '18. Referências Normativas & Prazos' },
+        { id: '18', title: '18. Referências Normativas e Prazos' },
     ]
 
     const filteredSections = sections.filter((s) =>
@@ -125,17 +125,15 @@ export function ManualEvolucaoReader() {
                                 <button
                                     key={sec.id}
                                     onClick={() => setActiveSection(sec.id)}
-                                    className={`w-full text-left px-3 py-2 rounded-md font-medium text-xs transition-colors flex items-center justify-between group ${
-                                        activeSection === sec.id
-                                            ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 font-semibold'
-                                            : 'hover:bg-muted text-muted-foreground hover:text-foreground'
-                                    }`}
+                                    className={`w-full text-left px-3 py-2 rounded-md font-medium text-xs transition-colors flex items-center justify-between group ${activeSection === sec.id
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 font-semibold'
+                                        : 'hover:bg-muted text-muted-foreground hover:text-foreground'
+                                        }`}
                                 >
                                     <span className="truncate">{sec.title}</span>
                                     <ChevronRight
-                                        className={`w-3 h-3 shrink-0 transition-transform ${
-                                            activeSection === sec.id ? 'translate-x-0.5' : 'opacity-0 group-hover:opacity-100'
-                                        }`}
+                                        className={`w-3 h-3 shrink-0 transition-transform ${activeSection === sec.id ? 'translate-x-0.5' : 'opacity-0 group-hover:opacity-100'
+                                            }`}
                                     />
                                 </button>
                             ))}
@@ -251,11 +249,10 @@ export function ManualEvolucaoReader() {
                                             <div
                                                 key={idx}
                                                 onClick={() => toggleCheck(idx)}
-                                                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                                                    isChecked
-                                                        ? 'bg-emerald-50/50 border-emerald-300 dark:bg-emerald-950/20 dark:border-emerald-800'
-                                                        : 'hover:bg-muted/40 border-border/70'
-                                                }`}
+                                                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${isChecked
+                                                    ? 'bg-emerald-50/50 border-emerald-300 dark:bg-emerald-950/20 dark:border-emerald-800'
+                                                    : 'hover:bg-muted/40 border-border/70'
+                                                    }`}
                                             >
                                                 {isChecked ? (
                                                     <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -263,11 +260,10 @@ export function ManualEvolucaoReader() {
                                                     <Square className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
                                                 )}
                                                 <span
-                                                    className={`font-medium ${
-                                                        isChecked
-                                                            ? 'text-emerald-900 dark:text-emerald-300'
-                                                            : 'text-foreground'
-                                                    }`}
+                                                    className={`font-medium ${isChecked
+                                                        ? 'text-emerald-900 dark:text-emerald-300'
+                                                        : 'text-foreground'
+                                                        }`}
                                                 >
                                                     {item}
                                                 </span>

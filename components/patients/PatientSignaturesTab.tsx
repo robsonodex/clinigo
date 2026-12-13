@@ -192,7 +192,7 @@ export function PatientSignaturesTab({ patient }: PatientSignaturesTabProps) {
                 <div>
                     <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                         <FileText className="w-4 h-4 text-emerald-600" />
-                        Contratos & Termos de Aceite dos Pais
+                        Contratos e Termos de Aceite dos Pais
                     </h3>
                     <p className="text-xs text-muted-foreground mt-0.5">
                         Envie documentos para assinatura digital dos responsáveis via link seguro com validade jurídica (Lei 14.063/2020).
@@ -204,7 +204,7 @@ export function PatientSignaturesTab({ patient }: PatientSignaturesTabProps) {
                     className="h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs gap-1.5 shrink-0"
                 >
                     <Plus className="w-4 h-4" />
-                    <span>+ Emitir Novo Termo / Contrato</span>
+                    <span>Emitir Novo Termo ou Contrato</span>
                 </Button>
             </div>
 
@@ -231,7 +231,7 @@ export function PatientSignaturesTab({ patient }: PatientSignaturesTabProps) {
                             className="h-10 px-5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs gap-2 mx-auto"
                         >
                             <Plus className="w-4 h-4" />
-                            <span>+ Emitir Novo Termo / Contrato</span>
+                            <span>Emitir Novo Termo ou Contrato</span>
                         </Button>
                     </Card>
                 ) : (

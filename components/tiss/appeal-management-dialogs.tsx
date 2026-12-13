@@ -667,7 +667,7 @@ export function ConfirmAppealPaymentDialog({
                         Confirmar Crédito Bancário do Acato
                     </DialogTitle>
                     <DialogDescription className="text-xs leading-relaxed">
-                        Registre o depósito efetivo da operadora em conta bancária, separando o parecer de acato da entrada real de caixa (FIN-01 / KPI-06).
+                        Registre o depósito efetivo da operadora em conta bancária, separando o parecer de acato da liquidação bancária real (FIN-01 / KPI-06).
                     </DialogDescription>
                 </DialogHeader>
 

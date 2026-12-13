@@ -1,40 +1,35 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
-    TrendingUp, TrendingDown, DollarSign, CreditCard, Calendar,
+    TrendingUp, TrendingDown, DollarSign, Calendar, Search,
     Plus, Filter, Loader2, ArrowUpCircle, ArrowDownCircle,
-    AlertTriangle, CheckCircle, Clock, RefreshCcw, Pencil, Trash2, MoreHorizontal
+    AlertTriangle, CheckCircle, Clock, RefreshCcw, Pencil, Trash2,
+    MoreHorizontal, CheckCircle2, FileSpreadsheet, Download,
 } from 'lucide-react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { toast } from 'sonner'
-import { format, formatDistanceToNow } from 'date-fns'
-import { ptBR } from 'date-fns/locale'
 
 interface FinancialSummary {
     total_income: number
-    total_expense?: number
-    net_result: number
-    pending_income?: number
+    total_expense: number
     pending_expense?: number
-    overdue_income?: number
-    overdue_expense?: number
-    total_glosas?: number
-    total_receivables?: number
-    inadimplencia_rate?: number
-    goal?: number
-    goal_progress?: number
-    total_overdue?: number
+    net_result: number
+    total_glosas: number
+    total_receivables: number
+    inadimplencia_rate: number
+    total_overdue: number
+    revenue_source?: 'entries' | 'production_fallback'
 }
 
 interface FinancialEntry {
@@ -42,14 +37,37 @@ interface FinancialEntry {
     entry_type: 'INCOME' | 'EXPENSE'
     description: string
     amount: number
-    amount_paid: number
-    discount: number
+    amount_paid?: number
+    discount?: number
     due_date: string
-    paid_date: string | null
+    paid_date?: string | null
+    payment_method?: string | null
+    notes?: string | null
     status: string
-    category: { id: string; name: string; color: string } | null
-    patient: { full_name: string } | null
-    doctor: { users: { full_name: string } } | null
+    category?: { id: string; name: string; color?: string } | null
+}
+
+const PAYMENT_METHODS = [
+    { value: 'PIX', label: 'PIX' },
+    { value: 'CREDIT_CARD', label: 'Cartão de Crédito' },
+    { value: 'DEBIT_CARD', label: 'Cartão de Débito' },
+    { value: 'BANK_TRANSFER', label: 'Transferência Bancária' },
+    { value: 'BOLETO', label: 'Boleto Bancário' },
+    { value: 'INSURANCE', label: 'Convênio / Operadora' },
+    { value: 'OTHER', label: 'Outro' },
+]
+
+function formatDateBR(dateStr?: string | null): string {
+    if (!dateStr) return '-'
+    const base = dateStr.slice(0, 10)
+    const d = new Date(`${base}T12:00:00`)
+    return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString('pt-BR')
+}
+
+function getPaymentMethodLabel(method?: string | null): string {
+    if (!method) return 'Não informado'
+    const found = PAYMENT_METHODS.find((m) => m.value === method.toUpperCase())
+    return found ? found.label : method
 }
 
 export default function FinancialPage() {
@@ -59,38 +77,48 @@ export default function FinancialPage() {
     const [dateRange, setDateRange] = useState('month')
     const [filterType, setFilterType] = useState<string>('all')
     const [filterStatus, setFilterStatus] = useState<string>('all')
+    const [searchQuery, setSearchQuery] = useState('')
+
+    // Dialogs state
     const [showNewDialog, setShowNewDialog] = useState(false)
     const [saving, setSaving] = useState(false)
-    const [editingEntry, setEditingEntry] = useState<any>(null)
+    const [editingEntry, setEditingEntry] = useState<FinancialEntry | null>(null)
     const [showEditDialog, setShowEditDialog] = useState(false)
+    const [payingEntry, setPayingEntry] = useState<FinancialEntry | null>(null)
+    const [payForm, setPayForm] = useState({
+        payment_method: 'PIX',
+        paid_date: new Date().toISOString().split('T')[0],
+    })
     const [showDeleteDialog, setShowDeleteDialog] = useState(false)
     const [deletingId, setDeletingId] = useState<string | null>(null)
     const [deleting, setDeleting] = useState(false)
+    const [exporting, setExporting] = useState(false)
 
-    // Form state
+    // Create form
     const [form, setForm] = useState({
         entry_type: 'INCOME' as 'INCOME' | 'EXPENSE',
         description: '',
         amount: '',
         discount: '0',
         due_date: new Date().toISOString().split('T')[0],
+        payment_method: 'PIX',
+        status: 'PENDING',
         notes: '',
-        category_id: ''
     })
 
-    // Edit form state
+    // Edit form
     const [editForm, setEditForm] = useState({
         entry_type: 'INCOME' as 'INCOME' | 'EXPENSE',
         description: '',
         amount: '',
         due_date: '',
-        payment_date: '',
-        payment_method: '',
-        category: '',
-        status: 'PENDING'
+        paid_date: '',
+        payment_method: 'PIX',
+        status: 'PENDING',
+        notes: '',
     })
 
-    const getDateRange = () => {
+    const getDateRange = useCallback(() => {
         const now = new Date()
         let startDate: Date
 
@@ -111,85 +139,66 @@ export default function FinancialPage() {
                 startDate = new Date(now.getFullYear(), now.getMonth(), 1)
         }
 
+        const endDate =
+            dateRange === 'month'
+                ? new Date(now.getFullYear(), now.getMonth() + 1, 0)
+                : now
+
         return {
             start_date: startDate.toISOString().split('T')[0],
-            end_date: now.toISOString().split('T')[0],
+            end_date: endDate.toISOString().split('T')[0],
         }
-    }
+    }, [dateRange])
 
     const fetchData = useCallback(async () => {
         setLoading(true)
         try {
             const { start_date, end_date } = getDateRange()
 
-            // Fetch executive summary
-            const summaryRes = await fetch(`/api/financial/dashboard/executive?start_date=${start_date}&end_date=${end_date}`)
-            if (summaryRes.ok) {
-                const data = await summaryRes.json()
-                if (data.success) {
-                    setSummary(data.data.summary)
-                }
-            }
-
-            // Fetch entries - load all entries for the period
             const entriesParams = new URLSearchParams({
                 start_date,
                 end_date,
-                limit: '1000'
+                limit: '1000',
             })
             if (filterType !== 'all') entriesParams.set('type', filterType)
             if (filterStatus !== 'all') entriesParams.set('status', filterStatus)
 
-            const entriesRes = await fetch(`/api/financial/entries?${entriesParams}`)
+            const [summaryRes, entriesRes] = await Promise.all([
+                fetch(`/api/financial/dashboard/executive?start_date=${start_date}&end_date=${end_date}`),
+                fetch(`/api/financial/entries?${entriesParams}`),
+            ])
+
+            if (summaryRes.ok) {
+                const data = await summaryRes.json()
+                if (data.success) setSummary(data.data.summary)
+            }
+
             if (entriesRes.ok) {
                 const data = await entriesRes.json()
                 setEntries(data.entries || [])
             }
         } catch (error) {
             console.error('Error fetching financial data:', error)
+            toast.error('Erro ao carregar dados financeiros')
         } finally {
             setLoading(false)
         }
-    }, [dateRange, filterType, filterStatus])
+    }, [getDateRange, filterType, filterStatus])
 
     useEffect(() => {
         fetchData()
     }, [fetchData])
 
-    const handleSubmit = async () => {
-        if (!form.description || !form.amount || !form.due_date) {
-            toast.error('Preencha os campos obrigatórios')
-            return
-        }
-
-        setSaving(true)
-        try {
-            const res = await fetch('/api/financial/entries', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ...form,
-                    amount: parseFloat(form.amount),
-                    discount: parseFloat(form.discount) || 0
-                })
-            })
-
-            if (!res.ok) {
-                const data = await res.json()
-                toast.error(data.error || 'Erro ao salvar')
-                return
-            }
-
-            toast.success('Lançamento criado com sucesso!')
-            setShowNewDialog(false)
-            resetForm()
-            fetchData()
-        } catch (error) {
-            toast.error('Erro ao salvar lançamento')
-        } finally {
-            setSaving(false)
-        }
-    }
+    const filteredEntries = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase()
+        if (!q) return entries
+        return entries.filter((entry) => {
+            const desc = (entry.description || '').toLowerCase()
+            const cat = (entry.category?.name || '').toLowerCase()
+            const method = getPaymentMethodLabel(entry.payment_method).toLowerCase()
+            return desc.includes(q) || cat.includes(q) || method.includes(q)
+        })
+    }, [entries, searchQuery])
 
     const resetForm = () => {
         setForm({
@@ -198,28 +207,86 @@ export default function FinancialPage() {
             amount: '',
             discount: '0',
             due_date: new Date().toISOString().split('T')[0],
+            payment_method: 'PIX',
+            status: 'PENDING',
             notes: '',
-            category_id: ''
         })
     }
 
-    const openEditDialog = (entry: any) => {
+    const handleSubmit = async () => {
+        if (!form.description.trim() || !form.amount || !form.due_date) {
+            toast.error('Preencha descrição, valor e data de vencimento')
+            return
+        }
+
+        setSaving(true)
+        try {
+            const numericAmount = parseFloat(form.amount)
+            const res = await fetch('/api/financial/entries', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    entry_type: form.entry_type,
+                    description: form.description.trim(),
+                    amount: numericAmount,
+                    discount: parseFloat(form.discount) || 0,
+                    due_date: form.due_date,
+                    payment_method: form.payment_method,
+                    notes: form.notes.trim() || undefined,
+                }),
+            })
+
+            const data = await res.json()
+            if (!res.ok) {
+                toast.error(data.error || 'Erro ao salvar lançamento')
+                return
+            }
+
+            // Se já criado como Pago, atualiza status e data de liquidação
+            if (form.status === 'PAID' && data.entry?.id) {
+                await fetch(`/api/financial/entries/${data.entry.id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        status: 'PAID',
+                        paid_date: form.due_date,
+                        payment_method: form.payment_method,
+                    }),
+                })
+            }
+
+            toast.success('Lançamento registrado com sucesso')
+            setShowNewDialog(false)
+            resetForm()
+            fetchData()
+        } catch {
+            toast.error('Erro ao salvar lançamento')
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const openEditDialog = (entry: FinancialEntry) => {
         setEditingEntry(entry)
         setEditForm({
             entry_type: entry.entry_type || 'EXPENSE',
             description: entry.description || '',
             amount: String(entry.amount || ''),
-            due_date: entry.due_date || '',
-            payment_date: entry.payment_date || '',
-            payment_method: entry.payment_method || '',
-            category: entry.category_text || entry.category || '',
-            status: entry.status || 'PENDING'
+            due_date: entry.due_date ? entry.due_date.slice(0, 10) : '',
+            paid_date: entry.paid_date ? entry.paid_date.slice(0, 10) : '',
+            payment_method: entry.payment_method || 'PIX',
+            status: entry.status || 'PENDING',
+            notes: entry.notes || '',
         })
         setShowEditDialog(true)
     }
 
     const handleUpdate = async () => {
         if (!editingEntry) return
+        if (!editForm.description.trim() || !editForm.amount || !editForm.due_date) {
+            toast.error('Preencha os campos obrigatórios')
+            return
+        }
         setSaving(true)
         try {
             const res = await fetch(`/api/financial/entries/${editingEntry.id}`, {
@@ -227,26 +294,54 @@ export default function FinancialPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     entry_type: editForm.entry_type,
-                    description: editForm.description,
+                    description: editForm.description.trim(),
                     amount: parseFloat(editForm.amount),
                     due_date: editForm.due_date,
-                    payment_date: editForm.payment_date || null,
-                    payment_method: editForm.payment_method,
-                    category: editForm.category,
-                    status: editForm.status
-                })
+                    paid_date: editForm.paid_date || null,
+                    payment_method: editForm.payment_method || null,
+                    status: editForm.status,
+                    notes: editForm.notes.trim() || null,
+                }),
             })
             if (!res.ok) {
                 const data = await res.json()
-                toast.error(data.error || 'Erro ao atualizar')
+                toast.error(data.error || 'Erro ao atualizar lançamento')
                 return
             }
-            toast.success('Lançamento atualizado com sucesso!')
+            toast.success('Lançamento atualizado com sucesso')
             setShowEditDialog(false)
             setEditingEntry(null)
             fetchData()
-        } catch (error) {
+        } catch {
             toast.error('Erro ao atualizar lançamento')
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    const handleConfirmPay = async () => {
+        if (!payingEntry) return
+        setSaving(true)
+        try {
+            const res = await fetch(`/api/financial/entries/${payingEntry.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    status: 'PAID',
+                    paid_date: payForm.paid_date,
+                    payment_method: payForm.payment_method,
+                    amount: payingEntry.amount,
+                }),
+            })
+            if (!res.ok) {
+                const data = await res.json()
+                throw new Error(data.error || 'Erro ao registrar baixa')
+            }
+            toast.success('Baixa registrada com sucesso')
+            setPayingEntry(null)
+            fetchData()
+        } catch (err: any) {
+            toast.error(err.message || 'Erro ao registrar baixa')
         } finally {
             setSaving(false)
         }
@@ -256,66 +351,149 @@ export default function FinancialPage() {
         if (!deletingId) return
         setDeleting(true)
         try {
-            const res = await fetch(`/api/financial/entries/${deletingId}`, {
-                method: 'DELETE'
-            })
+            const res = await fetch(`/api/financial/entries/${deletingId}`, { method: 'DELETE' })
             if (!res.ok) {
                 const data = await res.json()
-                toast.error(data.error || 'Erro ao excluir')
+                toast.error(data.error || 'Erro ao excluir lançamento')
                 return
             }
-            toast.success('Lançamento excluído com sucesso!')
+            toast.success('Lançamento excluído com sucesso')
             setShowDeleteDialog(false)
             setDeletingId(null)
             fetchData()
-        } catch (error) {
+        } catch {
             toast.error('Erro ao excluir lançamento')
         } finally {
             setDeleting(false)
         }
     }
 
-    const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat('pt-BR', {
-            style: 'currency',
-            currency: 'BRL'
-        }).format(value)
+    const handleExportExcel = async () => {
+        if (filteredEntries.length === 0) {
+            toast.error('Nenhum lançamento para exportar')
+            return
+        }
+        setExporting(true)
+        try {
+            const ExcelJS = (await import('exceljs')).default
+            const wb = new ExcelJS.Workbook()
+            const ws = wb.addWorksheet('Lançamentos')
+            ws.columns = [
+                { header: 'Vencimento', key: 'due_date', width: 14 },
+                { header: 'Liquidação', key: 'paid_date', width: 14 },
+                { header: 'Tipo', key: 'type', width: 12 },
+                { header: 'Descrição', key: 'description', width: 38 },
+                { header: 'Categoria', key: 'category', width: 22 },
+                { header: 'Forma de Pagamento', key: 'payment_method', width: 22 },
+                { header: 'Status', key: 'status', width: 14 },
+                { header: 'Valor (R$)', key: 'amount', width: 16 },
+            ]
+            ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }
+            ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF155E4B' } }
+
+            filteredEntries.forEach((e) => {
+                const row = ws.addRow({
+                    due_date: formatDateBR(e.due_date),
+                    paid_date: formatDateBR(e.paid_date),
+                    type: e.entry_type === 'INCOME' ? 'Receita' : 'Despesa',
+                    description: e.description,
+                    category: e.category?.name || 'Geral',
+                    payment_method: getPaymentMethodLabel(e.payment_method),
+                    status:
+                        e.status === 'PAID'
+                            ? 'Pago'
+                            : e.status === 'PENDING'
+                            ? 'Pendente'
+                            : e.status === 'OVERDUE'
+                            ? 'Vencido'
+                            : e.status,
+                    amount: e.entry_type === 'EXPENSE' ? -Math.abs(Number(e.amount)) : Number(e.amount),
+                })
+                row.getCell('amount').numFmt = 'R$ #,##0.00'
+            })
+
+            const buffer = await wb.xlsx.writeBuffer()
+            const blob = new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            })
+            const url = URL.createObjectURL(blob)
+            const link = document.createElement('a')
+            link.href = url
+            link.download = `lancamentos-financeiros-${dateRange}.xlsx`
+            link.click()
+            URL.revokeObjectURL(url)
+            toast.success('Planilha Excel exportada com sucesso')
+        } catch {
+            toast.error('Erro ao exportar Excel')
+        } finally {
+            setExporting(false)
+        }
     }
+
+    const formatCurrency = (value: number) =>
+        new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
 
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'PAID':
-                return <Badge className="bg-green-500"><CheckCircle className="h-3 w-3 mr-1" /> Pago</Badge>
+                return (
+                    <Badge variant="outline" className="bg-[#E8F2EE] text-[#155E4B] border-[#155E4B]/25 font-medium text-xs">
+                        <CheckCircle className="h-3 w-3 mr-1" />
+                        Pago
+                    </Badge>
+                )
             case 'PENDING':
-                return <Badge variant="secondary"><Clock className="h-3 w-3 mr-1" /> Pendente</Badge>
+                return (
+                    <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200 font-medium text-xs">
+                        <Clock className="h-3 w-3 mr-1" />
+                        Pendente
+                    </Badge>
+                )
             case 'OVERDUE':
-                return <Badge variant="destructive"><AlertTriangle className="h-3 w-3 mr-1" /> Vencido</Badge>
+                return (
+                    <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-200 font-medium text-xs">
+                        <AlertTriangle className="h-3 w-3 mr-1" />
+                        Vencido
+                    </Badge>
+                )
             case 'PARTIALLY_PAID':
-                return <Badge className="bg-yellow-500">Parcial</Badge>
+                return (
+                    <Badge variant="outline" className="bg-slate-100 text-slate-700 border-slate-200 font-medium text-xs">
+                        Parcial
+                    </Badge>
+                )
             case 'CANCELLED':
-                return <Badge variant="outline">Cancelado</Badge>
+                return (
+                    <Badge variant="outline" className="text-muted-foreground font-medium text-xs">
+                        Cancelado
+                    </Badge>
+                )
             default:
                 return <Badge variant="outline">{status}</Badge>
         }
     }
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Header Premium Internacional */}
+        <div className="space-y-6 max-w-[1600px] mx-auto px-2 sm:px-4 py-3">
+            {/* Cabeçalho */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
                 <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-muted/60 border border-border flex items-center justify-center text-foreground/80 shrink-0 shadow-xs">
-                        <DollarSign className="w-4 h-4 text-foreground/80" />
+                    <div className="w-9 h-9 rounded-lg bg-[#E8F2EE] border border-[#155E4B]/20 flex items-center justify-center text-[#155E4B] shrink-0">
+                        <DollarSign className="w-4 h-4" />
                     </div>
                     <div>
-                        <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">Financeiro</h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Painel Executivo e fluxo de caixa</p>
+                        <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">
+                            Lançamentos Financeiros
+                        </h1>
+                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+                            Controle de receitas, despesas, baixas e contas em aberto da clínica
+                        </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <Select value={dateRange} onValueChange={setDateRange}>
-                        <SelectTrigger className="w-40">
+                        <SelectTrigger className="w-40 min-h-[44px] sm:min-h-[40px] text-xs font-medium">
                             <SelectValue placeholder="Período" />
                         </SelectTrigger>
                         <SelectContent>
@@ -326,14 +504,30 @@ export default function FinancialPage() {
                         </SelectContent>
                     </Select>
 
-                    <Button variant="outline" size="icon" onClick={fetchData}>
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={fetchData}
+                        className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]"
+                        title="Atualizar dados"
+                    >
                         <RefreshCcw className="h-4 w-4" />
+                    </Button>
+
+                    <Button
+                        variant="outline"
+                        onClick={handleExportExcel}
+                        disabled={exporting || filteredEntries.length === 0}
+                        className="min-h-[44px] sm:min-h-[40px] text-xs gap-1.5"
+                    >
+                        {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4 text-[#155E4B]" />}
+                        Excel
                     </Button>
 
                     <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
                         <DialogTrigger asChild>
-                            <Button>
-                                <Plus className="h-4 w-4 mr-2" />
+                            <Button className="min-h-[44px] sm:min-h-[40px] bg-[#155E4B] hover:bg-[#114D3E] text-white text-xs font-medium">
+                                <Plus className="h-4 w-4 mr-1.5" />
                                 Novo Lançamento
                             </Button>
                         </DialogTrigger>
@@ -341,18 +535,17 @@ export default function FinancialPage() {
                             <DialogHeader>
                                 <DialogTitle>Novo Lançamento</DialogTitle>
                                 <DialogDescription>
-                                    Adicione uma receita ou despesa
+                                    Registre uma receita ou despesa no período selecionado.
                                 </DialogDescription>
                             </DialogHeader>
 
-                            <div className="space-y-4 py-4">
-                                {/* Type Toggle */}
-                                <div className="flex gap-2">
+                            <div className="space-y-4 py-2">
+                                <div className="grid grid-cols-2 gap-2">
                                     <Button
                                         type="button"
                                         variant={form.entry_type === 'INCOME' ? 'default' : 'outline'}
-                                        className={form.entry_type === 'INCOME' ? 'bg-primary hover:bg-primary/90' : ''}
-                                        onClick={() => setForm(f => ({ ...f, entry_type: 'INCOME' }))}
+                                        className={form.entry_type === 'INCOME' ? 'bg-[#155E4B] hover:bg-[#114D3E] text-white min-h-[44px]' : 'min-h-[44px]'}
+                                        onClick={() => setForm((f) => ({ ...f, entry_type: 'INCOME' }))}
                                     >
                                         <ArrowUpCircle className="h-4 w-4 mr-2" />
                                         Receita
@@ -360,67 +553,104 @@ export default function FinancialPage() {
                                     <Button
                                         type="button"
                                         variant={form.entry_type === 'EXPENSE' ? 'default' : 'outline'}
-                                        className={form.entry_type === 'EXPENSE' ? 'bg-red-600 hover:bg-red-700' : ''}
-                                        onClick={() => setForm(f => ({ ...f, entry_type: 'EXPENSE' }))}
+                                        className={form.entry_type === 'EXPENSE' ? 'bg-destructive hover:bg-destructive/90 text-white min-h-[44px]' : 'min-h-[44px]'}
+                                        onClick={() => setForm((f) => ({ ...f, entry_type: 'EXPENSE' }))}
                                     >
                                         <ArrowDownCircle className="h-4 w-4 mr-2" />
                                         Despesa
                                     </Button>
                                 </div>
 
-                                <div className="space-y-2">
+                                <div className="space-y-1.5">
                                     <Label>Descrição *</Label>
                                     <Input
                                         value={form.description}
-                                        onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
-                                        placeholder="Ex: Consulta Dr. Silva"
+                                        onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                                        placeholder="Ex: Consulta particular, Aluguel, Energia..."
+                                        className="min-h-[44px]"
                                     />
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <Label>Valor *</Label>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-1.5">
+                                        <Label>Valor (R$) *</Label>
                                         <Input
                                             type="number"
                                             step="0.01"
                                             value={form.amount}
-                                            onChange={(e) => setForm(f => ({ ...f, amount: e.target.value }))}
+                                            onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
                                             placeholder="0,00"
+                                            className="min-h-[44px]"
                                         />
                                     </div>
-
-                                    <div className="space-y-2">
-                                        <Label>Desconto</Label>
+                                    <div className="space-y-1.5">
+                                        <Label>Desconto (R$)</Label>
                                         <Input
                                             type="number"
                                             step="0.01"
                                             value={form.discount}
-                                            onChange={(e) => setForm(f => ({ ...f, discount: e.target.value }))}
+                                            onChange={(e) => setForm((f) => ({ ...f, discount: e.target.value }))}
                                             placeholder="0,00"
+                                            className="min-h-[44px]"
                                         />
                                     </div>
                                 </div>
 
-                                <div className="space-y-2">
-                                    <Label>Data de Vencimento *</Label>
-                                    <Input
-                                        type="date"
-                                        value={form.due_date}
-                                        onChange={(e) => setForm(f => ({ ...f, due_date: e.target.value }))}
-                                    />
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-1.5">
+                                        <Label>Vencimento *</Label>
+                                        <Input
+                                            type="date"
+                                            value={form.due_date}
+                                            onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
+                                            className="min-h-[44px]"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label>Situação</Label>
+                                        <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v }))}>
+                                            <SelectTrigger className="min-h-[44px]">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="PENDING">Pendente</SelectItem>
+                                                <SelectItem value="PAID">Pago</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
                                 </div>
 
-                                <div className="space-y-2">
+                                <div className="space-y-1.5">
+                                    <Label>Forma de Pagamento</Label>
+                                    <Select value={form.payment_method} onValueChange={(v) => setForm((f) => ({ ...f, payment_method: v }))}>
+                                        <SelectTrigger className="min-h-[44px]">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {PAYMENT_METHODS.map((m) => (
+                                                <SelectItem key={m.value} value={m.value}>
+                                                    {m.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="space-y-1.5">
                                     <Label>Observações</Label>
                                     <Textarea
                                         value={form.notes}
-                                        onChange={(e) => setForm(f => ({ ...f, notes: e.target.value }))}
-                                        placeholder="Observações adicionais..."
+                                        onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                                        placeholder="Informações complementares..."
                                         rows={2}
                                     />
                                 </div>
 
-                                <Button onClick={handleSubmit} disabled={saving} className="w-full">
+                                <Button
+                                    onClick={handleSubmit}
+                                    disabled={saving}
+                                    className="w-full min-h-[44px] bg-[#155E4B] hover:bg-[#114D3E] text-white"
+                                >
                                     {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                                     Salvar Lançamento
                                 </Button>
@@ -430,177 +660,127 @@ export default function FinancialPage() {
                 </div>
             </div>
 
-            {/* Modules Quick Access */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <Card className="bg-blue-50 border-blue-100 hover:shadow-md transition-all cursor-pointer" onClick={() => window.location.href = '/dashboard/financeiro/dre'}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium text-blue-900">DRE Gerencial</CardTitle>
-                        <TrendingUp className="h-4 w-4 text-blue-600" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-blue-700">Relatórios</div>
-                        <p className="text-xs text-blue-600 mt-1">Demonstração de resultados consolidados</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-purple-50 border-purple-100 hover:shadow-md transition-all cursor-pointer" onClick={() => window.location.href = '/dashboard/financeiro/glosas'}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium text-purple-900">Glosas TISS</CardTitle>
-                        <AlertTriangle className="h-4 w-4 text-purple-600" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-purple-700">Contestação</div>
-                        <p className="text-xs text-purple-600 mt-1">Gabinete de contestações e recursos</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-amber-50 border-amber-100 hover:shadow-md transition-all cursor-pointer" onClick={() => window.location.href = '/dashboard/financeiro/reembolsos'}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium text-amber-900">Estornos</CardTitle>
-                        <CreditCard className="h-4 w-4 text-amber-600" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-amber-700">Reembolsos PIX</div>
-                        <p className="text-xs text-amber-600 mt-1">Aprovação de devoluções de pacientes</p>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-green-50 border-green-100 hover:shadow-md transition-all cursor-pointer" onClick={() => window.location.href = '/dashboard/financeiro/conciliacao'}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium text-green-900">Lotes TISS</CardTitle>
-                        <CheckCircle className="h-4 w-4 text-green-600" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold text-green-700">Conciliação</div>
-                        <p className="text-xs text-green-600 mt-1">Conferência de pagamentos TISS</p>
-                    </CardContent>
-                </Card>
-            </div>
-
             {loading ? (
-                <div className="flex items-center justify-center h-64">
-                    <Loader2 className="h-8 w-8 animate-spin" />
+                <div className="space-y-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {[1, 2, 3, 4].map((i) => (
+                            <Skeleton key={i} className="h-28 rounded-xl" />
+                        ))}
+                    </div>
+                    <Skeleton className="h-72 rounded-xl" />
                 </div>
             ) : (
                 <>
-                    {/* Executive Dashboard Summary Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <Card className="border-l-4 border-l-green-500">
+                    {/* 4 KPIs Simétricos — Limpos e Executivos */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <Card className="border-border bg-card shadow-xs">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Receita do Mês</CardTitle>
-                                <ArrowUpCircle className="h-4 w-4 text-green-500" />
+                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                                    Receitas no Período
+                                </CardTitle>
+                                <ArrowUpCircle className="h-4 w-4 text-[#155E4B]" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-green-600">
+                                <div className="text-2xl font-semibold text-[#155E4B] tabular-nums">
                                     {formatCurrency(summary?.total_income || 0)}
                                 </div>
-                                <p className="text-xs text-muted-foreground">
-                                    Faturado Recebido
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    {summary?.revenue_source === 'production_fallback'
+                                        ? 'Calculado pela produção concluída'
+                                        : 'Lançamentos recebidos e liquidados'}
                                 </p>
                             </CardContent>
                         </Card>
 
-                        <Card className="border-l-4 border-l-red-500">
+                        <Card className="border-border bg-card shadow-xs">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Glosas</CardTitle>
-                                <ArrowDownCircle className="h-4 w-4 text-red-500" />
+                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                                    Despesas Pagas
+                                </CardTitle>
+                                <ArrowDownCircle className="h-4 w-4 text-rose-600" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-red-600">
-                                    {formatCurrency(summary?.total_glosas || 0)}
+                                <div className="text-2xl font-semibold text-rose-600 tabular-nums">
+                                    {formatCurrency(summary?.total_expense || 0)}
                                 </div>
-                                <p className="text-xs text-muted-foreground">
-                                    Registradas no período
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    {summary?.pending_expense
+                                        ? `A pagar: ${formatCurrency(summary.pending_expense)}`
+                                        : 'Saídas liquidadas no período'}
                                 </p>
                             </CardContent>
                         </Card>
 
-                        <Card className="border-l-4 border-l-yellow-500">
+                        <Card className="border-border bg-card shadow-xs">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Em Aberto/A Receber</CardTitle>
-                                <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                                    Em Aberto a Receber
+                                </CardTitle>
+                                <AlertTriangle className="h-4 w-4 text-amber-600" />
                             </CardHeader>
                             <CardContent>
-                                <div className="text-2xl font-bold text-yellow-600">
+                                <div className="text-2xl font-semibold text-amber-700 tabular-nums">
                                     {formatCurrency(summary?.total_receivables || 0)}
                                 </div>
-                                <p className="text-xs text-muted-foreground">
-                                    Títulos não faturados
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    {summary?.total_overdue
+                                        ? `Vencidos: ${formatCurrency(summary.total_overdue)} (${summary.inadimplencia_rate.toFixed(1)}%)`
+                                        : summary?.total_glosas
+                                        ? `Glosas TISS: ${formatCurrency(summary.total_glosas)}`
+                                        : 'Nenhum título vencido no período'}
                                 </p>
                             </CardContent>
                         </Card>
 
-                        <Card className="border-l-4 border-l-blue-500">
+                        <Card className="border-border bg-card shadow-xs">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Resultado Líquido</CardTitle>
+                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                                    Resultado Líquido
+                                </CardTitle>
                                 {(summary?.net_result || 0) >= 0 ? (
-                                    <TrendingUp className="h-4 w-4 text-green-500" />
+                                    <TrendingUp className="h-4 w-4 text-[#155E4B]" />
                                 ) : (
-                                    <TrendingDown className="h-4 w-4 text-red-500" />
+                                    <TrendingDown className="h-4 w-4 text-rose-600" />
                                 )}
                             </CardHeader>
                             <CardContent>
-                                <div className={`text-2xl font-bold ${(summary?.net_result || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                <div
+                                    className={`text-2xl font-semibold tabular-nums ${
+                                        (summary?.net_result || 0) >= 0 ? 'text-[#155E4B]' : 'text-rose-600'
+                                    }`}
+                                >
                                     {formatCurrency(summary?.net_result || 0)}
                                 </div>
-                                <p className="text-xs text-muted-foreground">
-                                    Caixa Líquido no Período
-                                </p>
-                            </CardContent>
-                        </Card>
-
-                        {/* Novos Cards Sprint 2 */}
-                        <Card className="border-l-4 border-l-indigo-500">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Meta de Faturamento</CardTitle>
-                                <TrendingUp className="h-4 w-4 text-indigo-500" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold text-indigo-600">
-                                    {formatCurrency(summary?.goal || 0)}
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    Atingido: {(summary?.goal_progress || 0).toFixed(1)}%
-                                </p>
-                                <div className="w-full bg-gray-200 rounded-full h-2 mt-2">
-                                    <div 
-                                        className="bg-indigo-600 h-2 rounded-full" 
-                                        style={{ width: `${Math.min(summary?.goal_progress || 0, 100)}%` }}
-                                    />
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        <Card className="border-l-4 border-l-orange-500">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Inadimplência</CardTitle>
-                                <AlertTriangle className="h-4 w-4 text-orange-500" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold text-orange-600">
-                                    {(summary?.inadimplencia_rate || 0).toFixed(1)}%
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    Valor: {formatCurrency(summary?.total_overdue || 0)}
+                                <p className="text-xs text-muted-foreground mt-1">
+                                    Receitas menos despesas liquidadas
                                 </p>
                             </CardContent>
                         </Card>
                     </div>
 
-                    {/* Entries List */}
-                    <Card>
-                        <CardHeader>
-                            <div className="flex items-center justify-between">
+                    {/* Lista de Lançamentos */}
+                    <Card className="border-border bg-card shadow-xs">
+                        <CardHeader className="pb-4 border-b border-border/70 space-y-3">
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                                 <div>
-                                    <CardTitle>Lançamentos</CardTitle>
-                                    <CardDescription>
-                                        {entries.length} lançamentos no período
+                                    <CardTitle className="text-base font-semibold">Movimentações do Período</CardTitle>
+                                    <CardDescription className="text-xs mt-0.5">
+                                        {filteredEntries.length} {filteredEntries.length === 1 ? 'lançamento' : 'lançamentos'}
                                     </CardDescription>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <div className="relative flex-1 sm:flex-initial sm:w-64">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                        <Input
+                                            placeholder="Buscar descrição ou forma..."
+                                            value={searchQuery}
+                                            onChange={(e) => setSearchQuery(e.target.value)}
+                                            className="pl-9 min-h-[44px] sm:min-h-[38px] text-xs"
+                                        />
+                                    </div>
                                     <Select value={filterType} onValueChange={setFilterType}>
-                                        <SelectTrigger className="w-32">
-                                            <Filter className="h-4 w-4 mr-2" />
+                                        <SelectTrigger className="w-32 min-h-[44px] sm:min-h-[38px] text-xs">
+                                            <Filter className="h-3.5 w-3.5 mr-1.5" />
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -611,7 +791,7 @@ export default function FinancialPage() {
                                     </Select>
 
                                     <Select value={filterStatus} onValueChange={setFilterStatus}>
-                                        <SelectTrigger className="w-32">
+                                        <SelectTrigger className="w-32 min-h-[44px] sm:min-h-[38px] text-xs">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -624,39 +804,54 @@ export default function FinancialPage() {
                                 </div>
                             </div>
                         </CardHeader>
-                        <CardContent>
-                            {entries.length === 0 ? (
-                                <div className="text-center py-8 text-muted-foreground">
-                                    Nenhum lançamento encontrado
+                        <CardContent className="pt-4">
+                            {filteredEntries.length === 0 ? (
+                                <div className="text-center py-12 text-muted-foreground border border-dashed border-border rounded-xl bg-muted/20">
+                                    <DollarSign className="h-9 w-9 mx-auto mb-2 opacity-40" />
+                                    <p className="text-sm font-medium text-foreground">Nenhum lançamento encontrado</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                        Ajuste os filtros ou registre um novo lançamento no botão acima.
+                                    </p>
                                 </div>
                             ) : (
                                 <div className="space-y-2">
-                                    {entries.map((entry) => (
+                                    {filteredEntries.map((entry) => (
                                         <div
                                             key={entry.id}
-                                            className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50"
+                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border border-border rounded-xl hover:bg-muted/30 transition-colors"
                                         >
-                                            <div className="flex items-center gap-4">
-                                                <div className={`p-2 rounded-full ${entry.entry_type === 'INCOME' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
+                                            <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                                <div
+                                                    className={`p-2 rounded-lg shrink-0 ${
+                                                        entry.entry_type === 'INCOME'
+                                                            ? 'bg-[#E8F2EE] text-[#155E4B]'
+                                                            : 'bg-rose-50 text-rose-600'
+                                                    }`}
+                                                >
                                                     {entry.entry_type === 'INCOME' ? (
-                                                        <ArrowUpCircle className="h-5 w-5" />
+                                                        <ArrowUpCircle className="h-4 w-4" />
                                                     ) : (
-                                                        <ArrowDownCircle className="h-5 w-5" />
+                                                        <ArrowDownCircle className="h-4 w-4" />
                                                     )}
                                                 </div>
 
-                                                <div>
-                                                    <p className="font-medium">{entry.description}</p>
-                                                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                                        <Calendar className="h-3 w-3" />
-                                                        <span>
-                                                            Vence: {format(new Date(entry.due_date), 'dd/MM/yyyy')}
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-medium text-foreground truncate">
+                                                        {entry.description}
+                                                    </p>
+                                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-0.5">
+                                                        <span className="inline-flex items-center gap-1">
+                                                            <Calendar className="h-3 w-3" />
+                                                            Vencimento: {formatDateBR(entry.due_date)}
                                                         </span>
-                                                        {entry.category && (
-                                                            <Badge
-                                                                variant="outline"
-                                                                style={{ borderColor: entry.category.color, color: entry.category.color }}
-                                                            >
+                                                        {entry.paid_date && (
+                                                            <span>Pago em: {formatDateBR(entry.paid_date)}</span>
+                                                        )}
+                                                        {entry.payment_method && (
+                                                            <span>{getPaymentMethodLabel(entry.payment_method)}</span>
+                                                        )}
+                                                        {entry.category?.name && (
+                                                            <Badge variant="outline" className="text-[11px] font-normal">
                                                                 {entry.category.name}
                                                             </Badge>
                                                         )}
@@ -664,28 +859,54 @@ export default function FinancialPage() {
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center gap-3">
-                                                <div className="text-right">
-                                                    <p className={`font-bold ${entry.entry_type === 'INCOME' ? 'text-green-600' : 'text-red-600'}`}>
-                                                        {entry.entry_type === 'EXPENSE' && '-'}
-                                                        {formatCurrency(entry.amount)}
-                                                    </p>
-                                                </div>
+                                            <div className="flex items-center justify-between sm:justify-end gap-3 pl-11 sm:pl-0">
+                                                <p
+                                                    className={`text-sm font-semibold tabular-nums ${
+                                                        entry.entry_type === 'INCOME' ? 'text-[#155E4B]' : 'text-rose-600'
+                                                    }`}
+                                                >
+                                                    {entry.entry_type === 'EXPENSE' ? '-' : '+'}
+                                                    {formatCurrency(entry.amount)}
+                                                </p>
+
                                                 {getStatusBadge(entry.status)}
+
+                                                {(entry.status === 'PENDING' || entry.status === 'OVERDUE') && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => {
+                                                            setPayingEntry(entry)
+                                                            setPayForm({
+                                                                payment_method: entry.payment_method || 'PIX',
+                                                                paid_date: new Date().toISOString().split('T')[0],
+                                                            })
+                                                        }}
+                                                        className="min-h-[36px] text-xs gap-1 border-[#155E4B]/30 text-[#155E4B] hover:bg-[#E8F2EE]"
+                                                    >
+                                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                                        Dar baixa
+                                                    </Button>
+                                                )}
+
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                        <Button variant="ghost" size="icon" className="h-9 w-9 min-h-[36px] min-w-[36px]">
                                                             <MoreHorizontal className="h-4 w-4" />
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem onClick={() => openEditDialog(entry)}>
+                                                        <DropdownMenuItem onClick={() => openEditDialog(entry)} className="cursor-pointer">
                                                             <Pencil className="h-4 w-4 mr-2" />
                                                             Editar
                                                         </DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
                                                         <DropdownMenuItem
-                                                            className="text-red-600"
-                                                            onClick={() => { setDeletingId(entry.id); setShowDeleteDialog(true) }}
+                                                            className="text-destructive cursor-pointer"
+                                                            onClick={() => {
+                                                                setDeletingId(entry.id)
+                                                                setShowDeleteDialog(true)
+                                                            }}
                                                         >
                                                             <Trash2 className="h-4 w-4 mr-2" />
                                                             Excluir
@@ -701,45 +922,97 @@ export default function FinancialPage() {
                     </Card>
                 </>
             )}
-            {/* Edit Dialog */}
+
+            {/* Modal Dar Baixa */}
+            <Dialog open={!!payingEntry} onOpenChange={(open) => !open && setPayingEntry(null)}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle>Confirmar Baixa de Lançamento</DialogTitle>
+                        <DialogDescription>
+                            {payingEntry?.description} — {formatCurrency(payingEntry?.amount || 0)}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-2">
+                        <div className="space-y-1.5">
+                            <Label>Data da Liquidação</Label>
+                            <Input
+                                type="date"
+                                value={payForm.paid_date}
+                                onChange={(e) => setPayForm((f) => ({ ...f, paid_date: e.target.value }))}
+                                className="min-h-[44px]"
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Forma de Pagamento</Label>
+                            <Select value={payForm.payment_method} onValueChange={(v) => setPayForm((f) => ({ ...f, payment_method: v }))}>
+                                <SelectTrigger className="min-h-[44px]">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {PAYMENT_METHODS.map((m) => (
+                                        <SelectItem key={m.value} value={m.value}>
+                                            {m.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button variant="outline" onClick={() => setPayingEntry(null)} className="min-h-[44px]">
+                            Cancelar
+                        </Button>
+                        <Button
+                            onClick={handleConfirmPay}
+                            disabled={saving}
+                            className="bg-[#155E4B] hover:bg-[#114D3E] text-white min-h-[44px]"
+                        >
+                            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                            Confirmar baixa
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal de Edição */}
             <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Editar Lançamento</DialogTitle>
-                        <DialogDescription>Altere os dados do lançamento</DialogDescription>
+                        <DialogDescription>Atualize os dados do lançamento financeiro.</DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-4 py-4">
-                        <div className="flex gap-2">
+                    <div className="space-y-4 py-2">
+                        <div className="grid grid-cols-2 gap-2">
                             <Button
                                 type="button"
                                 variant={editForm.entry_type === 'INCOME' ? 'default' : 'outline'}
-                                className={editForm.entry_type === 'INCOME' ? 'bg-primary hover:bg-primary/90' : ''}
-                                onClick={() => setEditForm(f => ({ ...f, entry_type: 'INCOME' }))}
+                                className={editForm.entry_type === 'INCOME' ? 'bg-[#155E4B] hover:bg-[#114D3E] text-white min-h-[44px]' : 'min-h-[44px]'}
+                                onClick={() => setEditForm((f) => ({ ...f, entry_type: 'INCOME' }))}
                             >
                                 <ArrowUpCircle className="h-4 w-4 mr-2" /> Receita
                             </Button>
                             <Button
                                 type="button"
                                 variant={editForm.entry_type === 'EXPENSE' ? 'default' : 'outline'}
-                                className={editForm.entry_type === 'EXPENSE' ? 'bg-red-600 hover:bg-red-700' : ''}
-                                onClick={() => setEditForm(f => ({ ...f, entry_type: 'EXPENSE' }))}
+                                className={editForm.entry_type === 'EXPENSE' ? 'bg-destructive hover:bg-destructive/90 text-white min-h-[44px]' : 'min-h-[44px]'}
+                                onClick={() => setEditForm((f) => ({ ...f, entry_type: 'EXPENSE' }))}
                             >
                                 <ArrowDownCircle className="h-4 w-4 mr-2" /> Despesa
                             </Button>
                         </div>
-                        <div className="space-y-2">
+                        <div className="space-y-1.5">
                             <Label>Descrição *</Label>
-                            <Input value={editForm.description} onChange={(e) => setEditForm(f => ({ ...f, description: e.target.value }))} />
+                            <Input value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))} className="min-h-[44px]" />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label>Valor *</Label>
-                                <Input type="number" step="0.01" value={editForm.amount} onChange={(e) => setEditForm(f => ({ ...f, amount: e.target.value }))} />
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                                <Label>Valor (R$) *</Label>
+                                <Input type="number" step="0.01" value={editForm.amount} onChange={(e) => setEditForm((f) => ({ ...f, amount: e.target.value }))} className="min-h-[44px]" />
                             </div>
-                            <div className="space-y-2">
-                                <Label>Status</Label>
-                                <Select value={editForm.status} onValueChange={(v) => setEditForm(f => ({ ...f, status: v }))}>
-                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                            <div className="space-y-1.5">
+                                <Label>Situação</Label>
+                                <Select value={editForm.status} onValueChange={(v) => setEditForm((f) => ({ ...f, status: v }))}>
+                                    <SelectTrigger className="min-h-[44px]"><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="PENDING">Pendente</SelectItem>
                                         <SelectItem value="PAID">Pago</SelectItem>
@@ -749,48 +1022,56 @@ export default function FinancialPage() {
                                 </Select>
                             </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label>Data Vencimento *</Label>
-                                <Input type="date" value={editForm.due_date} onChange={(e) => setEditForm(f => ({ ...f, due_date: e.target.value }))} />
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                                <Label>Vencimento *</Label>
+                                <Input type="date" value={editForm.due_date} onChange={(e) => setEditForm((f) => ({ ...f, due_date: e.target.value }))} className="min-h-[44px]" />
                             </div>
-                            <div className="space-y-2">
-                                <Label>Data Pagamento</Label>
-                                <Input type="date" value={editForm.payment_date} onChange={(e) => setEditForm(f => ({ ...f, payment_date: e.target.value }))} />
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label>Categoria</Label>
-                                <Input value={editForm.category} onChange={(e) => setEditForm(f => ({ ...f, category: e.target.value }))} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Método Pagamento</Label>
-                                <Input value={editForm.payment_method} onChange={(e) => setEditForm(f => ({ ...f, payment_method: e.target.value }))} placeholder="Pix, Cartão..." />
+                            <div className="space-y-1.5">
+                                <Label>Data de Liquidação</Label>
+                                <Input type="date" value={editForm.paid_date} onChange={(e) => setEditForm((f) => ({ ...f, paid_date: e.target.value }))} className="min-h-[44px]" />
                             </div>
                         </div>
-                        <Button onClick={handleUpdate} disabled={saving} className="w-full">
+                        <div className="space-y-1.5">
+                            <Label>Forma de Pagamento</Label>
+                            <Select value={editForm.payment_method || 'PIX'} onValueChange={(v) => setEditForm((f) => ({ ...f, payment_method: v }))}>
+                                <SelectTrigger className="min-h-[44px]"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    {PAYMENT_METHODS.map((m) => (
+                                        <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Observações</Label>
+                            <Textarea value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} rows={2} />
+                        </div>
+                        <Button onClick={handleUpdate} disabled={saving} className="w-full min-h-[44px] bg-[#155E4B] hover:bg-[#114D3E] text-white">
                             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                            Salvar Alterações
+                            Salvar alterações
                         </Button>
                     </div>
                 </DialogContent>
             </Dialog>
 
-            {/* Delete Confirmation */}
+            {/* Confirmação de Exclusão */}
             <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Excluir Lançamento</AlertDialogTitle>
+                        <AlertDialogTitle>Excluir lançamento</AlertDialogTitle>
                         <AlertDialogDescription>
                             Tem certeza que deseja excluir este lançamento? Esta ação não pode ser desfeita.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} disabled={deleting} className="bg-red-600 hover:bg-red-700">
-                            {deleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                            Excluir
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleDelete}
+                            disabled={deleting}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                            {deleting ? 'Excluindo...' : 'Excluir'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -798,4 +1079,3 @@ export default function FinancialPage() {
         </div>
     )
 }
-

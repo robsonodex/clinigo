@@ -1,5 +1,5 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
 export const GET = withAxiom(async (request: AxiomRequest) => {
@@ -35,9 +35,10 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         if (!userData?.clinic_id) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
 
         const body = await request.json()
+        const { clinic_id: _ignoredClinicId, ...payload } = body
         const { data, error } = await supabase
             .from('absence_rules')
-            .insert({ ...body, clinic_id: userData.clinic_id })
+            .insert({ ...payload, clinic_id: userData.clinic_id })
             .select()
             .single()
 
@@ -55,13 +56,18 @@ export const PUT = withAxiom(async (request: AxiomRequest) => {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
+        const { data: userData } = await supabase.from('users').select('clinic_id').eq('id', user.id).single()
+        if (!userData?.clinic_id) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
+
         const body = await request.json()
-        const { id, ...updateData } = body
+        const { id, clinic_id: _ignoredClinicId, ...updateData } = body
+        if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
 
         const { data, error } = await supabase
             .from('absence_rules')
             .update({ ...updateData, updated_at: new Date().toISOString() })
             .eq('id', id)
+            .eq('clinic_id', userData.clinic_id)
             .select()
             .single()
 

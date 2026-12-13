@@ -202,7 +202,7 @@ export default function DocumentTemplatesPage() {
                     </Button>
                     <div>
                         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                            Modelos de Contratos & Termos
+                            Modelos de Contratos e Termos
                         </h1>
                         <p className="text-xs text-muted-foreground mt-0.5">
                             Gerencie os termos e normas que são encaminhados para assinatura digital dos pais via link.
@@ -407,7 +407,7 @@ export default function DocumentTemplatesPage() {
                             {/* Tags de Pacientes */}
                             <div className="space-y-1">
                                 <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                                    Para Pacientes & Família:
+                                    Para Pacientes e Família:
                                 </span>
                                 <div className="flex flex-wrap gap-1.5">
                                     {SMART_TAGS.filter(s => s.group === 'Pacientes').map((st) => (
@@ -427,7 +427,7 @@ export default function DocumentTemplatesPage() {
                             {/* Tags de Profissionais */}
                             <div className="space-y-1 pt-1 border-t border-border/60">
                                 <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider block">
-                                    Para Profissionais & Equipe:
+                                    Para Profissionais e Equipe:
                                 </span>
                                 <div className="flex flex-wrap gap-1.5">
                                     {SMART_TAGS.filter(s => s.group === 'Equipe').map((st) => (

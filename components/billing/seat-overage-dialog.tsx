@@ -58,7 +58,7 @@ function formatPlanName(plan: string): string {
         BASICO: 'Básico',
         AVANCADO: 'Avançado',
         PROFESSIONAL: 'Professional',
-        ENTERPRISE: 'Enterprise',
+        ENTERPRISE: 'Personalizado',
     }
     return map[plan.toUpperCase()] || plan
 }

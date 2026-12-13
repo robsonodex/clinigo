@@ -65,7 +65,7 @@ const TERMO_COMPLETO = `
 3.2. **Suporte Técnico**
 - Horário comercial (Starter/Básico)
 - Prioritário (Profissional)
-- Dedicado 24/7 (Enterprise)
+- Dedicado 24/7 (Personalizado)
 
 ---
 

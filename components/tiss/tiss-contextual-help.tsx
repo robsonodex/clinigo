@@ -43,11 +43,11 @@ export const PRESET_TOPICS: Record<
 > = {
     'tiss-elaboracao-contas': {
         title: 'Ajuda: Elaboração, Radar de Receita e Blindagem TEA',
-        subtitle: 'Acompanhe sessões sem guia (Dinheiro na Mesa), valide o Escudo Anti-Glosa e libere contas (Ctrl+L) sem conflitos.',
+        subtitle: 'Acompanhe sessões sem guia (Receita Não Faturada), valide o Escudo Anti-Glosa e libere contas (Ctrl+L) sem conflitos.',
         steps: [
             {
                 step: 1,
-                title: 'Confira o Radar Dinheiro na Mesa e Blindagem TEA',
+                title: 'Confira o Radar de Receita Não Faturada e Blindagem TEA',
                 detail: 'Inspecione sessões concluídas sem guia TISS, prazos ANS próximos do vencimento, sobreposições de horário (ANS 1720) e alertas de subpagamento antes de faturar.',
                 targetKeys: ['tiss-radar-receita', 'tiss-blindagem-tea', 'tiss-tab-elaboracao'],
                 activeHint: 'Passo 1: revise o Radar de Receita e os alertas de Blindagem Terapias destacados acima.',

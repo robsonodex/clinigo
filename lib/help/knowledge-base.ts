@@ -1693,20 +1693,20 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
             {
                 number: 1,
                 title: 'Acessar Lançamentos em Financeiro',
-                description: 'No menu lateral, clique em Financeiro -> Transações e Caixa -> Lançamentos para abrir o painel com os indicadores do mês.',
-                uiPathBadges: ['Menu -> Financeiro -> Transações e Caixa -> Lançamentos'],
+                description: 'No menu lateral, clique em Financeiro -> Movimentações -> Lançamentos para abrir o painel com os indicadores do mês.',
+                uiPathBadges: ['Menu -> Financeiro -> Movimentações -> Lançamentos'],
             },
             {
                 number: 2,
-                title: 'Registrar Novo Lançamento',
-                description: 'Clique no botão Novo Lançamento no topo direito, informe tipo (receita ou despesa), categoria, valor e status, e salve o registro.',
-                uiPathBadges: ['Botão Novo Lançamento'],
+                title: 'Registrar Novo Lançamento e Dar Baixa',
+                description: 'Clique no botão Novo Lançamento no topo direito para cadastrar receitas ou despesas, pesquise lançamentos existentes, dê baixa em títulos pendentes ou exporte para Excel.',
+                uiPathBadges: ['Botão Novo Lançamento', 'Dar Baixa', 'Exportar Excel'],
             },
             {
                 number: 3,
-                title: 'Acompanhar Indicadores e Módulos Relacionados',
-                description: 'Analise os cartões de Receita do Mês, Em Aberto/A Receber, Resultado Líquido, Meta de Faturamento e Inadimplência, além dos atalhos para DRE Gerencial e Glosas TISS.',
-                uiPathBadges: ['Indicadores Financeiros', 'DRE Gerencial'],
+                title: 'Acompanhar Indicadores Financeiros',
+                description: 'Analise os cartões de Receita do Mês, Despesas do Mês, Em Aberto / A Receber e Resultado Líquido, além da composição entre atendimentos particulares e convênios.',
+                uiPathBadges: ['Indicadores Financeiros', 'Receita vs Despesa'],
             },
         ],
         tips: [
@@ -1741,8 +1741,8 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
             {
                 number: 1,
                 title: 'Abrir Pagamentos no Menu Financeiro',
-                description: 'Acesse Financeiro -> Transações e Caixa -> Pagamentos para visualizar os cartões de Receita Total, Ticket Médio e Transações.',
-                uiPathBadges: ['Menu -> Financeiro -> Pagamentos'],
+                description: 'Acesse Financeiro -> Movimentações -> Pagamentos para visualizar os cartões de Receita Total, Ticket Médio e Transações, registrar novos pagamentos ou dar baixa em pendências.',
+                uiPathBadges: ['Menu -> Financeiro -> Movimentações -> Pagamentos'],
             },
             {
                 number: 2,
@@ -1782,9 +1782,9 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
         steps: [
             {
                 number: 1,
-                title: 'Acessar Fechamentos em Financeiro',
-                description: 'No menu lateral, entre em Financeiro -> Transações e Caixa -> Fechamentos de Caixa e selecione o período para conferência.',
-                uiPathBadges: ['Menu -> Financeiro -> Fechamentos'],
+                title: 'Acessar Fechamento Mensal em Financeiro',
+                description: 'No menu lateral, entre em Financeiro -> Movimentações -> Fechamento Mensal e selecione a competência desejada para conferência e exportação em Excel ou PDF.',
+                uiPathBadges: ['Menu -> Financeiro -> Movimentações -> Fechamento Mensal'],
             },
             {
                 number: 2,
@@ -1873,14 +1873,14 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
             {
                 number: 2,
                 title: 'Conferir Produção por Profissional e Histórico',
-                description: 'Revise os valores consolidados em Folhas de Pagamento e consulte detalhes nos submenus Produção por Profissional, Histórico de Repasses e Notas e Demonstrativos.',
-                uiPathBadges: ['Folhas de Pagamento', 'Produção por Profissional', 'Histórico de Repasses'],
+                description: 'Revise os valores consolidados em Folha de Repasse e consulte detalhes em Produção por Profissional, Histórico de Repasses (com retenções, margem da clínica e exportação Excel/PDF) e Demonstrativos e Comprovantes.',
+                uiPathBadges: ['Folha de Repasse', 'Produção por Profissional', 'Histórico de Repasses'],
             },
             {
                 number: 3,
                 title: 'Fechar Repasse e Emitir Demonstrativo',
-                description: 'Realize o fechamento do período para disponibilizar o extrato e a nota de repasse ao profissional em Meu Financeiro.',
-                uiPathBadges: ['Fechar Repasse', 'Notas e Demonstrativos'],
+                description: 'Realize o fechamento do período para disponibilizar o extrato e o demonstrativo de repasse em PDF ao profissional em Meu Financeiro.',
+                uiPathBadges: ['Fechar Repasse', 'Demonstrativos e Comprovantes'],
             },
         ],
         tips: [
@@ -1899,10 +1899,10 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
         id: 'financeiro-dre-consolidada',
         anchor: 'financeiro-dre-consolidada',
         module: 'financeiro',
-        title: 'Controladoria: DRE Consolidada (Demonstração de Resultados)',
-        subtitle: 'Gere a DRE mensal consolidando receitas, despesas, atendimentos e ticket médio.',
-        objective: 'Avaliar a rentabilidade operacional da clínica mês a mês por meio da Demonstração de Resultados do Exercício.',
-        whenToUse: 'No fechamento contábil e gerencial de cada competência mensal.',
+        title: 'Controladoria: DRE Gerencial e Contábil (Demonstração de Resultados)',
+        subtitle: 'Acompanhe a DRE padrão em 9 níveis com Análise Vertical (% AV), Análise Horizontal (% AH), visão diária, mensal e acumulada anual (YTD), com exportação em Excel (4 abas) e PDF timbrado.',
+        objective: 'Avaliar a rentabilidade operacional e contábil da clínica dia a dia, mês a mês e no acumulado do ano por meio da Demonstração de Resultados do Exercício.',
+        whenToUse: 'No acompanhamento diário da operação financeira e no fechamento gerencial e contábil de cada competência.',
         estimatedMinutes: 3,
         roles: ['CLINIC_ADMIN', 'FINANCIAL'],
         minPlan: 'Avançado',
@@ -1914,15 +1914,15 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
         steps: [
             {
                 number: 1,
-                title: 'Acessar DRE Consolidada em Controladoria',
-                description: 'No menu lateral, clique em Financeiro -> Controladoria e BI -> DRE Consolidada.',
-                uiPathBadges: ['Menu -> Financeiro -> Controladoria -> DRE Consolidada'],
+                title: 'Acessar DRE Gerencial em Controladoria',
+                description: 'No menu lateral, clique em Financeiro -> Controladoria e BI -> DRE Gerencial. A demonstração do mês corrente carrega automaticamente.',
+                uiPathBadges: ['Menu -> Financeiro -> Controladoria e BI -> DRE Gerencial'],
             },
             {
                 number: 2,
-                title: 'Selecionar o Mês e Clicar em Gerar DRE',
-                description: 'Escolha a competência mensal desejada e clique em Gerar DRE para consolidar Receitas, Despesas, total de atendimentos e Ticket Médio.',
-                uiPathBadges: ['Botão Gerar DRE', 'Receitas / Despesas'],
+                title: 'Alternar Regime, Visões (Mensal, Diária e Anual) e Exportar',
+                description: 'Alterne entre Regime de Competência e Regime Financeiro, expanda as linhas de despesa por categoria, acompanhe o resultado dia a dia ou no acumulado anual e exporte o Excel (.xlsx com fórmulas nativas em 4 abas) ou o PDF timbrado.',
+                uiPathBadges: ['DRE Mensal (AV e AH)', 'Acompanhamento Diário', 'Exportar Excel', 'Exportar PDF'],
             },
         ],
         tips: [
@@ -1931,7 +1931,7 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
         faqs: [
             {
                 question: 'Médicos ou recepção conseguem visualizar a DRE da clínica?',
-                answer: 'Não. A DRE Consolidada é restrita a Administradores e Financeiro.',
+                answer: 'Não. A DRE Gerencial é restrita a Administradores e Financeiro.',
             },
         ],
         tags: ['dre', 'controladoria', 'demonstracao de resultados', 'rentabilidade'],

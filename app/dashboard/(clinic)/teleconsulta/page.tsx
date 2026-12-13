@@ -188,25 +188,27 @@ export default function TeleconsultaDashboardPage() {
         }
     }
 
-    const handleCreateQuickRoom = () => {
+    const handleCreateQuickRoom = async () => {
         setGeneratingQuick(true)
         try {
-            const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.clinigo.app'
-            const uniqueId = `quick_${Date.now()}`
-            const patientToken = `patient_${Math.random().toString(36).substring(2, 15)}`
-            const doctorToken = `doctor_${Math.random().toString(36).substring(2, 15)}`
-
-            const patientUrl = `${baseUrl}/video/${uniqueId}?role=patient&token=${patientToken}`
-            const doctorUrl = `${baseUrl}/video/${uniqueId}?role=doctor&token=${doctorToken}`
+            const res = await fetch('/api/video/quick-room', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ patientName: quickPatientName.trim() || undefined }),
+            })
+            const data = await res.json()
+            if (!res.ok) {
+                throw new Error(data.error || 'Erro ao gerar sala instantânea')
+            }
 
             setQuickGeneratedLinks({
-                patientUrl,
-                doctorUrl,
-                roomId: uniqueId
+                patientUrl: data.patientUrl,
+                doctorUrl: data.doctorUrl,
+                roomId: data.roomId
             })
-            toast.success('Sala instantânea gerada com sucesso!')
-        } catch {
-            toast.error('Erro ao gerar sala instantânea')
+            toast.success('Sala instantânea segura gerada com sucesso!')
+        } catch (err: any) {
+            toast.error(err?.message || 'Erro ao gerar sala instantânea')
         } finally {
             setGeneratingQuick(false)
         }

@@ -230,7 +230,7 @@ export default function ClinicsPage() {
             case 'PROFESSIONAL':
                 return 'Professional'
             case 'ENTERPRISE':
-                return 'Enterprise'
+                return 'Personalizado'
             default:
                 return plan
         }
@@ -330,7 +330,7 @@ export default function ClinicsPage() {
                                 <SelectItem value="BASICO">Básico</SelectItem>
                                 <SelectItem value="AVANCADO">Avançado</SelectItem>
                                 <SelectItem value="PROFESSIONAL">Professional</SelectItem>
-                                <SelectItem value="ENTERPRISE">Enterprise</SelectItem>
+                                <SelectItem value="ENTERPRISE">Personalizado</SelectItem>
                             </SelectContent>
                         </Select>
                         <Select

@@ -33,7 +33,7 @@ const DEFAULT_FAQS: FAQItem[] = [
     },
     {
         question: 'Quais formas de pagamento são aceitas?',
-        answer: 'Aceitamos cartão de crédito, débito, PIX e boleto bancário. Para consultas presenciais, também aceitamos dinheiro. Muitos dos nossos médicos também atendem por convênios.',
+        answer: 'Aceitamos cartão de crédito, débito, PIX e boleto bancário. Muitos dos nossos profissionais também atendem por convênios.',
     },
     {
         question: 'Como funciona a teleconsulta?',

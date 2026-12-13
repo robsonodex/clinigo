@@ -55,8 +55,8 @@ export const GET = withAxiom(async (request: AxiomRequest, context: { params: Pr
             .select(`
         *,
         doctor:doctors(id, crm, specialty, user:users(full_name, email, avatar_url)),
-        approved_by_user:users!approved_by(name, email),
-        paid_by_user:users!paid_by(name, email)
+        approved_by_user:users!approved_by(full_name, email),
+        paid_by_user:users!paid_by(full_name, email)
       `)
             .eq('id', params.id)
             .eq('clinic_id', profile.clinic_id);
@@ -110,7 +110,7 @@ export const PUT = withAxiom(async (request: AxiomRequest, context: { params: Pr
             .eq('id', user.id)
             .single();
 
-        if (!profile?.clinic_id || !['CLINIC_ADMIN', 'SUPER_ADMIN'].includes(profile.role)) {
+        if (!profile?.clinic_id || !['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL'].includes(profile.role)) {
             return NextResponse.json({ success: false, error: 'Sem permissão' }, { status: 403 });
         }
 

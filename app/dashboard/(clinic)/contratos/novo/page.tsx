@@ -378,7 +378,7 @@ export default function NovoContratoPage() {
                     </Link>
                     <div>
                         <h1 className="text-xl md:text-2xl font-bold text-slate-900">
-                            Emissão de Contrato & Termo
+                            Emissão de Contrato e Termo
                         </h1>
                         <p className="text-xs text-slate-600">
                             Preenchimento assistido com dados cadastrais e validação probatória.
@@ -389,13 +389,13 @@ export default function NovoContratoPage() {
                 {/* Indicador de Passos */}
                 <div className="hidden sm:flex items-center gap-2 text-xs font-semibold">
                     <span className={`px-2.5 py-1 rounded ${step === 1 ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                        1. Modelo & Destinatário
+                        1. Modelo e Destinatário
                     </span>
                     <span className={`px-2.5 py-1 rounded ${step === 2 ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                        2. Preenchimento & Signatários
+                        2. Preenchimento e Signatários
                     </span>
                     <span className={`px-2.5 py-1 rounded ${step === 3 ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                        3. Pré-visualização & Envio
+                        3. Pré-visualização e Envio
                     </span>
                 </div>
             </div>

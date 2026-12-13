@@ -215,7 +215,7 @@ export function TissRevenueRadarCard({ onGoToElaboration }: TissRevenueRadarCard
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-semibold text-slate-700">
-                                    Sessões Sem Guia (Dinheiro na Mesa)
+                                    Sessões Sem Guia (Receita Não Faturada)
                                 </span>
                                 <Clock className="w-4 h-4 text-slate-400 shrink-0" />
                             </div>
@@ -306,7 +306,7 @@ export function TissRevenueRadarCard({ onGoToElaboration }: TissRevenueRadarCard
                                     </Badge>
                                 ) : (
                                     <Badge variant="outline" className="text-[10px] font-medium bg-white text-slate-600 border-slate-200">
-                                        Separação Acato × Caixa ativa
+                                        Separação Acato × Liquidação ativa
                                     </Badge>
                                 )}
                             </div>

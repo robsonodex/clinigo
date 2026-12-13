@@ -102,6 +102,30 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .lte('appointment_date', yearEnd)
             .order('appointment_date', { ascending: true });
 
+        const { data: payrollRows } = await adminClient
+            .from('medical_payroll')
+            .select('reference_month, status')
+            .eq('clinic_id', profile.clinic_id)
+            .eq('doctor_id', doctor.id)
+            .gte('reference_month', yearStart)
+            .lte('reference_month', yearEnd);
+
+        const payrollStatusByMonth: Record<string, string> = {};
+        (payrollRows || []).forEach((row: any) => {
+            const key = typeof row.reference_month === 'string' ? row.reference_month.slice(0, 7) : '';
+            if (key) {
+                const normalized =
+                    row.status === 'PAID'
+                        ? 'pago'
+                        : row.status === 'APPROVED'
+                        ? 'aprovado'
+                        : row.status === 'CANCELLED'
+                        ? 'cancelado'
+                        : 'pendente';
+                payrollStatusByMonth[key] = normalized;
+            }
+        });
+
         // Agrupar por mês
         const monthlyMap: Record<string, any[]> = {};
         (appointments || []).forEach((apt: any) => {
@@ -119,7 +143,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
                 total_atendimentos: apts.length,
                 total_bruto: totalBruto,
                 total_repasse: totalRepasse,
-                status: 'pendente',
+                status: payrollStatusByMonth[month] || 'pendente',
                 appointments: apts.map((a: any) => {
                     const pat = Array.isArray(a.patients) ? a.patients[0] : a.patients;
                     return {

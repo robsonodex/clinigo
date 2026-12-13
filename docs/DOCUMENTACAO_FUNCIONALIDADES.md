@@ -3,7 +3,7 @@
 > **Finalidade deste documento:** Catálogo funcional completo, atualizado e objetivo de **todas** as funcionalidades reais em produção no **CliniGo**, organizado módulo por módulo e item por item.  
 > **Uso estratégico:** Documento de referência oficial para análise comparativa de mercado (benchmarking), evolução de roadmap e avaliação assistida por outras IAs.  
 > **Regra de manutenção:** Atualizado obrigatoriamente ao final de **toda** nova implantação, melhoria ou correção funcional (Protocolo Global de Execução CliniGo v6.0 — Seção 17).  
-> **Última atualização:** 11/12/2026
+> **Última atualização:** 13/12/2026
 
 ---
 
@@ -35,8 +35,8 @@
 | **4. Recepção, Totem, Biometria Facial & Painel TV** | Experiência presencial e prova de presença | Check-in por biometria facial e QR Code, fluxo 4 ou 2 etapas configurável, alternância Particular/Convênio, Totem, Painel de TV |
 | **5. Gestão de Pacientes & Produtividade (Menos Cliques)** | Velocidade no uso diário | Busca Global `Ctrl+K` com ações diretas por paciente, ações rápidas visíveis na lista, diretório A–Z, Ficha 360º, exclusão LGPD |
 | **6. Convênios & Faturamento TISS-ANS** | Receita e prevenção de glosas | Operadoras/TUSS, elegibilidade, elaboração `Ctrl+L`, Escudo Anti-Glosa, Score de Saúde do Lote (0–100%), XML ANS, Dry-Run de retorno, Glosas 3 Níveis, Recursos C1–C8, BI de Perdas |
-| **7. Financeiro, Repasses & Controladoria** | Margem e transparência de repasse | Lançamentos, fechamentos, créditos, Folha de Repasse (Produção vs Recebimento), Meu Repasse Ao Vivo (Liberado vs Aguardando Evolução), DRE, Metas, LTV, Reembolsos |
-| **8. Inteligência Clínica & Gestão Terapêutica** | Coordenação e retenção | Radar Operacional, Fila de Espera com WhatsApp dinâmico, Encaminhamentos, Supervisão, Conformidade de Evoluções, Aderência, Retenção, Risco de Evasão, Desfechos, NPS |
+| **7. Financeiro, Repasses e Controladoria** | Margem e transparência de repasse | Lançamentos com baixa e Excel, Pagamentos com registro e CSV, Fechamento Mensal (Excel e PDF), Folha e Histórico Executivo de Repasses (retenções, margem da clínica e Holerite PDF), Meu Repasse Ao Vivo, **DRE Gerencial e Contábil** (9 níveis, % AV/% AH, Diário/Mensal/Anual, Excel 4 abas e PDF timbrado), Reembolsos |
+| **8. Inteligência Clínica e Gestão Terapêutica** | Coordenação e retenção | Radar Operacional, Fila de Espera com WhatsApp dinâmico, Supervisão, Conformidade de Evoluções, Aderência, Carga de Trabalho, Retenção, Risco de Evasão, Demográfico, Receita por Modalidade, Sazonalidade e Desfechos |
 | **9. Contratos Eletrônicos, Documentos & Termos** | Segurança jurídica sem papel | Modelos com variáveis e autopreenchimento, assinatura eletrônica por link, gestão documental com extração de texto, termos legais |
 | **10. Comunicação, WhatsApp Multi-Setor & CRM** | Relacionamento e conversão | WhatsApp por setor via QR Code, Chat interno multi-tenant, FluxoMed CRM Kanban, Notificações, Automações |
 | **11. Presença Institucional e Captação Online** | Aquisição e posicionamento | Landing page comercial (`clinigo.app`), agendamento online direto por clínica (`/[clinic_slug]/agendar`), páginas de soluções por especialidade e blog |
@@ -326,10 +326,10 @@
 - **Acesso:** Cabeçalho global de todo `/dashboard/*` (`GlobalCommandPalette`)
 
 #### 5.3 Ficha 360º do Paciente com Segregação por Perfil
-- **Status:** Em Produção
+- **Status:** Em Produção (Redesenhada em 13/12/2026)
 - **Perfis:** Equipe autorizada conforme RBAC
-- **O que faz:** Centraliza em abas organizadas e estritamente filtradas pelo perfil logado: Informações civis/responsável/convênio, Agendamentos, Documentos, Contratos & Termos (apenas Administração/Recepção com módulo ativo), Evoluções e Planos de Sessão/Psicomotricidade (exclusivos do corpo clínico e Administração, em conformidade com sigilo CFM/CFP), Reembolso (oculto para profissionais), Biometria Facial, CliniGo Família e Relatório de Renovação.
-- **Valor competitivo:** Visão completa do paciente em um único ponto de entrada com sigilo clínico e governança automática por perfil.
+- **O que faz:** Centraliza com arquitetura visual editorial e até 5 abas de domínio filtradas pelo perfil logado: **Visão Geral** (Dados Cadastrais e Biometria Facial), **Agenda**, **Prontuário** (Evoluções, Avaliações e Protocolos, e Planos de Sessão ativos da clínica), **Documentos** (Arquivos/Laudos e Contratos/Termos apenas para Administração e Recepção) e **Reembolso** (com Relatório de Renovação), além de acesso direto ao CliniGo Família e confirmações via `AlertDialog`.
+- **Valor competitivo:** Visão completa do paciente sem sobrecarga visual, com sigilo clínico e governança automática por perfil.
 - **Acesso:** `/dashboard/pacientes/[id]`
 
 #### 5.4 Meu Dia Clínico — Tela Única do Expediente do Terapeuta
@@ -408,58 +408,51 @@
 
 ---
 
-### Pilar 7 — Gestão Financeira, Repasses & Controladoria
+### Pilar 7 — Gestão Financeira, Repasses e Controladoria
 
 *(Escopo estrito: sem controle de caixa físico, dinheiro em espécie ou emissão de nota fiscal.)*
 
 #### 7.1 Lançamentos Financeiros, Pagamentos e Links de Pagamento
-- **Status:** Em Produção
+- **Status:** Em Produção (Aprimorado em 13/12/2026)
 - **Perfis:** Administradores, Financeiro
-- **O que faz:** Registro de receitas e despesas, histórico de pagamentos recebidos, ticket médio, valores em aberto, exportação de relatórios e geração de links de cobrança digital (`/pagar/[token]`).
-- **Valor competitivo:** Visão consolidada da receita de atendimentos particulares e de convênios.
+- **O que faz:** Registro e edição de receitas e despesas com busca, baixa rápida (`Dar baixa`), exportação em Excel (`.xlsx`), histórico de pagamentos com registro manual, baixa inline e exportação CSV, além de geração de links de cobrança digital (`/pagar/[token]`).
+- **Valor competitivo:** Visão consolidada e auditável da receita de atendimentos particulares e de convênios.
 - **Acesso:** `/dashboard/financeiro`, `/dashboard/pagamentos`, `/pagar/[token]`
 
-#### 7.2 Fechamentos Financeiros, Conciliação e Inadimplência
-- **Status:** Em Produção
+#### 7.2 Fechamento Mensal Consolidado
+- **Status:** Em Produção (Aprimorado em 13/12/2026)
 - **Perfis:** Administradores, Financeiro
-- **O que faz:** Consolidação periódica de receitas, despesas, resultado líquido, sessões realizadas, pendências de recebimento, conciliação e controle de inadimplência.
-- **Valor competitivo:** Fecha o ciclo mensal administrativo sem planilhas paralelas.
-- **Acesso:** `/dashboard/financeiro/fechamento`, `/dashboard/financeiro/conciliacao`, `/dashboard/financeiro/inadimplencia`
+- **O que faz:** Consolidação mensal de receitas (com reconciliação entre lançamentos, folha e produção), despesas, resultado líquido, sessões realizadas, ticket médio, pendências de recebimento e comparativo com o mês anterior, com exportação em Excel (`.xlsx`) e PDF timbrado.
+- **Valor competitivo:** Fecha o ciclo mensal administrativo com consistência de dados e documentação pronta para diretoria e contabilidade.
+- **Acesso:** `/dashboard/financeiro/fechamento`
 
-#### 7.3 Créditos de Pacientes (Saldos Pré-Pagos)
-- **Status:** Em Produção
-- **Perfis:** Administradores, Financeiro, Recepção autorizada
-- **O que faz:** Controla saldos antecipados/créditos por paciente com histórico de consumo e exportação em Excel e PDF.
-- **Valor competitivo:** Essencial para pacotes mensais de terapia e abatimentos controlados.
-- **Acesso:** `/dashboard/financial/credits`
-
-#### 7.4 Folha de Repasse Profissional (Produção vs Recebimento) e Contratos de Repasse
-- **Status:** Em Produção
+#### 7.3 Folha de Repasse Profissional, Histórico Executivo e Demonstrativos
+- **Status:** Em Produção (Aprimorado em 13/12/2026)
 - **Perfis:** Administradores, Financeiro
-- **O que faz:** Apura a produção mensal por profissional considerando regras individuais, taxas por paciente/terapia, impacto de glosas conforme política do convênio, fechamento de folha, histórico e emissão de demonstrativos.
-- **Valor competitivo:** Automatiza o cálculo mais complexo e propenso a conflito em clínicas multidisciplinares.
-- **Acesso:** `/dashboard/financial/payroll`, `/dashboard/financial/payroll/contracts`, `/dashboard/financial/payroll/historico`, `/dashboard/financial/producao`
+- **O que faz:** Apura a produção mensal por profissional considerando regras individuais, taxas por paciente/terapia e impacto de glosas, fechamento de folha, histórico executivo completo (sessões particulares e convênio, valor bruto, retenções INSS/IRRF/ISS, líquido, margem retida da clínica, acesso direto ao Holerite PDF e exportação em Excel e PDF) e gestão de demonstrativos e comprovantes enviados pela equipe.
+- **Valor competitivo:** Automatiza o cálculo mais complexo e propenso a conflito em clínicas multidisciplinares com transparência total para diretoria e profissionais.
+- **Acesso:** `/dashboard/financial/payroll`, `/dashboard/financial/payroll/contracts`, `/dashboard/financial/payroll/historico`, `/dashboard/financial/producao`, `/dashboard/financial/notas-demonstrativos`
 
-#### 7.5 Meu Financeiro + Meu Repasse Ao Vivo (Liberado vs Aguardando Evolução Assinada)
+#### 7.4 Meu Financeiro + Meu Repasse Ao Vivo (Liberado vs Aguardando Evolução Assinada)
 - **Status:** Em Produção
 - **Perfis:** Profissionais de Saúde (`DOCTOR`)
-- **O que faz:** Painel individual onde o terapeuta acompanha em tempo real quanto já está **Liberado para repasse** (atendimentos com evolução assinada) vs quanto está **Aguardando Evolução Assinada** (com link direto para regularizar), além de comparativos anuais, histórico e download em Excel/PDF.
+- **O que faz:** Painel individual onde o terapeuta acompanha em tempo real quanto já está **Liberado para repasse** (atendimentos com evolução assinada) vs quanto está **Aguardando Evolução Assinada** (com link direto para regularizar), além de comparativos anuais, histórico real de repasses e download em Excel/PDF.
 - **Valor competitivo:** Alinha incentivo financeiro com conformidade clínica — o próprio terapeuta mantém prontuários em dia para liberar seu repasse.
 - **Acesso:** `/dashboard/meu-financeiro` (`DoctorLiveRepasseCard`)
 
-#### 7.6 Controladoria: DRE Consolidada, Centro de Custo, Metas, Projeção, Mix e LTV
-- **Status:** Em Produção
+#### 7.5 Controladoria: DRE Gerencial e Contábil (Diária, Mensal e Acumulada Anual)
+- **Status:** Em Produção (Nova arquitetura entregue em 13/12/2026)
 - **Perfis:** Administradores, Financeiro
-- **O que faz:** Geração de DRE mensal consolidada e por centro de custo, definição de metas e projeção de faturamento, análise de mix de serviços, desempenho por operadora, cálculo de LTV (Lifetime Value) e auditoria financeira.
-- **Valor competitivo:** Visão de gestão executiva (CFO) nativa para donos de clínicas em crescimento.
-- **Acesso:** `/dashboard/financial/dre`, `/dashboard/financial/dre-costcenter`, `/dashboard/financial/goals`, `/dashboard/financial/ltv`, `/dashboard/financeiro/mix`, `/dashboard/financeiro/operadoras`, `/dashboard/financeiro/projecao`, `/dashboard/financial/audit`
+- **O que faz:** Demonstração de Resultados do Exercício carregada automaticamente com alternância entre Regime de Competência e Regime Financeiro, estrutura contábil padrão em 9 níveis com Análise Vertical (`% AV`) e Análise Horizontal (`% AH` vs mês anterior), detalhamento expansível por categoria, **Acompanhamento Diário** (dia a dia no mês), **Acumulado Anual (YTD 12 meses)**, exportação em **Excel (`.xlsx`) com 4 abas e fórmulas nativas** e **PDF timbrado** pronto para diretoria e contabilidade.
+- **Valor competitivo:** Visão de controladoria executiva de nível internacional nativa dentro do sistema da clínica.
+- **Acesso:** `/dashboard/financial/dre`
 
-#### 7.7 Regras de Reembolso (Geral por Terapia e Personalizada por Paciente)
+#### 7.6 Regras de Reembolso (Geral por Terapia e Personalizada por Paciente)
 - **Status:** Em Produção
 - **Perfis:** Administradores, Financeiro, Recepção
 - **O que faz:** Configura regras de documentação/valores para atendimento via reembolso de plano de saúde, tanto no nível geral da clínica quanto com exceções específicas por paciente.
 - **Valor competitivo:** Atende modelo muito comum em clínicas de terapias de alto padrão que operam com reembolso assistido.
-- **Acesso:** `/dashboard/configuracoes/reembolso`, `/dashboard/configuracoes/reembolso-paciente`, `/dashboard/financeiro/reembolsos`
+- **Acesso:** `/dashboard/configuracoes/reembolso`, `/dashboard/configuracoes/reembolso-paciente`
 
 ---
 

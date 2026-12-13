@@ -9,6 +9,16 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select'
@@ -32,6 +42,8 @@ export function PatientDocuments({ patientId, clinicId, userRole }: PatientDocum
     const [documents, setDocuments] = useState<any[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [editingDoc, setEditingDoc] = useState<any>(null)
+    const [deletingDoc, setDeletingDoc] = useState<any>(null)
+    const [isDeletingDoc, setIsDeletingDoc] = useState(false)
     const [editName, setEditName] = useState('')
     const [editType, setEditType] = useState('')
     const [editNotes, setEditNotes] = useState('')
@@ -59,18 +71,22 @@ export function PatientDocuments({ patientId, clinicId, userRole }: PatientDocum
         if (patientId) loadDocuments()
     }, [patientId])
 
-    const handleDelete = async (id: string) => {
-        if (!confirm('Tem certeza que deseja excluir este documento? Esta ação não pode ser desfeita.')) return
+    const handleConfirmDelete = async () => {
+        if (!deletingDoc) return
+        setIsDeletingDoc(true)
         try {
-            const res = await fetch(`/api/documents/${id}`, { method: 'DELETE' })
+            const res = await fetch(`/api/documents/${deletingDoc.id}`, { method: 'DELETE' })
             if (!res.ok) {
                 const errData = await res.json().catch(() => ({}))
                 throw new Error(errData.error || 'Erro ao excluir')
             }
             toast.success('Documento excluído')
+            setDeletingDoc(null)
             loadDocuments()
         } catch (error: any) {
             toast.error(error?.message || 'Erro ao excluir documento')
+        } finally {
+            setIsDeletingDoc(false)
         }
     }
 
@@ -163,7 +179,7 @@ export function PatientDocuments({ patientId, clinicId, userRole }: PatientDocum
                                     <Download className="w-4 h-4" />
                                 </a>
                             </Button>
-                            <Button variant="ghost" size="sm" className="h-9 w-9 min-w-[44px] min-h-[44px]" onClick={() => handleDelete(doc.id)}>
+                            <Button variant="ghost" size="sm" className="h-9 w-9 min-w-[44px] min-h-[44px]" onClick={() => setDeletingDoc(doc)}>
                                 <Trash2 className="w-4 h-4 text-destructive" />
                             </Button>
                         </div>
@@ -261,6 +277,27 @@ export function PatientDocuments({ patientId, clinicId, userRole }: PatientDocum
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            {/* Confirmação de Exclusão */}
+            <AlertDialog open={!!deletingDoc} onOpenChange={(open) => !open && setDeletingDoc(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Excluir documento</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Tem certeza que deseja excluir &quot;{deletingDoc?.name || deletingDoc?.file_name || 'este documento'}&quot;? Esta ação não pode ser desfeita.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeletingDoc}>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleConfirmDelete}
+                            disabled={isDeletingDoc}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                            {isDeletingDoc ? 'Excluindo...' : 'Excluir'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

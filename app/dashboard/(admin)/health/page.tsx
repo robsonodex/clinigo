@@ -293,11 +293,11 @@ export default function HealthPage() {
                         </div>
                         <div className="p-4 bg-muted rounded-lg">
                             <p className="text-sm text-muted-foreground">Framework</p>
-                            <p className="font-medium">Next.js 15.1.0</p>
+                            <p className="font-medium">Next.js 16.1</p>
                         </div>
                         <div className="p-4 bg-muted rounded-lg">
                             <p className="text-sm text-muted-foreground">Database</p>
-                            <p className="font-medium">PostgreSQL 15</p>
+                            <p className="font-medium">PostgreSQL 17</p>
                         </div>
                     </div>
                 </CardContent>

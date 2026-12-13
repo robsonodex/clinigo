@@ -244,10 +244,10 @@ export function DoctorSignaturesTab({ doctorId, doctorName, doctor }: DoctorSign
                 <div>
                     <div className="flex items-center gap-2">
                         <h2 className="text-sm font-bold text-foreground">
-                            Contratos & Termos do Profissional
+                            Contratos e Termos do Profissional
                         </h2>
                         <Badge variant="outline" className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300/60">
-                            Equipe & Corpo Clínico
+                            Equipe e Corpo Clínico
                         </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">

@@ -52,7 +52,7 @@ const profiles: Profile[] = [
     icon: Building2,
     title: "Clínica ou Consultório",
     subtitle: "Múltiplos médicos, recepção com IA, totem, faturamento TISS e repasses automáticos",
-    badgeLabel: "Gestão Médica & Multiprofissional",
+    badgeLabel: "Gestão Médica e Multiprofissional",
     panelKicker: "ONDE O CLINIGO TRANSFORMA A SUA CLÍNICA",
     headline: "Tecnologia de ponta a ponta: da recepção ao faturamento TISS e repasse dos médicos.",
     ctaText: "Começar Teste Grátis para Clínicas",
@@ -60,7 +60,7 @@ const profiles: Profile[] = [
     features: [
       {
         icon: ScanFace,
-        title: "Recepção Inteligente & Check-in Facial",
+        title: "Recepção Inteligente e Check-in Facial",
         description:
           "O paciente é identificado por biometria facial no totem ou recepção em segundos, emitindo senha de atendimento e eliminando filas.",
         tag: "Biometria com IA",
@@ -68,7 +68,7 @@ const profiles: Profile[] = [
       },
       {
         icon: UserCheck,
-        title: "Check-in do Médico & Prontuário Aberto",
+        title: "Check-in do Médico e Prontuário Aberto",
         description:
           "O profissional confirma a presença na sala com 1 clique (ou QR Code na sala), abrindo imediatamente o prontuário do paciente.",
         tag: "1 Clique na Sala",
@@ -100,7 +100,7 @@ const profiles: Profile[] = [
       },
       {
         icon: CalendarDays,
-        title: "Agenda Multiprofissional & Multi-Salas",
+        title: "Agenda Multiprofissional e Multi-Salas",
         description:
           "Visão diária e semanal com controle de salas, bloqueios rápidos, encaixes inteligentes e confirmações automáticas por WhatsApp.",
         tag: "Multi-Salas",
@@ -113,7 +113,7 @@ const profiles: Profile[] = [
     icon: Heart,
     title: "Terapeuta ou Clínica de Terapia",
     subtitle: "Sessões recorrentes, prontuário multidisciplinar, anotações protegidas e acompanhamento",
-    badgeLabel: "Foco em Terapias & Saúde Mental",
+    badgeLabel: "Foco em Terapias e Saúde Mental",
     panelKicker: "ONDE O CLINIGO POTENCIALIZA O SEU ATENDIMENTO",
     headline: "Organização pensada para o vínculo terapêutico: grade contínua, prontuário especializado e sigilo total.",
     ctaText: "Começar Teste Grátis para Terapeutas",
@@ -121,7 +121,7 @@ const profiles: Profile[] = [
     features: [
       {
         icon: Clock,
-        title: "Sessões Recorrentes & Grade Semanal",
+        title: "Sessões Recorrentes e Grade Semanal",
         description:
           "Configure horários fixos semanais ou quinzenais para tratamentos contínuos de longo prazo com poucos cliques, sem reagendar toda semana.",
         tag: "Grade Contínua",
@@ -137,7 +137,7 @@ const profiles: Profile[] = [
       },
       {
         icon: UserCheck,
-        title: "Check-in em Sala & Abertura Imediata",
+        title: "Check-in em Sala e Abertura Imediata",
         description:
           "Ao acolher o paciente, confirme a presença direto da sala para abrir a tela de evolução e registrar a sessão para o repasse.",
         tag: "Presença em Sala",
@@ -153,7 +153,7 @@ const profiles: Profile[] = [
       },
       {
         icon: Lock,
-        title: "Anotações Protegidas, Sigilo & LGPD",
+        title: "Anotações Protegidas, Sigilo e LGPD",
         description:
           "Conformidade rigorosa com CFP, CREFITO e LGPD. Apenas o terapeuta responsável acessa suas evoluções e anotações confidenciais.",
         tag: "Sigilo Absoluto",

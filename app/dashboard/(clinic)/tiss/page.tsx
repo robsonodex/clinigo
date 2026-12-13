@@ -59,12 +59,47 @@ interface TissGuia {
     data_criacao: string
 }
 
+function exportTissGuidesCsv(guides: TissGuia[]) {
+    if (!guides.length) {
+        toast.info('Nenhuma guia disponível para exportar')
+        return
+    }
+    const headers = ['Número', 'Tipo', 'Paciente', 'Procedimento', 'Operadora', 'Valor (R$)', 'Status', 'Data']
+    const escapeCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const rows = [
+        headers.join(';'),
+        ...guides.map((g) =>
+            [
+                escapeCell(g.numero),
+                escapeCell(g.tipo),
+                escapeCell(g.paciente),
+                escapeCell(g.procedimento),
+                escapeCell(g.operadora),
+                Number(g.valor || 0).toFixed(2).replace('.', ','),
+                escapeCell(g.status),
+                escapeCell(g.data_criacao),
+            ].join(';')
+        ),
+    ]
+    const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `guias-tiss-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    toast.success(`${guides.length} guia(s) exportada(s) em CSV`)
+}
+
 // =============================================================================
 // PÁGINA LEGADA (Renderizada exclusivamente quando faturamento_premium = false)
 // =============================================================================
 
 function LegacyTissPage() {
     const [search, setSearch] = useState('')
+    const [periodMonth, setPeriodMonth] = useState('')
     const [sectionView, setSectionView] = useState<'elaboracao' | 'guias'>('elaboracao')
     const [tab, setTab] = useState('all')
     const [isLoading, setIsLoading] = useState(true)
@@ -109,11 +144,17 @@ function LegacyTissPage() {
         }
     }
 
-    const filteredGuias = guias.filter((g) =>
-        g.paciente?.toLowerCase().includes(search.toLowerCase()) ||
-        g.numero?.toLowerCase().includes(search.toLowerCase()) ||
-        g.operadora?.toLowerCase().includes(search.toLowerCase())
-    )
+    const filteredGuias = guias.filter((g) => {
+        const matchesSearch =
+            !search.trim() ||
+            g.paciente?.toLowerCase().includes(search.toLowerCase()) ||
+            g.numero?.toLowerCase().includes(search.toLowerCase()) ||
+            g.operadora?.toLowerCase().includes(search.toLowerCase())
+        const matchesPeriod =
+            !periodMonth ||
+            (g.data_criacao && (g.data_criacao.includes(periodMonth) || g.data_criacao.includes(`${periodMonth.slice(5, 7)}/${periodMonth.slice(0, 4)}`)))
+        return matchesSearch && matchesPeriod
+    })
 
     return (
         <div className="space-y-6">
@@ -230,8 +271,8 @@ function LegacyTissPage() {
 
             <Card>
                 <CardContent className="pt-6">
-                    <div className="flex gap-4">
-                        <div className="relative flex-1">
+                    <div className="flex flex-wrap gap-3">
+                        <div className="relative flex-1 min-w-[220px]">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                             <Input
                                 placeholder="Buscar por paciente, número ou operadora..."
@@ -240,13 +281,20 @@ function LegacyTissPage() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <Button variant="outline">
-                            <Calendar className="w-4 h-4 mr-2" />
-                            Período
-                        </Button>
-                        <Button variant="outline">
+                        <Input
+                            type="month"
+                            aria-label="Filtrar por mês"
+                            value={periodMonth}
+                            onChange={(e) => setPeriodMonth(e.target.value)}
+                            className="w-44"
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => exportTissGuidesCsv(filteredGuias.filter((g) => tab === 'all' || g.status === tab))}
+                        >
                             <Download className="w-4 h-4 mr-2" />
-                            Exportar
+                            Exportar CSV
                         </Button>
                     </div>
                 </CardContent>
@@ -362,15 +410,11 @@ function LegacyTissPage() {
                                                 {getStatusBadge(guia.status)}
                                             </div>
                                             <div className="flex gap-2">
-                                                <Button variant="outline" size="sm">
-                                                    Ver
+                                                <Button asChild variant="outline" size="sm">
+                                                    <Link href="/dashboard/tiss/batches">
+                                                        Gerenciar Lotes
+                                                    </Link>
                                                 </Button>
-                                                {guia.status === 'pendente' && (
-                                                    <Button size="sm">
-                                                        <Send className="w-4 h-4 mr-1" />
-                                                        Enviar
-                                                    </Button>
-                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -419,6 +463,7 @@ function LegacyTissPage() {
 
 function PremiumTissPage() {
     const [search, setSearch] = useState('')
+    const [periodMonth, setPeriodMonth] = useState('')
     const [sectionView, setSectionView] = useState<'elaboracao' | 'guias'>('elaboracao')
     const [tab, setTab] = useState('all')
     const [isLoading, setIsLoading] = useState(true)
@@ -501,11 +546,17 @@ function PremiumTissPage() {
         }
     }
 
-    const filteredGuias = guias.filter((g) =>
-        g.paciente?.toLowerCase().includes(search.toLowerCase()) ||
-        g.numero?.toLowerCase().includes(search.toLowerCase()) ||
-        g.operadora?.toLowerCase().includes(search.toLowerCase())
-    )
+    const filteredGuias = guias.filter((g) => {
+        const matchesSearch =
+            !search.trim() ||
+            g.paciente?.toLowerCase().includes(search.toLowerCase()) ||
+            g.numero?.toLowerCase().includes(search.toLowerCase()) ||
+            g.operadora?.toLowerCase().includes(search.toLowerCase())
+        const matchesPeriod =
+            !periodMonth ||
+            (g.data_criacao && (g.data_criacao.includes(periodMonth) || g.data_criacao.includes(`${periodMonth.slice(5, 7)}/${periodMonth.slice(0, 4)}`)))
+        return matchesSearch && matchesPeriod
+    })
 
     return (
         <div className="space-y-6">
@@ -630,8 +681,8 @@ function PremiumTissPage() {
 
             <Card>
                 <CardContent className="pt-6">
-                    <div className="flex gap-4">
-                        <div className="relative flex-1">
+                    <div className="flex flex-wrap gap-3">
+                        <div className="relative flex-1 min-w-[220px]">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                             <Input
                                 placeholder="Buscar por paciente, número ou operadora..."
@@ -640,13 +691,21 @@ function PremiumTissPage() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <Button variant="outline" size="sm">
-                            <Calendar className="w-4 h-4 mr-1.5" />
-                            Período
-                        </Button>
-                        <Button variant="outline" size="sm">
+                        <Input
+                            type="month"
+                            aria-label="Filtrar por mês"
+                            value={periodMonth}
+                            onChange={(e) => setPeriodMonth(e.target.value)}
+                            className="w-44 h-9 text-xs"
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => exportTissGuidesCsv(filteredGuias.filter((g) => tab === 'all' || g.status === tab))}
+                        >
                             <Download className="w-4 h-4 mr-1.5" />
-                            Exportar
+                            Exportar CSV
                         </Button>
                     </div>
                 </CardContent>
