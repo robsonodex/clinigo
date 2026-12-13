@@ -1198,14 +1198,26 @@ export default function DevicesSettingsPage() {
                                 <Label className="text-xs font-semibold">Profissional *</Label>
                                 <Select value={newStaffUserId} onValueChange={setNewStaffUserId}>
                                     <SelectTrigger className="min-h-[44px]">
-                                        <SelectValue placeholder="Selecione o profissional..." />
+                                        <SelectValue
+                                            placeholder={
+                                                staffUsers.length === 0
+                                                    ? 'Nenhum profissional ativo encontrado'
+                                                    : 'Selecione o profissional...'
+                                            }
+                                        />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        {staffUsers.map((u) => (
-                                            <SelectItem key={u.id} value={u.id}>
-                                                {u.full_name} ({ROLE_LABELS[u.role] || u.role})
-                                            </SelectItem>
-                                        ))}
+                                    <SelectContent className="z-[100] max-h-64">
+                                        {staffUsers.length === 0 ? (
+                                            <div className="px-3 py-2.5 text-xs text-muted-foreground">
+                                                Nenhum profissional ativo encontrado nesta clínica.
+                                            </div>
+                                        ) : (
+                                            staffUsers.map((u) => (
+                                                <SelectItem key={u.id} value={u.id}>
+                                                    {u.full_name} ({ROLE_LABELS[u.role] || u.role})
+                                                </SelectItem>
+                                            ))
+                                        )}
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -1233,7 +1245,7 @@ export default function DevicesSettingsPage() {
                                     <SelectTrigger className="min-h-[44px]">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent>
+                                    <SelectContent className="z-[100]">
                                         <SelectItem value="desktop">Computador / Notebook</SelectItem>
                                         <SelectItem value="mobile">Celular (Smartphone)</SelectItem>
                                         <SelectItem value="tablet">Tablet</SelectItem>

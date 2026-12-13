@@ -35,12 +35,21 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single()
 
-        if (!currentUser?.clinic_id) {
+        const headerClinicId = request.headers.get('x-clinic-id')
+        const isImpersonation = request.headers.get('x-impersonation-active') === 'true'
+        const effectiveClinicId =
+            isImpersonation && headerClinicId ? headerClinicId : currentUser?.clinic_id
+        const effectiveRole =
+            isImpersonation && request.headers.get('x-user-role')
+                ? String(request.headers.get('x-user-role'))
+                : currentUser?.role
+
+        if (!effectiveClinicId) {
             return NextResponse.json({ error: 'Clínica não vinculada' }, { status: 403 })
         }
 
-        const isAdmin = currentUser.role === 'CLINIC_ADMIN' || currentUser.role === 'SUPER_ADMIN'
-        const isOperationalStaff = ['DOCTOR', 'RECEPTIONIST', 'STAFF', 'NURSE'].includes(currentUser.role)
+        const isAdmin = effectiveRole === 'CLINIC_ADMIN' || effectiveRole === 'SUPER_ADMIN'
+        const isOperationalStaff = ['DOCTOR', 'RECEPTIONIST'].includes(effectiveRole || '')
 
         if (!isAdmin && !isOperationalStaff) {
             return NextResponse.json({ devices: [], staff_devices: [] }, { status: 200 })
@@ -51,7 +60,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             const { data: kioskDevices, error: kioskError } = await (adminDb as any)
                 .from('clinic_devices')
                 .select('id, room_label, status')
-                .eq('clinic_id', currentUser.clinic_id)
+                .eq('clinic_id', effectiveClinicId)
                 .eq('device_scope', 'kiosk')
                 .eq('status', 'active')
                 .order('room_label', { ascending: true })
@@ -89,20 +98,24 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
                     created_at,
                     device_token
                 `)
-                .eq('clinic_id', currentUser.clinic_id)
+                .eq('clinic_id', effectiveClinicId)
                 .order('created_at', { ascending: false }),
             (adminDb as any)
                 .from('clinics')
                 .select('checkin_settings')
-                .eq('id', currentUser.clinic_id)
+                .eq('id', effectiveClinicId)
                 .maybeSingle(),
             (adminDb as any)
                 .from('users')
                 .select('id, full_name, email, role, is_active')
-                .eq('clinic_id', currentUser.clinic_id)
-                .in('role', ['DOCTOR', 'CLINIC_ADMIN', 'RECEPTIONIST', 'NURSE', 'STAFF'])
+                .eq('clinic_id', effectiveClinicId)
+                .in('role', ['DOCTOR', 'CLINIC_ADMIN', 'RECEPTIONIST'])
                 .order('full_name', { ascending: true }),
         ])
+
+        if (staffUsersRes.error) {
+            console.error('[Clinic Devices] Erro ao listar profissionais da clínica:', staffUsersRes.error)
+        }
 
         if (devicesRes.error) {
             console.error('[Clinic Devices] Erro ao listar dispositivos:', devicesRes.error)
@@ -210,12 +223,21 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single()
 
-        if (!currentUser?.clinic_id) {
+        const headerClinicId = request.headers.get('x-clinic-id')
+        const isImpersonation = request.headers.get('x-impersonation-active') === 'true'
+        const effectiveClinicId =
+            isImpersonation && headerClinicId ? headerClinicId : currentUser?.clinic_id
+        const effectiveRole =
+            isImpersonation && request.headers.get('x-user-role')
+                ? String(request.headers.get('x-user-role'))
+                : currentUser?.role
+
+        if (!effectiveClinicId) {
             return NextResponse.json({ error: 'Clínica não vinculada' }, { status: 403 })
         }
 
         const allowedRoles = ['CLINIC_ADMIN', 'SUPER_ADMIN']
-        if (!allowedRoles.includes(currentUser.role)) {
+        if (!allowedRoles.includes(effectiveRole || '')) {
             return NextResponse.json({ error: 'Acesso restrito a administradores da clínica' }, { status: 403 })
         }
 
@@ -248,7 +270,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 .from('users')
                 .select('id, full_name, clinic_id, role')
                 .eq('id', assignedUserId)
-                .eq('clinic_id', currentUser.clinic_id)
+                .eq('clinic_id', effectiveClinicId)
                 .maybeSingle()
 
             if (!targetUser) {
@@ -266,7 +288,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             const { data: newDevice, error } = await (adminDb as any)
                 .from('clinic_devices')
                 .insert({
-                    clinic_id: currentUser.clinic_id,
+                    clinic_id: effectiveClinicId,
                     room_label: deviceLabel,
                     device_token: placeholderToken,
                     status: 'pending_activation',
@@ -317,7 +339,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const { data: newDevice, error } = await (adminDb as any)
             .from('clinic_devices')
             .insert({
-                clinic_id: currentUser.clinic_id,
+                clinic_id: effectiveClinicId,
                 room_label: roomLabel,
                 device_token: deviceToken,
                 status: 'active',

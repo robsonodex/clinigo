@@ -574,6 +574,8 @@ import { ClinicLogoModal } from '@/components/sidebar/clinic-logo-modal'
 import { getHelpAnchorForMenuHref } from '@/lib/help/help-access'
 import { HelpCircle } from 'lucide-react'
 
+const prefetchedSidebarRoutes = new Set<string>()
+
 function NavItemComponent({
     item,
     isActive,
@@ -592,6 +594,14 @@ function NavItemComponent({
     onHoverItem?: (tooltip: HoveredNavTooltip | null) => void
 }) {
     const pathname = usePathname()
+    const router = useRouter()
+    const prefetchOnIntent = (href: string) => {
+        if (!href || href === pathname || prefetchedSidebarRoutes.has(href)) return
+        prefetchedSidebarRoutes.add(href)
+        try {
+            router.prefetch(href)
+        } catch { /* ignore */ }
+    }
     const hasChildren = Boolean(item.children && item.children.length > 0)
     const hasActiveChild = Boolean(
         item.children?.some((child) => pathname === child.href || pathname.startsWith(`${child.href}/`))
@@ -731,6 +741,7 @@ function NavItemComponent({
                                             aria-label={child.title}
                                             title={isMobile ? child.title : undefined}
                                             onMouseEnter={(e) => {
+                                                prefetchOnIntent(child.href)
                                                 if (isMobile || !onHoverItem) return
                                                 const rect = e.currentTarget.getBoundingClientRect()
                                                 onHoverItem({
@@ -739,6 +750,8 @@ function NavItemComponent({
                                                     left: rect.right + 12,
                                                 })
                                             }}
+                                            onFocus={() => prefetchOnIntent(child.href)}
+                                            onTouchStart={() => prefetchOnIntent(child.href)}
                                             onMouseLeave={() => onHoverItem?.(null)}
                                             onClick={() => onHoverItem?.(null)}
                                             className="flex items-center gap-2 flex-1 min-w-0 px-2 py-1.5 text-[13px] font-medium"
@@ -829,6 +842,7 @@ function NavItemComponent({
                 aria-label={item.title}
                 title={isMobile ? item.title : undefined}
                 onMouseEnter={(e) => {
+                    if (!isLocked) prefetchOnIntent(item.href)
                     if (isMobile || !onHoverItem) return
                     const rect = e.currentTarget.getBoundingClientRect()
                     onHoverItem({
@@ -838,6 +852,8 @@ function NavItemComponent({
                         left: rect.right + 12,
                     })
                 }}
+                onFocus={() => { if (!isLocked) prefetchOnIntent(item.href) }}
+                onTouchStart={() => { if (!isLocked) prefetchOnIntent(item.href) }}
                 onMouseLeave={() => onHoverItem?.(null)}
                 onClick={() => onHoverItem?.(null)}
                 className="flex items-center gap-2.5 flex-1 min-w-0 px-2.5 py-2 text-sm font-medium"

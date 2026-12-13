@@ -36,12 +36,21 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
             .eq('id', user.id)
             .single()
 
-        if (!currentUser?.clinic_id) {
+        const headerClinicId = request.headers.get('x-clinic-id')
+        const isImpersonation = request.headers.get('x-impersonation-active') === 'true'
+        const effectiveClinicId =
+            isImpersonation && headerClinicId ? headerClinicId : currentUser?.clinic_id
+        const effectiveRole =
+            isImpersonation && request.headers.get('x-user-role')
+                ? String(request.headers.get('x-user-role'))
+                : currentUser?.role
+
+        if (!effectiveClinicId) {
             return NextResponse.json({ error: 'Clínica não vinculada' }, { status: 403 })
         }
 
         const allowedRoles = ['CLINIC_ADMIN', 'SUPER_ADMIN']
-        if (!allowedRoles.includes(currentUser.role)) {
+        if (!allowedRoles.includes(effectiveRole || '')) {
             return NextResponse.json({ error: 'Acesso restrito a administradores da clínica' }, { status: 403 })
         }
 
@@ -52,7 +61,7 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
             .from('clinic_devices')
             .select('id, clinic_id, status, device_scope, room_label, assigned_user_id')
             .eq('id', deviceId)
-            .eq('clinic_id', currentUser.clinic_id)
+            .eq('clinic_id', effectiveClinicId)
             .single()
 
         if (fetchError || !existingDevice) {
@@ -119,7 +128,7 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
             .from('clinic_devices')
             .update(updates)
             .eq('id', deviceId)
-            .eq('clinic_id', currentUser.clinic_id)
+            .eq('clinic_id', effectiveClinicId)
             .select('id, room_label, status, device_scope, assigned_user_id, device_platform, emergency_bypass_until, last_seen_at, created_at')
             .single()
 
@@ -175,12 +184,21 @@ export const DELETE = withAxiom(async (request: AxiomRequest, { params }: { para
             .eq('id', user.id)
             .single()
 
-        if (!currentUser?.clinic_id) {
+        const headerClinicId = request.headers.get('x-clinic-id')
+        const isImpersonation = request.headers.get('x-impersonation-active') === 'true'
+        const effectiveClinicId =
+            isImpersonation && headerClinicId ? headerClinicId : currentUser?.clinic_id
+        const effectiveRole =
+            isImpersonation && request.headers.get('x-user-role')
+                ? String(request.headers.get('x-user-role'))
+                : currentUser?.role
+
+        if (!effectiveClinicId) {
             return NextResponse.json({ error: 'Clínica não vinculada' }, { status: 403 })
         }
 
         const allowedRoles = ['CLINIC_ADMIN', 'SUPER_ADMIN']
-        if (!allowedRoles.includes(currentUser.role)) {
+        if (!allowedRoles.includes(effectiveRole || '')) {
             return NextResponse.json({ error: 'Acesso restrito a administradores da clínica' }, { status: 403 })
         }
 
@@ -188,7 +206,7 @@ export const DELETE = withAxiom(async (request: AxiomRequest, { params }: { para
             .from('clinic_devices')
             .delete()
             .eq('id', deviceId)
-            .eq('clinic_id', currentUser.clinic_id)
+            .eq('clinic_id', effectiveClinicId)
 
         if (error) {
             console.error('[Clinic Devices DELETE] Erro:', error)

@@ -24,14 +24,19 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single()
 
-        if (!currentUser?.clinic_id) {
+        const headerClinicId = request.headers.get('x-clinic-id')
+        const isImpersonation = request.headers.get('x-impersonation-active') === 'true'
+        const effectiveClinicId =
+            isImpersonation && headerClinicId ? headerClinicId : currentUser?.clinic_id
+
+        if (!effectiveClinicId) {
             return NextResponse.json({ error: 'Clínica não vinculada' }, { status: 403 })
         }
 
         const { data: clinic } = await (adminDb as any)
             .from('clinics')
             .select('checkin_settings')
-            .eq('id', currentUser.clinic_id)
+            .eq('id', effectiveClinicId)
             .maybeSingle()
 
         return NextResponse.json({
@@ -59,11 +64,20 @@ export const PATCH = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single()
 
-        if (!currentUser?.clinic_id) {
+        const headerClinicId = request.headers.get('x-clinic-id')
+        const isImpersonation = request.headers.get('x-impersonation-active') === 'true'
+        const effectiveClinicId =
+            isImpersonation && headerClinicId ? headerClinicId : currentUser?.clinic_id
+        const effectiveRole =
+            isImpersonation && request.headers.get('x-user-role')
+                ? String(request.headers.get('x-user-role'))
+                : currentUser?.role
+
+        if (!effectiveClinicId) {
             return NextResponse.json({ error: 'Clínica não vinculada' }, { status: 403 })
         }
 
-        if (currentUser.role !== 'CLINIC_ADMIN' && currentUser.role !== 'SUPER_ADMIN') {
+        if (effectiveRole !== 'CLINIC_ADMIN' && effectiveRole !== 'SUPER_ADMIN') {
             return NextResponse.json({ error: 'Acesso restrito a administradores da clínica' }, { status: 403 })
         }
 
@@ -72,7 +86,7 @@ export const PATCH = withAxiom(async (request: AxiomRequest) => {
         const { data: clinic } = await (adminDb as any)
             .from('clinics')
             .select('checkin_settings')
-            .eq('id', currentUser.clinic_id)
+            .eq('id', effectiveClinicId)
             .single()
 
         const currentSettings =
@@ -93,7 +107,7 @@ export const PATCH = withAxiom(async (request: AxiomRequest) => {
         const { error: updateError } = await (adminDb as any)
             .from('clinics')
             .update({ checkin_settings: currentSettings })
-            .eq('id', currentUser.clinic_id)
+            .eq('id', effectiveClinicId)
 
         if (updateError) {
             console.error('[Clinic Devices Settings] Erro ao salvar política:', updateError)
