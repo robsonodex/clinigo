@@ -3,6 +3,7 @@ import { type NextRequest } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { handleApiError, ValidationError } from '@/lib/utils/errors'
 import { successResponse } from '@/lib/utils/responses'
+import { notifyTherapistPatientArrived } from '@/lib/realtime/patient-arrival'
 
 export const runtime = 'nodejs'
 
@@ -158,6 +159,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 updated_at: new Date().toISOString()
             })
             .eq('id', appointment_id)
+
+        await notifyTherapistPatientArrived({
+            appointmentId: appointment_id,
+            clinicId: clinic_id,
+            checkinSource: 'facial_reception',
+            adminDb: supabase,
+        })
 
         return successResponse({
             message: 'Check-in facial confirmado! Paciente na fila.',

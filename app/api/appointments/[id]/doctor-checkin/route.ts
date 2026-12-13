@@ -2,6 +2,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { resolveDoctorRepasseValue } from '@/lib/services/repasse-calculator';
+import { verifyAuthorizedStaffDevice } from '@/lib/auth/staff-device-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,6 +91,23 @@ export const POST = withAxiom(async (request: AxiomRequest, context: { params: P
       return NextResponse.json({
         success: false,
         error: 'Você só pode confirmar presença para seus próprios agendamentos'
+      }, { status: 403 });
+    }
+
+    // 4.1 Política opcional da clínica: exigir aparelho autorizado para check-in do profissional
+    const deviceCheck = await verifyAuthorizedStaffDevice({
+      adminDb: supabaseAdmin,
+      request,
+      clinicId: effectiveClinicId,
+      userId: user.id,
+      userRole: currentUser?.role || 'DOCTOR',
+      requirement: 'checkin',
+    });
+    if (!deviceCheck.allowed) {
+      return NextResponse.json({
+        success: false,
+        code: 'UNAUTHORIZED_DEVICE',
+        error: deviceCheck.errorMessage || 'Este aparelho não está autorizado pela clínica para confirmar presença.',
       }, { status: 403 });
     }
 

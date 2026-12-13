@@ -7,6 +7,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  */
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { notifyTherapistPatientArrived } from '@/lib/realtime/patient-arrival'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
@@ -157,6 +158,12 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 } as any)
                 .eq('id', appointmentId)
 
+            await notifyTherapistPatientArrived({
+                appointmentId,
+                clinicId: userProfile.clinic_id,
+                checkinSource: 'qr',
+            })
+
             const patient = (directAppointment as any).patients
             const doctor = (directAppointment as any).doctors
 
@@ -234,6 +241,12 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 checked_in_at: now
             })
             .eq('id', qrData.appointment_id)
+
+        await notifyTherapistPatientArrived({
+            appointmentId: qrData.appointment_id,
+            clinicId: userProfile.clinic_id,
+            checkinSource: 'qr',
+        })
 
         // Get patient and appointment info for response
         const appointment = qrData.appointments

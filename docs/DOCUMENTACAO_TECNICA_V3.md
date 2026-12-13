@@ -4885,3 +4885,48 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
   - **Acesso Silencioso 1-Clique Multi-Perfil**: removida a exigência de 10 caracteres de motivo; modal do Master Hub permite entrar em 1 clique como Admin ou escolher qualquer usuário/perfil real da clínica (Admin, Recepção, Profissional, Financeiro, Somente Leitura) sem derrubar `active_sessions`, sem gravar em `audit_logs` visíveis pela clínica e sem alterar bloqueios de clínicas encerradas.
   - **Espelho Real + Dock Flutuante Discreto**: `middleware.ts`, `/api/profile` e `AuthProvider` espelham fielmente `clinic_id`, `role`, `id` e `full_name` do perfil escolhido (preservando abas do `/system-master-hub` como `SUPER_ADMIN`); substituída a barra laranja fixa do topo por um Dock Flutuante discreto no canto inferior direito com **Troca de Perfil Ao Vivo (Hot-Switch)** e **Modo Invisível (minimizar para ícone de 36px)**.
   - **Blindagem de `signOut` e Broadcast durante Impersonation (26/11/2026)**: corrigido `AuthProvider.signOut()` e `SystemRefreshListener` para que clicar em "Sair" no topo/menu lateral da clínica (ou receber broadcast de bloqueio) durante impersonation encerre apenas o espelho e devolva ao `/system-master-hub` sem destruir o login real do Super Admin, além de tratamento seguro de resposta não-JSON/sessão expirada no modal do Master Hub.
+
+
+---
+
+### Aparelhos Autorizados da Equipe (Controle Antifraude), Correção de Dispositivos Pareados e Alerta Visual em Tempo Real de Chegada do Paciente (13/12/2026)
+
+- **Escopo**:
+  - **Migração PostgreSQL Hetzner (Self-Hosted)**: `supabase/migrations/20261213143000_staff_authorized_devices.sql` (expansão aditiva e retrocompatível da tabela `public.clinic_devices` para suportar `device_scope` `'kiosk' | 'staff_device'`, `assigned_user_id`, `device_platform`, `user_agent_label`, `activation_code_hash`, `activation_expires_at`, `activated_at`, `emergency_bypass_until` e status `pending_activation`).
+  - **Bloco A — Motor de Autorização, Correção de Bugs e Travas Opcionais**:
+    - `lib/auth/staff-device-auth.ts` (assinatura HMAC-SHA256 de cookie `HttpOnly` `clinigo_authorized_device` com `timingSafeEqual`, TTL 365 dias, códigos de ativação SHA-256 com TTL 15 min, políticas opcionais em `clinics.checkin_settings` com defaults seguros `false`/`false`/`true`, contingência 24h e `verifyAuthorizedStaffDevice`).
+    - `app/api/clinic-devices/route.ts`, `app/api/clinic-devices/[id]/route.ts`, `app/api/clinic-devices/settings/route.ts`, `app/api/clinic-devices/activate/route.ts`, `app/api/clinic-devices/status/route.ts`.
+    - `app/api/reception/pin-login/route.ts` (removido autoprovisionamento silencioso do PIN fraco `1234`, exigindo PIN configurado explicitamente pelo administrador).
+    - `app/api/checkin/start/route.ts`, `app/api/appointments/[id]/doctor-checkin/route.ts`, `app/api/appointments/[id]/start/route.ts` (validação server-side `UNAUTHORIZED_DEVICE` HTTP `403` somente quando a clínica ativa o interruptor correspondente).
+    - `app/dashboard/(clinic)/configuracoes/dispositivos/page.tsx` (painel unificado em 2 abas: **Aparelhos Autorizados da Equipe** e **Terminais de Sala / Quiosque**, card de Políticas de Segurança e Notificação, modal de QR Code e link único de ativação, contingência 24h, revogação instantânea e `AlertDialog` para exclusão).
+    - `app/dashboard/perfil/autorizar-dispositivo/[code]/page.tsx`, `app/dashboard/perfil/components/devices-tab.tsx` (substituído stub `"Em desenvolvimento"` por lista real de aparelhos autorizados do usuário), `components/appointments/DoctorCheckinButton.tsx`.
+  - **Bloco B — Alerta Visual e Sonoro em Tempo Real de Chegada do Paciente**:
+    - `lib/realtime/patient-arrival.ts` (emissor não bloqueante em Supabase Realtime Broadcast no canal isolado `therapist-arrivals:${clinicId}:${doctorUserId}`, evento `patient_arrived`, respeitando `patient_arrival_alerts_enabled`).
+    - `app/api/reception/checkin/[id]/route.ts`, `app/api/reception/checkin-qr/route.ts` (ambos os fluxos direto e tabela QR), `app/api/checkin/face-confirm/route.ts`, `app/api/checkin/[token]/confirm/route.ts` (exceto quando `surface === 'staff_webcam'`), `app/api/reception/walk-in/route.ts`.
+    - `components/notifications/PatientArrivalPopup.tsx` (alerta editorial flutuante não bloqueante montado em `components/layout/dashboard-layout.tsx`, com temporizador de espera ao vivo, fila paginada para múltiplas chegadas, botão 1 clique **Iniciar Atendimento**, **Ciente**, **Minimizar**, **Silenciar som** salvo em `localStorage` com tom suave Web Audio API e suporte a notificação nativa com aba oculta).
+  - **Ajuda Integrada e Testes**: `lib/help/knowledge-base.ts`, `__tests__/security/staff-authorized-device.test.ts`.
+- **Alterações Realizadas**:
+  - **Correção de Bug Real em `GET /api/clinic-devices`**: profissionais (`DOCTOR`, `RECEPTIONIST`, `STAFF`, `NURSE`) passaram a receber os terminais ativos (`id`, `room_label`, `status`, sem expor `device_token`), restaurando o fluxo "Dispositivo da Sala / Recepção" no modal de check-in do terapeuta.
+  - **Zero Impacto para Clínicas Existentes**: `require_authorized_device_for_checkin` e `require_authorized_device_for_start` iniciam como `false`; administradores nunca ficam bloqueados; falhas de rede no Broadcast nunca interrompem check-ins.
+  - **Script Reverso (DOWN — Rollback de Banco)**:
+    ```sql
+    BEGIN;
+    DROP INDEX IF EXISTS public.clinic_devices_activation_code_hash_uidx;
+    DROP INDEX IF EXISTS public.clinic_devices_scope_assigned_idx;
+    ALTER TABLE public.clinic_devices DROP CONSTRAINT IF EXISTS clinic_devices_scope_check;
+    DELETE FROM public.clinic_devices WHERE device_scope = 'staff_device';
+    ALTER TABLE public.clinic_devices
+      DROP COLUMN IF EXISTS emergency_bypass_until,
+      DROP COLUMN IF EXISTS activated_at,
+      DROP COLUMN IF EXISTS activation_expires_at,
+      DROP COLUMN IF EXISTS activation_code_hash,
+      DROP COLUMN IF EXISTS user_agent_label,
+      DROP COLUMN IF EXISTS device_platform,
+      DROP COLUMN IF EXISTS assigned_user_id,
+      DROP COLUMN IF EXISTS device_scope;
+    ALTER TABLE public.clinic_devices DROP CONSTRAINT IF EXISTS clinic_devices_status_check;
+    ALTER TABLE public.clinic_devices
+      ADD CONSTRAINT clinic_devices_status_check CHECK (status = ANY (ARRAY['active'::text, 'revoked'::text]));
+    COMMIT;
+    NOTIFY pgrst, 'reload schema';
+    ```

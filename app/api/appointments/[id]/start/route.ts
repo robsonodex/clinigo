@@ -5,6 +5,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { decryptFaceDescriptor, calculateFaceDistance } from '@/lib/utils/face-encryption'
+import { verifyAuthorizedStaffDevice } from '@/lib/auth/staff-device-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -71,6 +72,30 @@ export const POST = withAxiom(async (request: AxiomRequest, context: { params: P
 
         const checkinSettings = clinicData?.checkin_settings || {}
         const requireTherapistBiometric = Boolean(checkinSettings.require_therapist_biometric_on_start)
+
+        // 3.1 Política opcional da clínica: exigir aparelho autorizado para iniciar atendimento
+        const deviceCheck = await verifyAuthorizedStaffDevice({
+            adminDb,
+            request,
+            clinicId: currentUser.clinic_id,
+            userId: user.id,
+            userRole: currentUser.role,
+            requirement: 'start',
+            checkinSettings,
+        })
+
+        if (!deviceCheck.allowed) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    code: 'UNAUTHORIZED_DEVICE',
+                    error:
+                        deviceCheck.errorMessage ||
+                        'Este aparelho não está autorizado pela clínica para iniciar atendimentos.',
+                },
+                { status: 403 }
+            )
+        }
 
         let body: any = {}
         try {

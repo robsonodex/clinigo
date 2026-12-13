@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { decryptFaceDescriptor, calculateFaceDistance } from '@/lib/utils/face-encryption'
 import { sendRealtimeBroadcast } from '@/lib/realtime/broadcast'
+import { notifyTherapistPatientArrived } from '@/lib/realtime/patient-arrival'
 
 export const dynamic = 'force-dynamic'
 
@@ -238,6 +239,16 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
                 person_type: bestMatch.person_type,
             }
         )
+
+        // 7.1 Notificar o profissional responsável apenas quando o check-in não foi feito por ele próprio
+        if (effectiveSurface !== 'staff_webcam') {
+            await notifyTherapistPatientArrived({
+                appointmentId: tokenRecord.appointment_id,
+                clinicId: tokenRecord.clinic_id,
+                checkinSource: 'kiosk',
+                adminDb,
+            })
+        }
 
         return NextResponse.json({
             success: true,

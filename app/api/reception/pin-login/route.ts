@@ -63,31 +63,18 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         let matchedPinRecord: any = null
 
         // 3. Comparar o PIN fornecido contra os hashes bcrypt cadastrados
-        if (pins && pins.length > 0) {
-            for (const record of pins) {
-                const isMatch = await bcrypt.compare(trimmedPin, record.pin_hash)
-                if (isMatch) {
-                    matchedPinRecord = record
-                    break
-                }
-            }
-        } else if (clinicId) {
-            // Se a clínica ainda não possui PIN cadastrado, provisionar PIN padrão inicial '1234'
-            const defaultInitialPin = '1234'
-            if (trimmedPin === defaultInitialPin) {
-                const hashed = await bcrypt.hash(defaultInitialPin, 10)
-                const { data: createdPin } = await (adminDb as any)
-                    .from('reception_pins')
-                    .insert({
-                        clinic_id: clinicId,
-                        pin_hash: hashed,
-                        label: 'Recepção - PIN Padrão',
-                        status: 'active',
-                    })
-                    .select()
-                    .single()
+        if (!pins || pins.length === 0) {
+            return NextResponse.json({
+                success: false,
+                error: 'Nenhum PIN de recepção configurado para esta clínica. Peça ao administrador para configurar em Configurações > Dispositivos Pareados.'
+            }, { status: 403 })
+        }
 
-                matchedPinRecord = createdPin
+        for (const record of pins) {
+            const isMatch = await bcrypt.compare(trimmedPin, record.pin_hash)
+            if (isMatch) {
+                matchedPinRecord = record
+                break
             }
         }
 

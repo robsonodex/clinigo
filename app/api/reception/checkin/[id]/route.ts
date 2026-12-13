@@ -1,6 +1,7 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { notifyTherapistPatientArrived } from '@/lib/realtime/patient-arrival'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,6 +49,13 @@ export const POST = withAxiom(async (request: AxiomRequest, context: { params: P
             console.error('Error checking in:', error)
             return NextResponse.json({ error: error.message }, { status: 500 })
         }
+
+        await notifyTherapistPatientArrived({
+            appointmentId,
+            clinicId: appointment?.clinic_id,
+            checkinSource: 'reception',
+            notes: notes || null,
+        })
 
         return NextResponse.json({
             success: true,

@@ -5,6 +5,7 @@ import { Sidebar } from './sidebar'
 import { Header } from './header'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { ChatNotificationPopup } from '@/components/chat/ChatNotificationPopup'
+import { PatientArrivalPopup } from '@/components/notifications/PatientArrivalPopup'
 
 interface DashboardLayoutProps {
     children: React.ReactNode
@@ -125,6 +126,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                     </div>
                 </main>
             </div>
+
+            {/* Real-time Patient Arrival Alert for Therapists */}
+            <PatientArrivalPopup />
 
             {/* Chat Internal Notification Popup */}
             <ChatNotificationPopup />

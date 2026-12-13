@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import crypto from 'crypto'
 import { sendWhatsApp } from '@/lib/notifications'
+import { verifyAuthorizedStaffDevice } from '@/lib/auth/staff-device-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -164,12 +165,35 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         // 2.1 SUPERFÍCIE: STAFF_WEBCAM (Webcam da própria terapeuta)
         // -------------------------------------------------------------------------
         if (surface === 'staff_webcam') {
+            const deviceCheck = await verifyAuthorizedStaffDevice({
+                adminDb,
+                request,
+                clinicId: currentUser.clinic_id,
+                userId: user.id,
+                userRole: currentUser.role,
+                requirement: 'checkin',
+                checkinSettings,
+            })
+
+            if (!deviceCheck.allowed) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        code: 'UNAUTHORIZED_DEVICE',
+                        error:
+                            deviceCheck.errorMessage ||
+                            'Este aparelho não está autorizado pela clínica para realizar check-in facial.',
+                    },
+                    { status: 403 }
+                )
+            }
+
             const { data: tokenRecord, error: tokenError } = await (adminDb as any)
                 .from('checkin_capture_tokens')
                 .insert({
                     token: captureToken,
                     clinic_id: currentUser.clinic_id,
-                    device_id: null,
+                    device_id: deviceCheck.deviceId || null,
                     appointment_id: appointment.id,
                     patient_id: appointment.patient_id,
                     created_by: user.id,

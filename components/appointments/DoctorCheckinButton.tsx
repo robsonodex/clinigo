@@ -119,6 +119,7 @@ export function DoctorCheckinButton({
   const [openStaffWebcamModal, setOpenStaffWebcamModal] = useState(false);
   const [openTherapistBioModal, setOpenTherapistBioModal] = useState(false);
   const [isSendingMobileLink, setIsSendingMobileLink] = useState(false);
+  const [deviceAuthError, setDeviceAuthError] = useState<string | null>(null);
 
   const router = useRouter();
 
@@ -178,16 +179,30 @@ export function DoctorCheckinButton({
     return { patientId: resolvedPatientId, clinicId: resolvedClinicId };
   }, [appointmentId, resolvedPatientId, resolvedClinicId]);
 
-  // Carregar dispositivos pareados da clínica
+  // Carregar dispositivos pareados da clínica e verificar política de aparelho autorizado
   const loadDevices = useCallback(async () => {
     try {
-      const res = await fetch('/api/clinic-devices');
-      if (res.ok) {
-        const data = await res.json();
+      const [devRes, statusRes] = await Promise.all([
+        fetch('/api/clinic-devices'),
+        fetch('/api/clinic-devices/status').catch(() => null),
+      ]);
+      if (devRes.ok) {
+        const data = await devRes.json();
         const activeDevs = (data.devices || []).filter((d: any) => d.status === 'active');
         setDevices(activeDevs);
         if (activeDevs.length > 0 && !selectedDeviceId) {
           setSelectedDeviceId(activeDevs[0].id);
+        }
+      }
+      if (statusRes && statusRes.ok) {
+        const st = await statusRes.json();
+        if (st.checkin_allowed === false) {
+          setDeviceAuthError(
+            st.checkin_error ||
+              'Este aparelho não está autorizado pela clínica para check-in facial. Solicite o link de autorização ao administrador.'
+          );
+        } else {
+          setDeviceAuthError(null);
         }
       }
     } catch (err) {
@@ -416,11 +431,19 @@ export function DoctorCheckinButton({
                 </div>
               )}
 
+              {/* Alerta de política de aparelho autorizado */}
+              {deviceAuthError && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>{deviceAuthError}</span>
+                </div>
+              )}
+
               {/* V4: Seletor de Superfície de Captura Biometrica */}
               {!showManualReasonForm ? (
                 <div className="space-y-3">
                   <CheckinSurfacePicker
-                    enabledSurfaces={['staff_webcam', 'kiosk', 'patient_mobile']}
+                    enabledSurfaces={deviceAuthError ? ['kiosk', 'patient_mobile'] : ['staff_webcam', 'kiosk', 'patient_mobile']}
                     patientMobileEnabled={true}
                     disabled={loading || isSendingToTablet || isSendingMobileLink}
                     manualBlocked={userRole === 'DOCTOR' && !isManualUnlocked}

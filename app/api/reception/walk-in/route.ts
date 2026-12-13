@@ -6,6 +6,7 @@ import { log } from '@/lib/logger'
 import { walkInPatientSchema } from '@/lib/validations/reception'
 import { withRateLimit } from '@/lib/rate-limit'
 import { generateQRToken, generateWhatsAppShareUrl, generateCheckinUrl } from '@/lib/utils/qr-code'
+import { notifyTherapistPatientArrived } from '@/lib/realtime/patient-arrival'
 
 export const dynamic = 'force-dynamic'
 
@@ -74,6 +75,16 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             patient_id,
             urgency_level: urgency_level || 'normal',
             doctor_id
+        })
+
+        await notifyTherapistPatientArrived({
+            walkInId: walkIn.id,
+            clinicId: user.clinic_id,
+            doctorId: doctor_id,
+            patientId: patient_id,
+            patientName: walkIn.patient?.full_name || 'Paciente (Encaixe)',
+            notes: reason || null,
+            checkinSource: 'walk_in',
         })
 
         // Generate QR Code data
