@@ -238,7 +238,7 @@ export async function confirmPaymentRequestAndDisableBanner(params: {
     // 3. Buscar estado atual da clínica para preservar dia de vencimento e regras de bloqueio definitivo
     const { data: currentClinic } = await adminSupabase
         .from('clinics')
-        .select('id, name, email, plan_type, subscription_due_date, addons, manual_unlock_only, block_type')
+        .select('id, name, email, owner_id, plan_type, subscription_due_date, addons, manual_unlock_only, block_type')
         .eq('id', claimed.clinic_id)
         .maybeSingle()
 
@@ -344,11 +344,43 @@ export async function confirmPaymentRequestAndDisableBanner(params: {
     try {
         const { notifyOwnerPaymentReceived } = await import('@/lib/services/notifications/owner-payment-notification')
         const [y, m, d] = nextDueDateYmd.split('-')
+        const amountReais = Number(claimed.amount || 0)
+        const amountCents = Math.round(amountReais * 100)
+
+        let adminName: string | undefined
+        try {
+            if (currentClinic?.owner_id) {
+                const { data: ownerUser } = await adminSupabase
+                    .from('users')
+                    .select('full_name')
+                    .eq('id', currentClinic.owner_id)
+                    .maybeSingle()
+                if (ownerUser?.full_name) {
+                    adminName = String(ownerUser.full_name).trim() || undefined
+                }
+            }
+            if (!adminName) {
+                const { data: adminUser } = await adminSupabase
+                    .from('users')
+                    .select('full_name')
+                    .eq('clinic_id', claimed.clinic_id)
+                    .eq('role', 'CLINIC_ADMIN')
+                    .limit(1)
+                    .maybeSingle()
+                if (adminUser?.full_name) {
+                    adminName = String(adminUser.full_name).trim() || undefined
+                }
+            }
+        } catch {
+            // Non-blocking
+        }
+
         await notifyOwnerPaymentReceived({
             clinicName,
             clinicId: claimed.clinic_id,
             adminEmail: clinicEmail || undefined,
-            amount: Number(claimed.amount || 0),
+            adminName,
+            amount: amountCents,
             planType,
             paymentMethod: 'BOLETO',
             transactionId,

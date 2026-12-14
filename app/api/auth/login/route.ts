@@ -69,6 +69,16 @@ function sanitizeLogField(value: string | null | undefined, fallback = 'desconhe
     return cleaned || fallback
 }
 
+function maskEmailForLog(email: string): string {
+    const cleaned = sanitizeLogField(email, 'desconhecido')
+    const atIndex = cleaned.indexOf('@')
+    if (atIndex <= 0) return '***'
+    const local = cleaned.slice(0, atIndex)
+    const domain = cleaned.slice(atIndex + 1)
+    const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2)
+    return `${visible}***@${domain}`
+}
+
 export const dynamic = 'force-dynamic'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
@@ -91,6 +101,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const { email, password } = loginSchema.parse(body)
         const normalizedEmail = email.trim().toLowerCase()
         const isSuperAdminPrecheck = SUPER_ADMIN_EMAILS.includes(normalizedEmail)
+        const deviceInfo = request.headers.get('user-agent') || undefined
+        const ipAddress = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || undefined
+        const clientIp = sanitizeLogField((ipAddress || '').split(',')[0])
 
         // STEP 0: Verificar bloqueio definitivo ou agendado da clínica ANTES do login
         // (garante redirecionamento para /conta-bloqueada mesmo quando auth.users.banned_until estiver ativo)
@@ -167,8 +180,20 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 return buildDatabaseUnavailableResponse()
             }
 
-            if (error.code !== 'invalid_credentials' && error.status !== 400) {
-                console.error('[LOGIN] Auth error:', error)
+            const errorCode = sanitizeLogField(error.code || String(error.status || 'auth_error'))
+            if (error.code === 'invalid_credentials') {
+                console.warn(
+                    `WARN [LOGIN] Senha ou e-mail incorretos | code=${errorCode} | email="${maskEmailForLog(normalizedEmail)}" | ip=${clientIp}`
+                )
+            } else if (error.status === 400) {
+                console.warn(
+                    `WARN [LOGIN] Falha de autenticacao | code=${errorCode} | reason="${sanitizeLogField(error.message)}" | email="${maskEmailForLog(normalizedEmail)}" | ip=${clientIp}`
+                )
+            } else {
+                console.error(
+                    `[LOGIN] Auth error | code=${errorCode} | email="${maskEmailForLog(normalizedEmail)}" | ip=${clientIp}:`,
+                    error
+                )
             }
             return NextResponse.json(
                 {
@@ -199,10 +224,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 { status: 500 }
             )
         }
-
-        const deviceInfo = request.headers.get('user-agent') || undefined
-        const ipAddress = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || undefined
-        const clientIp = sanitizeLogField((ipAddress || '').split(',')[0])
 
         // STEP 3.5: Check if clinic is active (unless Super Admin)
         const isSuperAdmin = SUPER_ADMIN_EMAILS.includes((data.user.email || '').toLowerCase())

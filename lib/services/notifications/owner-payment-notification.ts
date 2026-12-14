@@ -7,11 +7,29 @@ export interface OwnerPaymentNotificationParams {
     clinicId?: string
     adminEmail?: string
     adminName?: string
+    /** Valor em centavos (ex.: 44900 para R$ 449,00) */
     amount: number
     planType: string
     paymentMethod: 'BOLETO' | 'PIX' | 'CREDIT_CARD' | string
     transactionId: string
     dueDate?: string
+}
+
+/**
+ * Formata valor em centavos para moeda BRL padronizada (ex.: 44900 -> "R$ 449,00").
+ */
+export function formatOwnerPaymentAmount(amountCents: number): string {
+    if (!Number.isFinite(amountCents) || amountCents <= 0) {
+        return 'Identificado no Gateway'
+    }
+    return new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })
+        .format(amountCents / 100)
+        .replace(/\u00A0/g, ' ')
 }
 
 /**
@@ -32,7 +50,7 @@ export async function notifyOwnerPaymentReceived(params: OwnerPaymentNotificatio
     } = params
 
     const ownerEmail = process.env.OWNER_NOTIFICATION_EMAIL || process.env.SMTP_FROM_EMAIL || 'contato@clinigo.app'
-    const formattedAmount = amount > 0 ? `R$ ${(amount / 100).toFixed(2).replace('.', ',')}` : 'Identificado no Gateway'
+    const formattedAmount = formatOwnerPaymentAmount(amount)
     const formattedDate = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })
 
     logger.info({ clinicName, amount, paymentMethod, transactionId }, '[OWNER_NOTIF] Disparando alerta de pagamento ao proprietário')

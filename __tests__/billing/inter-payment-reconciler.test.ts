@@ -17,11 +17,19 @@ jest.mock('@/lib/services/email-payment', () => ({
     sendPaymentConfirmationEmail: jest.fn().mockResolvedValue(undefined),
 }))
 
-jest.mock('@/lib/services/notifications/owner-payment-notification', () => ({
-    notifyOwnerPaymentReceived: jest.fn().mockResolvedValue(undefined),
-}))
+jest.mock('@/lib/services/notifications/owner-payment-notification', () => {
+    const actual = jest.requireActual('@/lib/services/notifications/owner-payment-notification')
+    return {
+        ...actual,
+        notifyOwnerPaymentReceived: jest.fn().mockResolvedValue(undefined),
+    }
+})
 
 import { revalidateAndBroadcastClinicBanner } from '@/lib/utils/billing-banner-server'
+import {
+    formatOwnerPaymentAmount,
+    notifyOwnerPaymentReceived,
+} from '@/lib/services/notifications/owner-payment-notification'
 
 describe('Banco Inter — Normalização PEM de Variáveis de Ambiente', () => {
     it('converte \\n escapados (formato Coolify/Docker) em quebras de linha reais', () => {
@@ -103,6 +111,15 @@ describe('Banco Inter v3 — Status, Extração e Próximo Vencimento', () => {
 describe('Conciliação Atômica — Desligamento Automático do Banner e Idempotência', () => {
     beforeEach(() => {
         ;(revalidateAndBroadcastClinicBanner as jest.Mock).mockClear()
+        ;(notifyOwnerPaymentReceived as jest.Mock).mockClear()
+    })
+
+    it('formata valores em centavos no padrão BRL corretamente (44900 -> R$ 449,00)', () => {
+        expect(formatOwnerPaymentAmount(44900)).toBe('R$ 449,00')
+        expect(formatOwnerPaymentAmount(24900)).toBe('R$ 249,00')
+        expect(formatOwnerPaymentAmount(14900)).toBe('R$ 149,00')
+        expect(formatOwnerPaymentAmount(129000)).toBe('R$ 1.290,00')
+        expect(formatOwnerPaymentAmount(0)).toBe('Identificado no Gateway')
     })
 
     it('reconcilia pagamento, renova vencimento, desliga banner no Master Hub e dispara broadcast Realtime', async () => {
@@ -154,6 +171,7 @@ describe('Conciliação Atômica — Desligamento Automático do Banner e Idempo
                                         id: 'clinic-1',
                                         name: 'Clínica Exemplo',
                                         email: 'financeiro@clinica.example',
+                                        owner_id: 'owner-1',
                                         plan_type: 'PROFESSIONAL',
                                         subscription_due_date: '2026-12-14',
                                         addons: {
@@ -186,6 +204,18 @@ describe('Conciliação Atômica — Desligamento Automático do Banner e Idempo
                         },
                     }
                 }
+                if (table === 'users') {
+                    return {
+                        select: () => ({
+                            eq: () => ({
+                                maybeSingle: async () => ({
+                                    data: { full_name: 'Gestor Exemplo' },
+                                    error: null,
+                                }),
+                            }),
+                        }),
+                    }
+                }
                 if (table === 'payment_logs') {
                     return {
                         insert: async () => ({ error: null }),
@@ -213,6 +243,17 @@ describe('Conciliação Atômica — Desligamento Automático do Banner e Idempo
         expect(clinicUpdates[0].addons.billing_banner.mode).toBe('off')
         expect(clinicUpdates[0].is_active).toBe(true)
         expect(revalidateAndBroadcastClinicBanner).toHaveBeenCalledWith(mockDb, 'clinic-1')
+        expect(notifyOwnerPaymentReceived).toHaveBeenCalledWith(
+            expect.objectContaining({
+                clinicName: 'Clínica Exemplo',
+                clinicId: 'clinic-1',
+                adminName: 'Gestor Exemplo',
+                amount: 44900,
+                planType: 'PROFESSIONAL',
+                paymentMethod: 'BOLETO',
+                dueDate: '14/01/2027',
+            })
+        )
     })
 
     it('evita dupla conciliação quando o lock atômico retorna vazio (já processado)', async () => {
