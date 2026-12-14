@@ -5022,3 +5022,14 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
     WHERE id = '0c9ccb05-8530-4f8d-8d64-dd3eb6614e30';
     COMMIT;
     ```
+
+
+---
+
+### Refinamento Editorial do Cabeçalho e Barra de KPIs da Recepção (`app/dashboard/(clinic)/recepcao/page.tsx`) (14/12/2026)
+
+- **Escopo**: Global UI (`app/dashboard/(clinic)/recepcao/page.tsx`). Sem alterações em banco de dados, APIs, handlers ou fluxos de negócio.
+- **Alterações**:
+  - **Cabeçalho em linha única no desktop**: subtítulo condensado para `"Fila do dia, check-in e controle de atendimentos"` (eliminando quebra órfã `"de TV"`), espaçamento superior compactado (`pt-2 space-y-3.5`) e os 4 botões de ação alinhados em linha única horizontal (`Exibir Funções`, `Atualizar`, `Configurações` e CTA primário `+ Sem Agendamento` à direita), preservando `min-h-[44px]` e quebra fluida no mobile/PWA.
+  - **Barra de indicadores e Kanban elevados**: adicionado `whitespace-nowrap` e `min-w-0` nos 5 indicadores (`Aguardando`, `Em Atendimento`, `Atendidos`, `Ausentes`, `Aniversários`) impedindo a quebra de `"Em Atendimento"` em duas linhas e trazendo o Kanban de 3 colunas mais para cima da dobra.
+- **Como reverter**: `git revert 0cead047` (ponto anterior `ad0d6feb`; tag de rollback local na Hetzner `ghcr.io/robsonodex/clinigo:rollback-pre-0cead047`).
