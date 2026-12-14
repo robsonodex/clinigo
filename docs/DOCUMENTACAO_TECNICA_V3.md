@@ -4953,3 +4953,24 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
     DROP FUNCTION IF EXISTS public.trigger_inter_payment_reconciler();
     COMMIT;
     ```
+
+
+---
+
+### Bloqueio Automático do Teste Grátis (7 Dias) na Virada 00:00 BRT e Contratação Autônoma na Tela de Bloqueio (14/12/2026)
+
+- **Escopo**:
+  - **Migração PostgreSQL Hetzner (`pg_cron`)**: `supabase/migrations/20261214091500_expire_trials_cron.sql` (função `SECURITY DEFINER public.trigger_expire_trials()` + job `clinigo-expire-trials` às `00:05`, `06:05`, `12:05` e `18:05` BRT acionado somente quando houver trial vencido no dia BRT).
+  - **Guarda de Bloqueio e Autenticação**: `lib/auth/clinic-lockdown.ts` (`isClinicTrialExpired` por data BRT `America/Sao_Paulo`, `TRIAL_EXPIRED` distinto de `TERMINATED_LGPD`), `middleware.ts` (removido loop infinito `/dashboard/upgrade-required` e liberado exclusivamente `/api/billing/*` + `/conta-bloqueada` para `CLINIC_ADMIN` com trial expirado), `app/dashboard/layout.tsx`, `app/api/auth/login/route.ts`, `app/clinica/page.tsx`.
+  - **Contratação Autônoma, Alinhamento de Preços e Reativação Automática**: `components/billing/TrialExpiredCheckout.tsx`, `app/conta-bloqueada/page.tsx`, `app/api/billing/generate-payment/route.ts` (alinhamento `BASICO = R$ 149`, retorno de metadados da clínica e status ao vivo), `lib/services/inter-payment-reconciler.ts` (gravação do `plan_type` contratado, limpeza de `block_type`/`trial_ends_at` e gancho preparado para envio futuro do contrato digital de 12 meses), `app/api/cron/expire-trials/route.ts`.
+  - **Testes**: `__tests__/billing/trial-expiration-and-reactivation.test.ts`.
+- **Alterações Realizadas**:
+  - **Corte automático às 00:00 BRT do dia de vencimento**: `isClinicTrialExpired` bloqueia em tempo real na virada do dia e o `pg_cron` marca `approval_status = 'expired'`, `block_type = 'TRIAL_EXPIRED'`, `is_active = false` e encerra `active_sessions`. Clínicas encerradas definitivamente (`TERMINATED_LGPD` / `manual_unlock_only = true`) permanecem 100% isoladas sem auto-reativação.
+  - **Fluxo autônomo na tela `/conta-bloqueada?type=trial_expired`**: equipe não administradora recebe aviso para contatar o gestor; administrador escolhe entre **CliniGo Básico (R$ 149/mês)**, **Avançado (R$ 249/mês)** e **Professional (R$ 449/mês)** com aviso de vigência contratual de 12 meses, emite boleto/PIX aproveitando 100% do cadastro existente e tem o acesso reabilitado automaticamente após confirmação no Banco Inter.
+  - **Script Reverso (DOWN — Rollback do Cron)**:
+    ```sql
+    BEGIN;
+    SELECT cron.unschedule('clinigo-expire-trials');
+    DROP FUNCTION IF EXISTS public.trigger_expire_trials();
+    COMMIT;
+    ```

@@ -18,6 +18,8 @@ import {
     fetchClinicLockdownById,
     fetchClinicLockdownByUserEmail,
     isClinicEffectivelyBlocked,
+    isClinicTerminated,
+    isClinicTrialExpired,
 } from '@/lib/auth/clinic-lockdown'
 import { formatClinicAuditLabel } from '@/lib/utils/clinic-location'
 
@@ -97,10 +99,22 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const serviceSupabase = createServiceRoleClient()
                 const preCheck = await fetchClinicLockdownByUserEmail(serviceSupabase, normalizedEmail)
                 if (preCheck.role !== 'SUPER_ADMIN' && isClinicEffectivelyBlocked(preCheck.clinic)) {
-                    console.warn(
-                        `WARN [LOGIN] Pre-auth blocked for inactive/terminated clinic: ${sanitizeLogField(preCheck.clinic?.name || preCheck.clinicId)} | user="${sanitizeLogField(preCheck.fullName)}" email="${sanitizeLogField(normalizedEmail)}" role="${sanitizeLogField(preCheck.role)}" userId="${sanitizeLogField(preCheck.userId)}"`
-                    )
-                    return NextResponse.json(buildClinicBlockedErrorPayload(preCheck.clinic), { status: 403 })
+                    const allowAdminTrialCheckout =
+                        preCheck.role === 'CLINIC_ADMIN' &&
+                        !isClinicTerminated(preCheck.clinic) &&
+                        isClinicTrialExpired(preCheck.clinic)
+
+                    if (!allowAdminTrialCheckout) {
+                        console.warn(
+                            `WARN [LOGIN] Pre-auth blocked for inactive/terminated clinic: ${sanitizeLogField(preCheck.clinic?.name || preCheck.clinicId)} | user="${sanitizeLogField(preCheck.fullName)}" email="${sanitizeLogField(normalizedEmail)}" role="${sanitizeLogField(preCheck.role)}" userId="${sanitizeLogField(preCheck.userId)}"`
+                        )
+                        return NextResponse.json(
+                            buildClinicBlockedErrorPayload(preCheck.clinic, {
+                                isStaff: preCheck.role !== 'CLINIC_ADMIN',
+                            }),
+                            { status: 403 }
+                        )
+                    }
                 }
             } catch (preCheckErr) {
                 console.warn('WARN [LOGIN] Pre-check lockdown warning (continuing):', preCheckErr)
@@ -195,6 +209,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         let loginClinicLabel = isSuperAdmin ? 'SUPER_ADMIN' : 'Sem Clinica'
         let loginUserName = data.user.user_metadata?.full_name || (isSuperAdmin ? 'Super Admin' : '')
         let loginUserRole = isSuperAdmin ? 'SUPER_ADMIN' : (data.user.user_metadata?.role || '')
+        let postLoginRedirectUrl: string | null = null
 
         if (!isSuperAdmin) {
             const { data: profile } = await supabase
@@ -217,11 +232,25 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const clinic = await fetchClinicLockdownById(serviceSupabase, profile.clinic_id)
 
                 if (isClinicEffectivelyBlocked(clinic)) {
-                    console.warn(
-                        `WARN [LOGIN] Blocked login for inactive/terminated clinic: ${sanitizeLogField(clinic?.name)} (${sanitizeLogField(profile.clinic_id)}) | user="${sanitizeLogField(profile.full_name || data.user.user_metadata?.full_name)}" email="${sanitizeLogField(data.user.email || normalizedEmail)}" role="${sanitizeLogField(profile.role)}" userId="${sanitizeLogField(data.user.id)}"`
-                    )
-                    await supabase.auth.signOut().catch(() => {})
-                    return NextResponse.json(buildClinicBlockedErrorPayload(clinic), { status: 403 })
+                    const allowAdminTrialCheckout =
+                        profile.role === 'CLINIC_ADMIN' &&
+                        !isClinicTerminated(clinic) &&
+                        isClinicTrialExpired(clinic)
+
+                    if (allowAdminTrialCheckout) {
+                        postLoginRedirectUrl = '/conta-bloqueada?type=trial_expired'
+                    } else {
+                        console.warn(
+                            `WARN [LOGIN] Blocked login for inactive/terminated clinic: ${sanitizeLogField(clinic?.name)} (${sanitizeLogField(profile.clinic_id)}) | user="${sanitizeLogField(profile.full_name || data.user.user_metadata?.full_name)}" email="${sanitizeLogField(data.user.email || normalizedEmail)}" role="${sanitizeLogField(profile.role)}" userId="${sanitizeLogField(data.user.id)}"`
+                        )
+                        await supabase.auth.signOut().catch(() => {})
+                        return NextResponse.json(
+                            buildClinicBlockedErrorPayload(clinic, {
+                                isStaff: profile.role !== 'CLINIC_ADMIN',
+                            }),
+                            { status: 403 }
+                        )
+                    }
                 }
             }
         }
@@ -255,6 +284,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         return NextResponse.json({
             success: true,
             data: {
+                ...(postLoginRedirectUrl ? { redirect_url: postLoginRedirectUrl } : {}),
                 user: {
                     id: data.user.id,
                     email: data.user.email,

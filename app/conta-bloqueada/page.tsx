@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { EditorialShell } from '@/components/marketing/EditorialShell'
+import { TrialExpiredCheckout } from '@/components/billing/TrialExpiredCheckout'
 
 const COMMERCIAL_WHATSAPP = '5521975129005'
 const COMMERCIAL_EMAIL = 'contato@clinigo.app'
@@ -25,7 +26,10 @@ const COMMERCIAL_EMAIL = 'contato@clinigo.app'
 function ContaBloqueadaContent() {
     const searchParams = useSearchParams()
     const blockTypeParam = (searchParams.get('type') || '').toLowerCase()
+    const roleParam = (searchParams.get('role') || '').toLowerCase()
     const isTerminated = blockTypeParam === 'terminated' || blockTypeParam === 'lgpd' || blockTypeParam === 'encerrada'
+    const isTrialExpired = !isTerminated && (blockTypeParam === 'trial_expired' || blockTypeParam === 'trial')
+    const isStaffRoleParam = roleParam === 'staff'
 
     const [isRefreshing, setIsRefreshing] = useState(false)
     const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -56,7 +60,7 @@ function ContaBloqueadaContent() {
     return (
         <EditorialShell minimal backHref="/" backLabel="Voltar ao início" compactFooter>
             <main className="flex-1 flex items-center justify-center p-5 sm:p-8">
-                <div className="w-full max-w-xl">
+                <div className={`w-full ${isTrialExpired && !isStaffRoleParam ? 'max-w-3xl' : 'max-w-xl'}`}>
                     <div className="flex justify-center mb-6">
                         <Link href="/" className="inline-block">
                             <Image
@@ -72,9 +76,15 @@ function ContaBloqueadaContent() {
                     </div>
 
                     <div className="bg-white border border-[#E6E8E5] rounded-xl p-6 sm:p-9 shadow-sm relative overflow-hidden">
-                        <div className={`absolute top-0 left-0 right-0 h-1 ${isTerminated ? 'bg-[#0F1F1B]' : 'bg-red-600'}`} />
+                        <div className={`absolute top-0 left-0 right-0 h-1 ${isTerminated ? 'bg-[#0F1F1B]' : isTrialExpired ? 'bg-[#155E4B]' : 'bg-red-600'}`} />
 
-                        {isTerminated ? (
+                        {isTrialExpired ? (
+                            <TrialExpiredCheckout
+                                isStaffRoleParam={isStaffRoleParam}
+                                onLogout={handleLogout}
+                                isLoggingOut={isLoggingOut}
+                            />
+                        ) : isTerminated ? (
                             <>
                                 <div className="flex flex-col items-center text-center mb-6">
                                     <div className="relative mb-4">

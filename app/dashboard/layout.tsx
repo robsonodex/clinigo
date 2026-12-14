@@ -145,14 +145,18 @@ export default async function DashboardRootLayout({
 
     const clinicLockState = {
         is_active: isClinicActive,
+        is_demo: isDemo,
+        approval_status: approvalStatus,
+        trial_ends_at: trialEndsAt,
+        payment_confirmed: paymentConfirmed,
         scheduled_block_at: scheduledBlockAt,
         block_type: blockType,
         manual_unlock_only: manualUnlockOnly,
     }
 
-    // Hard Gate no Layout: se a clínica estiver bloqueada ou atingiu o horário agendado de encerramento (exceto impersonação do Super Admin)
+    // Hard Gate no Layout: se a clínica estiver bloqueada, teste expirado ou atingiu o horário agendado de encerramento (exceto impersonação do Super Admin)
     if (isClinicEffectivelyBlocked(clinicLockState, nowMs) && !impersonationClinicId) {
-        redirect(getClinicBlockedRedirectPath(clinicLockState))
+        redirect(getClinicBlockedRedirectPath(clinicLockState, { nowMs }))
     }
 
     const billingBannerEval = evaluateBillingBanner({

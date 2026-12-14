@@ -89,7 +89,10 @@ export default function ClinicaLoginPage() {
                 localStorage.removeItem('clinigo_remember_clinica')
             }
 
-            toast.success('Login realizado com sucesso!')
+            const targetRedirect = data?.data?.redirect_url || '/dashboard'
+            if (!String(targetRedirect).includes('/conta-bloqueada')) {
+                toast.success('Login realizado com sucesso!')
+            }
 
             // Hidrata a sessão do cliente Supabase local no navegador imediatamente
             // Limitado a 800ms: o redirecionamento nunca pode ficar preso aguardando o cliente local
@@ -111,8 +114,8 @@ export default function ClinicaLoginPage() {
 
             // Force redirection and DO NOT stop loading state
             // This prevents react re-renders from cancelling the navigation
-            console.log('[LOGIN] Redirecting to dashboard...')
-            window.location.replace('/dashboard')
+            console.log('[LOGIN] Redirecting to:', targetRedirect)
+            window.location.replace(targetRedirect)
 
             // Return early to ensure verify finally block logic
             return

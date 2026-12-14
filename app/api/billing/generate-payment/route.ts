@@ -32,28 +32,28 @@ const PLAN_DETAILS: Record<PlanType, PlanDetails> = {
         features: ['Até 2 médicos', 'Agendamentos básicos'],
     },
     BASIC: {
-        name: 'Básico',
-        price: 99,
-        description: 'Ideal para clínicas pequenas',
-        features: ['Até 5 médicos', 'Teleconsultas', 'Agenda online'],
+        name: 'CliniGo Básico',
+        price: 149,
+        description: 'Ideal para profissionais independentes e consultórios individuais',
+        features: ['1 profissional', 'Consultas ilimitadas', 'Agenda online'],
     },
     BASICO: {
         name: 'CliniGo Básico',
-        price: 99,
-        description: 'Ideal para clínicas pequenas',
-        features: ['2 médicos', '100 agendamentos/mês', 'Check-in QR Code', 'Teleconsulta'],
+        price: 149,
+        description: 'Ideal para profissionais independentes e consultórios individuais',
+        features: ['1 profissional', 'Consultas ilimitadas', 'Prontuário eletrônico', 'Agenda anti-overbooking'],
     },
     AVANCADO: {
         name: 'CliniGo Avançado',
         price: 249,
-        description: 'Para clínicas médias',
-        features: ['5 médicos', '500 agendamentos/mês', 'Financeiro completo'],
+        description: 'Para clínicas multiprofissionais em crescimento',
+        features: ['Até 5 profissionais', 'Teleconsulta WebRTC', 'DRE e Repasse'],
     },
     PROFESSIONAL: {
-        name: 'Profissional',
+        name: 'CliniGo Professional',
         price: 449,
-        description: 'Para clínicas em crescimento',
-        features: ['Até 10 médicos', 'Prontuário eletrônico', 'WhatsApp integrado', 'Relatórios'],
+        description: 'Para clínicas e centros consolidados',
+        features: ['Até 30 profissionais', 'TISS completo', 'Check-in Facial', 'Relatórios avançados'],
     },
     ENTERPRISE: {
         name: 'Enterprise',
@@ -141,17 +141,46 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
         }
 
         const adminSupabase = createServiceRoleClient() as any
-        const { data: pr } = await adminSupabase
-            .from('payment_requests')
-            .select('id, clinic_id, amount, plan_type, description, mercadopago_preference_id, mercadopago_init_point, status, created_at')
-            .eq('clinic_id', targetClinicId)
-            .eq('status', 'PENDING')
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle()
+
+        const [{ data: clinicRow }, { data: pr }] = await Promise.all([
+            adminSupabase
+                .from('clinics')
+                .select('id, name, plan_type, approval_status, is_active, payment_confirmed, trial_ends_at, cnpj, block_type, manual_unlock_only')
+                .eq('id', targetClinicId)
+                .maybeSingle(),
+            adminSupabase
+                .from('payment_requests')
+                .select('id, clinic_id, amount, plan_type, description, mercadopago_preference_id, mercadopago_init_point, status, created_at')
+                .eq('clinic_id', targetClinicId)
+                .eq('status', 'PENDING')
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+        ])
+
+        const buildClinicMeta = (row: any) =>
+            row
+                ? {
+                    id: row.id,
+                    name: row.name,
+                    plan_type: row.plan_type,
+                    approval_status: row.approval_status,
+                    is_active: row.is_active,
+                    payment_confirmed: row.payment_confirmed,
+                    trial_ends_at: row.trial_ends_at,
+                    block_type: row.block_type,
+                    has_valid_cnpj: isValidCpfOrCnpj(row.cnpj),
+                }
+                : null
+
+        const userRole = userData?.role || null
 
         if (!pr || !pr.mercadopago_preference_id) {
-            return NextResponse.json({ pending_boleto: null })
+            return NextResponse.json({
+                pending_boleto: null,
+                user_role: userRole,
+                clinic: buildClinicMeta(clinicRow),
+            })
         }
 
         let linhaDigitavel = pr.mercadopago_init_point || ''
@@ -166,10 +195,18 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
             })
 
             if (checkResult.status === 'PAID') {
+                const { data: refreshedClinic } = await adminSupabase
+                    .from('clinics')
+                    .select('id, name, plan_type, approval_status, is_active, payment_confirmed, trial_ends_at, cnpj, block_type, manual_unlock_only')
+                    .eq('id', targetClinicId)
+                    .maybeSingle()
+
                 return NextResponse.json({
                     pending_boleto: null,
                     payment_confirmed_just_now: checkResult.reconciled,
                     next_due_date: checkResult.nextDueDate || null,
+                    user_role: userRole,
+                    clinic: buildClinicMeta(refreshedClinic || clinicRow),
                 })
             }
 
@@ -177,6 +214,8 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
                 return NextResponse.json({
                     pending_boleto: null,
                     previous_boleto_closed: true,
+                    user_role: userRole,
+                    clinic: buildClinicMeta(clinicRow),
                 })
             }
 
@@ -196,6 +235,8 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
         }
 
         return NextResponse.json({
+            user_role: userRole,
+            clinic: buildClinicMeta(clinicRow),
             pending_boleto: {
                 payment_request_id: pr.id,
                 nosso_numero: pr.mercadopago_preference_id,

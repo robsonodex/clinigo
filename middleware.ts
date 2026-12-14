@@ -17,7 +17,7 @@ import {
 import { verifySupabaseToken } from '@/lib/auth/verify-token'
 import { loggingFetch } from '@/lib/supabase-fetch'
 import { isBlockedScannerProbe, isSuspiciousServerActionHeader } from '@/lib/public/clinic-slug-guard'
-import { getClinicBlockedRedirectPath, isClinicEffectivelyBlocked } from '@/lib/auth/clinic-lockdown'
+import { getClinicBlockedRedirectPath, isClinicEffectivelyBlocked, isClinicTerminated, isClinicTrialExpired } from '@/lib/auth/clinic-lockdown'
 import { formatClinicAuditLabel, sanitizeAuditField } from '@/lib/utils/clinic-location'
 
 // Route to feature_key mapping for custom permission overrides
@@ -651,22 +651,19 @@ export async function middleware(request: NextRequest) {
             )
         }
 
-        // TRIAL EXPIRATION CHECK FOR PATIENTS
-        if (clinic.approval_status === 'trial' && clinic.trial_ends_at) {
-            const trialEnd = new Date(clinic.trial_ends_at)
-            if (trialEnd < new Date()) {
-                if (!pathname.startsWith('/api')) {
-                    return NextResponse.redirect(new URL('/paciente/entrar?error=trial_expired', request.url))
-                }
-                return NextResponse.json(
-                    {
-                        error: 'Período de teste expirado',
-                        code: 'TRIAL_EXPIRED',
-                        redirect_url: '/paciente/entrar?error=trial_expired'
-                    },
-                    { status: 402 }
-                )
+        // TRIAL EXPIRATION CHECK FOR PATIENTS (corte automático na virada do dia BRT)
+        if (isClinicTrialExpired(clinic)) {
+            if (!pathname.startsWith('/api')) {
+                return NextResponse.redirect(new URL('/paciente/entrar?error=trial_expired', request.url))
             }
+            return NextResponse.json(
+                {
+                    error: 'Período de teste expirado',
+                    code: 'TRIAL_EXPIRED',
+                    redirect_url: '/paciente/entrar?error=trial_expired'
+                },
+                { status: 402 }
+            )
         }
 
         // Set patient headers
@@ -908,16 +905,31 @@ export async function middleware(request: NextRequest) {
 
             if (clinic) {
                 activeClinic = clinic
-                // Check if clinic is active or reached scheduled_block_at (sem atraso de cache)
+                // Check if clinic is active, trial expired (virada 00:00 BRT) or reached scheduled_block_at
                 if (isClinicEffectivelyBlocked(clinic, now)) {
-                    const blockedPath = getClinicBlockedRedirectPath(clinic)
-                    if (pathname.startsWith('/api')) {
-                        return NextResponse.json(
-                            { error: 'Acesso à clínica encerrado', code: 'CLINIC_INACTIVE', redirect_url: blockedPath },
-                            { status: 403 }
-                        )
+                    const isTrialExp = !isClinicTerminated(clinic) && isClinicTrialExpired(clinic, now)
+                    const isBillingCheckoutAllowed =
+                        isTrialExp &&
+                        userRole === 'CLINIC_ADMIN' &&
+                        (pathname.startsWith('/api/billing') || pathname.startsWith('/api/auth/logout') || pathname.startsWith('/api/auth/session'))
+
+                    if (!isBillingCheckoutAllowed) {
+                        const blockedPath = getClinicBlockedRedirectPath(clinic, {
+                            isStaff: userRole !== 'CLINIC_ADMIN',
+                            nowMs: now,
+                        })
+                        if (pathname.startsWith('/api')) {
+                            return NextResponse.json(
+                                {
+                                    error: isTrialExp ? 'Período de teste expirado' : 'Acesso à clínica encerrado',
+                                    code: isTrialExp ? 'TRIAL_EXPIRED' : 'CLINIC_INACTIVE',
+                                    redirect_url: blockedPath,
+                                },
+                                { status: isTrialExp ? 402 : 403 }
+                            )
+                        }
+                        return NextResponse.redirect(new URL(blockedPath, request.url))
                     }
-                    return NextResponse.redirect(new URL(blockedPath, request.url))
                 }
 
                 // PAYMENT REQUIRED CHECK (v3.3.0)
@@ -941,28 +953,6 @@ export async function middleware(request: NextRequest) {
                         )
                     } else if (pathname.startsWith('/dashboard')) {
                         return NextResponse.redirect(new URL('/pagamento-pendente', request.url))
-                    }
-                }
-
-                // TRIAL EXPIRATION CHECK
-                if (clinic.approval_status === 'trial' && clinic.trial_ends_at) {
-                    const trialEnd = new Date(clinic.trial_ends_at)
-                    if (trialEnd < new Date()) {
-                        // Allow billing/plan routes for payment
-                        if (pathname.startsWith('/api/billing') || pathname.startsWith('/dashboard/configuracoes/plano')) {
-                            // Allow through for payment processing
-                        } else if (pathname.startsWith('/api')) {
-                            return NextResponse.json(
-                                {
-                                    error: 'Período de teste expirado',
-                                    code: 'TRIAL_EXPIRED',
-                                    redirect_url: '/dashboard/upgrade-required'
-                                },
-                                { status: 402 }
-                            )
-                        } else if (pathname.startsWith('/dashboard')) {
-                            return NextResponse.redirect(new URL('/dashboard/upgrade-required?reason=trial_expired', request.url))
-                        }
                     }
                 }
 

@@ -3,12 +3,16 @@
  * Compatível com Edge Runtime (middleware.ts), Server Components, Route Handlers e Client Components.
  */
 
-export type ClinicBlockType = 'SUSPENDED_BILLING' | 'TERMINATED_LGPD' | 'MANUAL_LOCK'
+export type ClinicBlockType = 'SUSPENDED_BILLING' | 'TERMINATED_LGPD' | 'MANUAL_LOCK' | 'TRIAL_EXPIRED'
 
 export interface ClinicLockdownState {
     id?: string | null
     name?: string | null
     is_active?: boolean | null
+    is_demo?: boolean | null
+    approval_status?: string | null
+    trial_ends_at?: string | null
+    payment_confirmed?: boolean | null
     scheduled_block_at?: string | null
     block_type?: string | null
     manual_unlock_only?: boolean | null
@@ -23,10 +27,75 @@ export const DEFAULT_TERMINATED_MESSAGE =
 export const DEFAULT_SCHEDULED_BANNER_MESSAGE =
     'Em atendimento à solicitação formal de encerramento do contrato e ao protocolo de exportação LGPD, o acesso ao sistema desta unidade será desativado definitivamente no horário programado. Caso precise consultar alguma informação pontual, conclua antes desse horário.'
 
-export const CLINIC_LOCKDOWN_SELECT_EXTENDED =
-    'id, name, is_active, blocked_at, blocked_reason, scheduled_block_at, block_type, manual_unlock_only, block_notice_message'
+export const DEFAULT_TRIAL_EXPIRED_MESSAGE =
+    'O período de teste grátis de 7 dias desta clínica foi encerrado. Seus dados permanecem preservados — escolha um plano para contratar e liberar o acesso automaticamente.'
 
-export const CLINIC_LOCKDOWN_SELECT_LEGACY = 'id, name, is_active, blocked_at, blocked_reason'
+export const CLINIC_LOCKDOWN_SELECT_EXTENDED =
+    'id, name, is_active, is_demo, approval_status, trial_ends_at, payment_confirmed, blocked_at, blocked_reason, scheduled_block_at, block_type, manual_unlock_only, block_notice_message'
+
+export const CLINIC_LOCKDOWN_SELECT_LEGACY =
+    'id, name, is_active, is_demo, approval_status, trial_ends_at, payment_confirmed, blocked_at, blocked_reason'
+
+function formatBrtYmd(date: Date): string {
+    try {
+        if (typeof Intl !== 'undefined') {
+            return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(date)
+        }
+    } catch {
+        // fallback below
+    }
+    return date.toISOString().split('T')[0]
+}
+
+export function getTodayBrtYmd(nowMs: number = Date.now()): string {
+    return formatBrtYmd(new Date(nowMs))
+}
+
+export function toBrtYmd(isoOrDate?: string | null): string | null {
+    if (!isoOrDate) return null
+    const str = String(isoOrDate).trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str
+    const parsed = new Date(str)
+    if (Number.isNaN(parsed.getTime())) return null
+    return formatBrtYmd(parsed)
+}
+
+/**
+ * Retorna true quando a clínica estava em teste grátis de 7 dias e atingiu
+ * o dia de vencimento (corte automático às 00:00 no fuso America/Sao_Paulo)
+ * ou já foi marcada como expirada (approval_status='expired' / block_type='TRIAL_EXPIRED').
+ * Nunca classifica clínicas encerradas definitivamente (TERMINATED_LGPD) nem contas demo.
+ */
+export function isClinicTrialExpired(
+    clinic: ClinicLockdownState | null | undefined,
+    nowMs: number = Date.now()
+): boolean {
+    if (!clinic) return false
+    if (clinic.is_demo === true) return false
+    if (isClinicTerminated(clinic)) return false
+
+    const approvalStatus = String(clinic.approval_status || '').trim().toLowerCase()
+    const blockType = String(clinic.block_type || '').trim().toUpperCase()
+
+    // Clínica já paga e ativa nunca é bloqueada por expiração de trial
+    if (clinic.payment_confirmed === true && approvalStatus === 'active' && clinic.is_active !== false) {
+        return false
+    }
+
+    if (blockType === 'TRIAL_EXPIRED' || approvalStatus === 'expired') {
+        return true
+    }
+
+    if (approvalStatus === 'trial' && clinic.trial_ends_at) {
+        const trialEndBrt = toBrtYmd(clinic.trial_ends_at)
+        const todayBrt = getTodayBrtYmd(nowMs)
+        if (trialEndBrt && todayBrt >= trialEndBrt) {
+            return true
+        }
+    }
+
+    return false
+}
 
 export function isClinicEffectivelyBlocked(
     clinic: ClinicLockdownState | null | undefined,
@@ -39,6 +108,9 @@ export function isClinicEffectivelyBlocked(
         if (!Number.isNaN(scheduledMs) && scheduledMs <= nowMs) {
             return true
         }
+    }
+    if (isClinicTrialExpired(clinic, nowMs)) {
+        return true
     }
     return false
 }
@@ -56,8 +128,19 @@ export function isClinicTerminated(clinic: ClinicLockdownState | null | undefine
     return /lgpd|encerrad|cancelad|desativad|novo contrato/i.test(reason)
 }
 
-export function getClinicBlockedRedirectPath(clinic: ClinicLockdownState | null | undefined): string {
-    return isClinicTerminated(clinic) ? '/conta-bloqueada?type=terminated' : '/conta-bloqueada'
+export function getClinicBlockedRedirectPath(
+    clinic: ClinicLockdownState | null | undefined,
+    options?: { isStaff?: boolean; nowMs?: number }
+): string {
+    if (isClinicTerminated(clinic)) {
+        return '/conta-bloqueada?type=terminated'
+    }
+    if (isClinicTrialExpired(clinic, options?.nowMs)) {
+        return options?.isStaff
+            ? '/conta-bloqueada?type=trial_expired&role=staff'
+            : '/conta-bloqueada?type=trial_expired'
+    }
+    return '/conta-bloqueada'
 }
 
 export function hasPendingScheduledBlock(
@@ -93,19 +176,29 @@ export function formatScheduledBlockBrt(isoDate: string): string {
     }
 }
 
-export function buildClinicBlockedErrorPayload(clinic: ClinicLockdownState | null | undefined) {
+export function buildClinicBlockedErrorPayload(
+    clinic: ClinicLockdownState | null | undefined,
+    options?: { isStaff?: boolean; nowMs?: number }
+) {
     const terminated = isClinicTerminated(clinic)
-    const redirectUrl = getClinicBlockedRedirectPath(clinic)
+    const trialExpired = !terminated && isClinicTrialExpired(clinic, options?.nowMs)
+    const redirectUrl = getClinicBlockedRedirectPath(clinic, options)
     return {
         success: false,
         error: {
             code: 'CLINIC_INACTIVE',
-            block_type: terminated ? 'TERMINATED_LGPD' : 'SUSPENDED_BILLING',
+            block_type: terminated
+                ? 'TERMINATED_LGPD'
+                : trialExpired
+                    ? 'TRIAL_EXPIRED'
+                    : 'SUSPENDED_BILLING',
             manual_unlock_only: Boolean(clinic?.manual_unlock_only || terminated),
             redirect_url: redirectUrl,
             message: terminated
                 ? DEFAULT_TERMINATED_MESSAGE
-                : 'O acesso a esta clínica está bloqueado pela administração do CliniGo.',
+                : trialExpired
+                    ? DEFAULT_TRIAL_EXPIRED_MESSAGE
+                    : 'O acesso a esta clínica está bloqueado pela administração do CliniGo.',
         },
     }
 }

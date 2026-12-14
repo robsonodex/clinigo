@@ -261,6 +261,16 @@ export async function confirmPaymentRequestAndDisableBanner(params: {
     if (!isTerminatedManualOnly) {
         clinicUpdatePayload.is_active = true
         clinicUpdatePayload.approval_status = 'active'
+        clinicUpdatePayload.block_type = null
+        clinicUpdatePayload.blocked_at = null
+        clinicUpdatePayload.blocked_reason = null
+        clinicUpdatePayload.scheduled_block_at = null
+        clinicUpdatePayload.trial_ends_at = null
+        const contractedPlan = String(claimed.plan_type || '').trim().toUpperCase()
+        if (['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE'].includes(contractedPlan)) {
+            clinicUpdatePayload.plan_type = contractedPlan
+        }
+        // TODO (próxima etapa): disparar envio automático do contrato digital de 12 meses para o e-mail da clínica recém-contratante.
     } else {
         logger.warn(
             { clinicId: claimed.clinic_id, paymentRequestId },
