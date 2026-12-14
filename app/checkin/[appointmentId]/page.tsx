@@ -40,7 +40,7 @@ async function getAppointmentData(appointmentId: string) {
                 phone,
                 email
             ),
-            doctors (
+            doctors!appointments_doctor_id_fkey (
                 id,
                 user:users(full_name)
             )
@@ -153,7 +153,7 @@ async function CheckinContent({ appointmentId }: { appointmentId: string }) {
         )
     }
 
-    const validStatuses = ['CONFIRMED', 'PENDING_PAYMENT', 'PENDING']
+    const validStatuses = ['CONFIRMED', 'SCHEDULED', 'PENDING_PAYMENT', 'PENDING']
     if (!validStatuses.includes(appointment.status)) {
         return (
             <Card className="max-w-lg mx-auto">
@@ -202,7 +202,10 @@ async function CheckinContent({ appointmentId }: { appointmentId: string }) {
         )
     }
 
-    const appointmentDate = new Date(appointment.appointment_date)
+    const rawDate = String(appointment.appointment_date || '')
+    const appointmentDate = new Date(
+        /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? `${rawDate}T12:00:00` : rawDate
+    )
     const formattedDate = appointmentDate.toLocaleDateString('pt-BR', {
         weekday: 'long',
         day: '2-digit',
@@ -210,12 +213,16 @@ async function CheckinContent({ appointmentId }: { appointmentId: string }) {
         year: 'numeric',
     })
 
+    const resolvedDoctorName =
+        (appointment.doctors as any)?.user?.full_name ||
+        (appointment.doctors as any)?.full_name
+
     return (
         <PreCheckinWizard
             appointmentId={appointment.id}
             clinicId={appointment.clinic_id}
             patientName={(appointment.patients as any)?.full_name}
-            doctorName={(appointment.doctors as any)?.full_name}
+            doctorName={resolvedDoctorName}
             appointmentDate={formattedDate}
             appointmentTime={appointment.appointment_time?.substring(0, 5)}
         />
