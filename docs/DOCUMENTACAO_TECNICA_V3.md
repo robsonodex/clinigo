@@ -4974,3 +4974,22 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
     DROP FUNCTION IF EXISTS public.trigger_expire_trials();
     COMMIT;
     ```
+
+
+---
+
+### Correção da Unidade Monetária (Centavos) na Notificação Executiva Inter e Log Mascarado de Credenciais Inválidas no Login (14/12/2026)
+
+- **Escopo**:
+  - **Conciliador Banco Inter**: `lib/services/inter-payment-reconciler.ts` (`confirmPaymentRequestAndDisableBanner` convertendo `payment_requests.amount` de reais para centavos via `Math.round(amountReais * 100)` antes de invocar `notifyOwnerPaymentReceived`, além de busca não bloqueante do nome do gestor da clínica em `users` para preencher `adminName`).
+  - **Notificação Executiva de Recebimento**: `lib/services/notifications/owner-payment-notification.ts` (`formatOwnerPaymentAmount` com `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })` e documentação explícita do contrato em centavos).
+  - **Observabilidade de Login LGPD**: `app/api/auth/login/route.ts` (`maskEmailForLog` + `console.warn` estruturado nos retornos `401` de `invalid_credentials` e erros `400` do GoTrue, sem exposição de senha ou e-mail integral).
+  - **Testes Unitários**: `__tests__/billing/inter-payment-reconciler.test.ts` (`10/10` aprovados validando `449` reais → `44900` centavos → `R$ 449,00`, separador de milhar e `adminName`).
+  - **Ajuste Histórico Pontual (`system_logs`)**: corrigido 1 registro (`id = 'bd33fd96-16ac-4a40-b7ac-926205b958c6'`) de `R$ 4,49` / `449` para `R$ 449,00` / `44900` (os valores reais em `payment_requests` e `payment_logs` já estavam íntegros em `449.00`).
+- **Script Reverso (DOWN — Registro `system_logs`)**:
+  ```sql
+  UPDATE system_logs
+  SET action_description = 'Pagamento Recebido: Espaço Incluir (R$ 4,49)',
+      metadata = jsonb_set(jsonb_set(metadata, '{amount}', '449'::jsonb), '{formatted_amount}', '"R$ 4,49"'::jsonb)
+  WHERE id = 'bd33fd96-16ac-4a40-b7ac-926205b958c6' AND action_type = 'OWNER_PAYMENT_ALERT';
+  ```
