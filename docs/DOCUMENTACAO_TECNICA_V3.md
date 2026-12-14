@@ -4931,3 +4931,25 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
     COMMIT;
     NOTIFY pgrst, 'reload schema';
     ```
+
+
+---
+
+### Correção Crítica do Banco Inter (PEM `\n`), Conciliação Automática em 3 Camadas e Desligamento Automático do Banner de Cobrança (14/12/2026)
+
+- **Escopo**:
+  - **Migração PostgreSQL Hetzner (pg_cron)**: `supabase/migrations/20261214083000_inter_payment_reconciler_cron.sql` (função `SECURITY DEFINER public.trigger_inter_payment_reconciler()` + job `clinigo-reconcile-inter-payments` a cada 10 min via `pg_net`, acionado somente quando houver `payment_requests` com `status = 'PENDING'`).
+  - **Normalização PEM e Motor Unificado de Conciliação**: `lib/services/bancointer.ts` (`normalizePemEnv`), `lib/services/inter-payment-reconciler.ts`, `app/api/cron/reconcile-inter-payments/route.ts`, `app/api/billing/generate-payment/route.ts`, `app/api/webhooks/bancointer/route.ts`.
+  - **Interface de Assinatura**: `app/dashboard/(clinic)/configuracoes/assinatura/page.tsx` (exibição de **PIX Copia e Cola** integrado ao boleto v3 + botão **Já paguei — Verificar agora**).
+  - **Testes**: `__tests__/billing/inter-payment-reconciler.test.ts`.
+- **Alterações Realizadas**:
+  - **Normalização PEM (`INTER_CERT_CONTENT` / `INTER_KEY_CONTENT`)**: corrigida a falha `error:0480006C:PEM routines::no start line` no Coolify/Docker causada por `\n` escapados nas variáveis de ambiente, restaurando 100% da emissão de boletos e download de PDF na API Cobrança v3 do Banco Inter.
+  - **Conciliação Atômica em 3 Camadas (Cron 10 min + Verificação Instantânea + Webhook v3)**: lock condicional (`UPDATE payment_requests SET status = 'PAID' WHERE id = $1 AND status = 'PENDING'`) garantindo idempotência total; suporte a `RECEBIDO`, `PAGO`, `LIQUIDADO`, `EXPIRADO`, `CANCELADO` e `codigoSolicitacao`; remoção da coluna inexistente `paid_at` no webhook; renovação automática de `subscription_due_date` preservando o dia fixo; desligamento automático do toggle no Master Hub (`resetBillingBannerAddons`) + `revalidateAndBroadcastClinicBanner` ao vivo; e respeito rigoroso a clínicas sob encerramento definitivo (`manual_unlock_only = true`).
+  - **Higienização Segura de Boletos Históricos**: registros `PENDING` anteriores a `01/12/2026` encerrados (`1` confirmado `PAID` de `16/11/2026` + `18` `EXPIRED`), preservando intactos o vencimento `14/12/2026` e o banner ativo de dezembro.
+  - **Script Reverso (DOWN — Rollback do Cron)**:
+    ```sql
+    BEGIN;
+    SELECT cron.unschedule('clinigo-reconcile-inter-payments');
+    DROP FUNCTION IF EXISTS public.trigger_inter_payment_reconciler();
+    COMMIT;
+    ```

@@ -127,6 +127,8 @@ export default function AssinaturaPage() {
     const [activeBoleto, setActiveBoleto] = useState<EmittedBoleto | null>(null)
     const [boletoModalOpen, setBoletoModalOpen] = useState(false)
     const [copiedBarcode, setCopiedBarcode] = useState(false)
+    const [copiedPix, setCopiedPix] = useState(false)
+    const [checkingPayment, setCheckingPayment] = useState(false)
 
     const [cnpjDialogOpen, setCnpjDialogOpen] = useState(false)
     const [cnpjInput, setCnpjInput] = useState('')
@@ -206,14 +208,23 @@ export default function AssinaturaPage() {
 
             if (pendingBoletoRes.status === 'fulfilled' && pendingBoletoRes.value.ok) {
                 const pendingJson = await pendingBoletoRes.value.json()
-                if (pendingJson.pending_boleto?.nosso_numero) {
-                    setActiveBoleto((prev) => prev || {
+                if (pendingJson.payment_confirmed_just_now) {
+                    setActiveBoleto(null)
+                    setBoletoModalOpen(false)
+                    toast.success('Pagamento confirmado automaticamente. Sua assinatura foi renovada.')
+                    router.refresh()
+                } else if (pendingJson.pending_boleto?.nosso_numero) {
+                    setActiveBoleto({
                         nosso_numero: pendingJson.pending_boleto.nosso_numero,
                         linha_digitavel: pendingJson.pending_boleto.linha_digitavel || '',
+                        pix_copia_e_cola: pendingJson.pending_boleto.pix_copia_e_cola || '',
+                        due_date: pendingJson.pending_boleto.due_date || undefined,
                         amount: pendingJson.pending_boleto.amount,
                         public_url: pendingJson.pending_boleto.public_url,
                         payment_request_id: pendingJson.pending_boleto.payment_request_id,
                     })
+                } else {
+                    setActiveBoleto(null)
                 }
             }
 
@@ -357,6 +368,62 @@ export default function AssinaturaPage() {
             setTimeout(() => setCopiedBarcode(false), 3000)
         } else {
             toast.error('Não foi possível copiar automaticamente. Selecione o código acima.')
+        }
+    }
+
+    async function handleCopyPixCode(pixCode: string) {
+        const ok = await copyTextSafe(pixCode)
+        if (ok) {
+            setCopiedPix(true)
+            toast.success('Código PIX Copia e Cola copiado. A confirmação ocorre em poucos instantes após o pagamento.')
+            setTimeout(() => setCopiedPix(false), 3000)
+        } else {
+            toast.error('Não foi possível copiar o código PIX automaticamente.')
+        }
+    }
+
+    async function handleVerifyPaymentNow() {
+        setCheckingPayment(true)
+        try {
+            const res = await fetch('/api/billing/generate-payment', { cache: 'no-store' })
+            const data = await res.json().catch(() => ({}))
+
+            if (data.payment_confirmed_just_now) {
+                setActiveBoleto(null)
+                setBoletoModalOpen(false)
+                toast.success('Pagamento confirmado com sucesso. O aviso de cobrança foi removido automaticamente.')
+                await loadData()
+                router.refresh()
+                return
+            }
+
+            if (data.previous_boleto_closed) {
+                setActiveBoleto(null)
+                setBoletoModalOpen(false)
+                toast.info('O boleto anterior venceu ou foi cancelado. Clique em Gerar Boleto para emitir uma nova via.')
+                return
+            }
+
+            if (data.pending_boleto?.nosso_numero) {
+                setActiveBoleto({
+                    nosso_numero: data.pending_boleto.nosso_numero,
+                    linha_digitavel: data.pending_boleto.linha_digitavel || '',
+                    pix_copia_e_cola: data.pending_boleto.pix_copia_e_cola || '',
+                    due_date: data.pending_boleto.due_date || undefined,
+                    amount: data.pending_boleto.amount,
+                    public_url: data.pending_boleto.public_url,
+                    payment_request_id: data.pending_boleto.payment_request_id,
+                })
+                toast.info('Pagamento ainda em compensação no Banco Inter. Assim que confirmado, o aviso some automaticamente.')
+            } else {
+                await loadData()
+                router.refresh()
+                toast.info('Status da assinatura atualizado.')
+            }
+        } catch {
+            toast.error('Não foi possível consultar o status do pagamento agora. Tente novamente em instantes.')
+        } finally {
+            setCheckingPayment(false)
         }
     }
 
@@ -532,6 +599,38 @@ export default function AssinaturaPage() {
                                 </div>
                             )}
 
+                            {activeBoleto.pix_copia_e_cola && (
+                                <div className="p-3 bg-card border border-primary/25 rounded-lg space-y-2">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                                            PIX Copia e Cola (Compensação Rápida)
+                                        </span>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="min-h-[36px] border-primary/40 text-primary hover:bg-primary/5 text-xs font-medium"
+                                            onClick={() => handleCopyPixCode(activeBoleto.pix_copia_e_cola!)}
+                                        >
+                                            {copiedPix ? (
+                                                <>
+                                                    <Check className="w-3.5 h-3.5 mr-1.5" />
+                                                    PIX Copiado
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Copy className="w-3.5 h-3.5 mr-1.5" />
+                                                    Copiar Código PIX
+                                                </>
+                                            )}
+                                        </Button>
+                                    </div>
+                                    <code className="text-xs font-mono text-muted-foreground break-all block leading-relaxed select-all line-clamp-2">
+                                        {activeBoleto.pix_copia_e_cola}
+                                    </code>
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                 <Button
                                     asChild
@@ -590,6 +689,32 @@ export default function AssinaturaPage() {
                                 >
                                     <Share2 className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
                                     Compartilhar Boleto
+                                </Button>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-border/60">
+                                <p className="text-xs text-muted-foreground">
+                                    Após o pagamento, o aviso de cobrança é desativado automaticamente.
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="min-h-[44px] px-4 border-primary/40 text-primary hover:bg-primary/5 font-medium shrink-0"
+                                    onClick={handleVerifyPaymentNow}
+                                    disabled={checkingPayment}
+                                >
+                                    {checkingPayment ? (
+                                        <>
+                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                            Verificando no Banco...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <RefreshCw className="w-4 h-4 mr-2" />
+                                            Já paguei — Verificar agora
+                                        </>
+                                    )}
                                 </Button>
                             </div>
                         </CardContent>
@@ -928,6 +1053,37 @@ export default function AssinaturaPage() {
                                             <>
                                                 <Copy className="w-4 h-4 mr-2" />
                                                 Copiar Linha Digitável
+                                            </>
+                                        )}
+                                    </Button>
+                                </div>
+                            )}
+
+                            {activeBoleto.pix_copia_e_cola && (
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-semibold uppercase tracking-wider text-primary">
+                                        PIX Copia e Cola (Compensação Rápida)
+                                    </Label>
+                                    <div className="p-3 bg-muted/40 border border-primary/25 rounded-lg">
+                                        <code className="text-xs font-mono text-foreground break-all block leading-relaxed select-all line-clamp-3">
+                                            {activeBoleto.pix_copia_e_cola}
+                                        </code>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="w-full border-primary/40 text-primary hover:bg-primary/5 min-h-[44px] font-medium"
+                                        onClick={() => handleCopyPixCode(activeBoleto.pix_copia_e_cola!)}
+                                    >
+                                        {copiedPix ? (
+                                            <>
+                                                <Check className="w-4 h-4 mr-2 text-primary" />
+                                                Código PIX Copiado
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Copy className="w-4 h-4 mr-2" />
+                                                Copiar Código PIX
                                             </>
                                         )}
                                     </Button>

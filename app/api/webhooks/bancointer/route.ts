@@ -11,6 +11,12 @@ import { logger } from '@/lib/logger'
 import { sendPaymentConfirmationEmail } from '@/lib/services/email-payment'
 import { resetBillingBannerAddons } from '@/lib/utils/billing-banner'
 import { revalidateAndBroadcastClinicBanner } from '@/lib/utils/billing-banner-server'
+import {
+    confirmPaymentRequestAndDisableBanner,
+    isInterStatusClosedUnpaid,
+    isInterStatusExpired,
+    isInterStatusPaid,
+} from '@/lib/services/inter-payment-reconciler'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
@@ -26,14 +32,29 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             // Check if it's a Boleto payment notification
             // Structure: { nossoNumero: '...', seuNumero: '...', dataHoraSituacao: '...', situacao: 'PAGO' }
 
-            if (notification.nossoNumero && notification.situacao) {
-                const nossoNumero = notification.nossoNumero
-                const status = notification.situacao // PAGO, BAIXADO, etc.
+            const primaryIdentifier = notification.codigoSolicitacao || notification.nossoNumero
+            const cobrancaIds = Array.from(
+                new Set([notification.codigoSolicitacao, notification.nossoNumero].filter(Boolean).map(String))
+            )
+
+            if (primaryIdentifier && notification.situacao) {
+                const nossoNumero = String(primaryIdentifier)
+                const status = String(notification.situacao).trim().toUpperCase() // RECEBIDO, PAGO, LIQUIDADO, EXPIRADO, CANCELADO
                 const seuNumero = notification.seuNumero
 
-                logger.info({ nossoNumero, status, seuNumero }, 'Processing payment notification')
+                logger.info({ nossoNumero, cobrancaIds, status, seuNumero }, 'Processing payment notification')
 
-                if (status === 'PAGO' || status === 'LIQUIDADO') {
+                if (isInterStatusClosedUnpaid(status) && cobrancaIds.length > 0) {
+                    const closedStatus = isInterStatusExpired(status) ? 'EXPIRED' : 'CANCELLED'
+                    await supabase
+                        .from('payment_requests')
+                        .update({ status: closedStatus, updated_at: new Date().toISOString() } as any)
+                        .in('mercadopago_preference_id', cobrancaIds)
+                        .eq('status', 'PENDING')
+                    continue
+                }
+
+                if (isInterStatusPaid(status)) {
                     // ============================================
                     // STRATEGY 0: Find via registration_pending (new registrations)
                     // pre-register stores nossoNumero in boleto_nosso_numero
@@ -235,148 +256,25 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
                     // ============================================
                     // STRATEGY 1: Find via payment_requests (primary)
-                    // generate-payment stores nossoNumero in mercadopago_preference_id
+                    // generate-payment stores codigoSolicitacao in mercadopago_preference_id
                     // ============================================
                     const { data: paymentRequest } = await supabase
                         .from('payment_requests')
                         .select('id, clinic_id, plan_type, amount')
-                        .eq('mercadopago_preference_id', nossoNumero)
+                        .in('mercadopago_preference_id', cobrancaIds)
                         .eq('status', 'PENDING')
                         .order('created_at', { ascending: false })
                         .limit(1)
                         .maybeSingle() as any
 
                     if (paymentRequest) {
-                        logger.info({ clinicId: paymentRequest.clinic_id, plan: paymentRequest.plan_type }, 'Found payment_request for boleto')
-
-                        // Buscar a data de vencimento atual para preservar o dia fixo
-                        const { data: currentClinic } = await supabase
-                            .from('clinics')
-                            .select('subscription_due_date, addons')
-                            .eq('id', paymentRequest.clinic_id)
-                            .single() as any
-
-                        // Calcular nova data: avançar +1 mês mantendo o mesmo dia de vencimento
-                        const now = new Date()
-                        const currentDue = currentClinic?.subscription_due_date
-                            ? new Date(currentClinic.subscription_due_date)
-                            : now
-                        // Se o vencimento atual já passou, usar ele como base; senão usar a data atual
-                        const baseDate = currentDue > now ? new Date(currentDue) : new Date(now)
-                        const newDueDate = new Date(baseDate)
-                        newDueDate.setMonth(newDueDate.getMonth() + 1)
-
-                        // 1. Update clinic: set payment_confirmed = true + activate + reset banner
-                        const { data: clinic } = await supabase
-                            .from('clinics')
-                            .update({
-                                payment_confirmed: true,
-                                payment_confirmed_at: new Date().toISOString(),
-                                payment_status: 'ACTIVE',
-                                is_active: true,
-                                approval_status: 'active',
-                                last_payment_date: new Date().toISOString(),
-                                subscription_due_date: newDueDate.toISOString(),
-                                addons: resetBillingBannerAddons(currentClinic?.addons, 'webhook_bancointer'),
-                                updated_at: new Date().toISOString(),
-                            } as any)
-                            .eq('id', paymentRequest.clinic_id)
-                            .select('id, name, email, plan_type')
-                            .single()
-
-                        await revalidateAndBroadcastClinicBanner(supabase, paymentRequest.clinic_id)
-
-                        // 2. Update payment_request to PAID
-                        await supabase
-                            .from('payment_requests')
-                            .update({
-                                status: 'PAID',
-                                paid_at: new Date().toISOString(),
-                            } as any)
-                            .eq('id', paymentRequest.id)
-
-                        // 3. Log payment
-                        try {
-                            await (supabase.from('payment_logs').insert({
-                                clinic_id: paymentRequest.clinic_id,
-                                payment_id: nossoNumero,
-                                payment_method: 'BOLETO',
-                                amount: paymentRequest.amount || 0,
-                                status: 'APPROVED',
-                                mercadopago_status: status,
-                                raw_webhook_data: notification,
-                                email_sent: false,
-                            } as any) as any)
-                        } catch (e: any) {
-        request.log.error('webhooks/bancointer', { error: e instanceof Error ? e.message : String(e) })
-                            logger.warn({ error: e.message }, 'payment_logs insert failed (table may not exist)')
-                        }
-
-                        // 4. Create billing notification
-                        try {
-                            await (supabase.from('billing_notifications').insert({
-                                clinic_id: paymentRequest.clinic_id,
-                                type: 'PAYMENT_RECEIVED',
-                                title: 'Pagamento Confirmado',
-                                message: `Recebemos seu pagamento via Boleto. Sua assinatura foi renovada até ${newDueDate.toLocaleDateString('pt-BR')}. Obrigado por confiar no CliniGo!`,
-                                priority: 'HIGH',
-                            } as any) as any)
-                        } catch (e: any) {
-        request.log.error('webhooks/bancointer', { error: e instanceof Error ? e.message : String(e) })
-                            logger.warn({ error: e.message }, 'billing_notifications insert failed')
-                        }
-
-                        // 5. Send confirmation email
-                        if (clinic?.email) {
-                            try {
-                                await sendPaymentConfirmationEmail({
-                                    to: clinic.email,
-                                    clinicName: clinic.name,
-                                    plan: clinic.plan_type || paymentRequest.plan_type,
-                                    paymentMethod: 'BOLETO',
-                                    amount: paymentRequest.amount || 0,
-                                })
-
-                                // Update payment_logs with email sent
-                                try {
-                                    await (supabase
-                                        .from('payment_logs')
-                                        .update({
-                                            email_sent: true,
-                                            email_sent_at: new Date().toISOString(),
-                                        } as any)
-                                        .eq('payment_id', nossoNumero)
-                                        .eq('clinic_id', paymentRequest.clinic_id) as any)
-                                } catch { /* non-blocking */ }
-                            } catch (emailError) {
-        request.log.error('webhooks/bancointer', { error: emailError instanceof Error ? emailError.message : String(emailError) })
-                                logger.warn({ error: emailError }, 'Email send failed (non-blocking)')
-                            }
-                        }
-
-                        // 6. Notificar proprietário da plataforma CliniGo
-                        try {
-                            const { notifyOwnerPaymentReceived } = await import('@/lib/services/notifications/owner-payment-notification')
-                            await notifyOwnerPaymentReceived({
-                                clinicName: clinic?.name || 'Clínica',
-                                clinicId: paymentRequest.clinic_id,
-                                adminEmail: clinic?.email,
-                                amount: paymentRequest.amount || 0,
-                                planType: clinic?.plan_type || paymentRequest.plan_type,
-                                paymentMethod: 'BOLETO',
-                                transactionId: nossoNumero,
-                                dueDate: newDueDate.toLocaleDateString('pt-BR'),
-                            })
-                        } catch (ownerNotifErr: any) {
-        request.log.error('webhooks/bancointer', { error: ownerNotifErr instanceof Error ? ownerNotifErr.message : String(ownerNotifErr) })
-                            logger.warn({ error: ownerNotifErr.message }, 'Owner notification failed (non-blocking)')
-                        }
-
-                        logger.info({
-                            clinicId: paymentRequest.clinic_id,
-                            plan: paymentRequest.plan_type,
-                            paymentConfirmed: true,
-                        }, 'Payment confirmed via payment_requests lookup')
+                        await confirmPaymentRequestAndDisableBanner({
+                            adminSupabase: supabase,
+                            paymentRequestId: paymentRequest.id,
+                            source: 'webhook_bancointer',
+                            interStatus: status,
+                            rawPayload: notification,
+                        })
                         continue
                     }
 

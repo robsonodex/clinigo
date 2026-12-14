@@ -5,6 +5,7 @@ import { bancoInterService } from '@/lib/services/bancointer'
 import { cookies } from 'next/headers'
 import { addDays, format } from 'date-fns'
 import { getSeatStatus, computeMonthlyTotalCents } from '@/lib/services/seat-licensing'
+import { checkSinglePaymentRequestAgainstInter } from '@/lib/services/inter-payment-reconciler'
 
 // =============================================================================
 // Tipos
@@ -142,7 +143,7 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
         const adminSupabase = createServiceRoleClient() as any
         const { data: pr } = await adminSupabase
             .from('payment_requests')
-            .select('id, amount, plan_type, description, mercadopago_preference_id, mercadopago_init_point, status, created_at')
+            .select('id, clinic_id, amount, plan_type, description, mercadopago_preference_id, mercadopago_init_point, status, created_at')
             .eq('clinic_id', targetClinicId)
             .eq('status', 'PENDING')
             .order('created_at', { ascending: false })
@@ -154,23 +155,44 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
         }
 
         let linhaDigitavel = pr.mercadopago_init_point || ''
-        if (!linhaDigitavel) {
-            try {
-                const details = await bancoInterService.getBoletoStatus(pr.mercadopago_preference_id)
-                linhaDigitavel =
-                    details?.boleto?.linhaDigitavel ||
-                    details?.cobranca?.linhaDigitavel ||
-                    details?.linhaDigitavel ||
-                    ''
-                if (linhaDigitavel) {
-                    await adminSupabase
-                        .from('payment_requests')
-                        .update({ mercadopago_init_point: linhaDigitavel })
-                        .eq('id', pr.id)
-                }
-            } catch {
-                // Non-blocking fallback
+        let pixCopiaECola = ''
+        let dueDate: string | null = null
+
+        try {
+            const checkResult = await checkSinglePaymentRequestAgainstInter({
+                adminSupabase,
+                paymentRequest: pr,
+                source: 'clinic_check',
+            })
+
+            if (checkResult.status === 'PAID') {
+                return NextResponse.json({
+                    pending_boleto: null,
+                    payment_confirmed_just_now: checkResult.reconciled,
+                    next_due_date: checkResult.nextDueDate || null,
+                })
             }
+
+            if (checkResult.status === 'EXPIRED' || checkResult.status === 'CANCELLED') {
+                return NextResponse.json({
+                    pending_boleto: null,
+                    previous_boleto_closed: true,
+                })
+            }
+
+            if (checkResult.details) {
+                if (checkResult.details.linhaDigitavel) {
+                    linhaDigitavel = checkResult.details.linhaDigitavel
+                }
+                if (checkResult.details.pixCopiaECola) {
+                    pixCopiaECola = checkResult.details.pixCopiaECola
+                }
+                if (checkResult.details.dataVencimento) {
+                    dueDate = checkResult.details.dataVencimento
+                }
+            }
+        } catch {
+            // Non-blocking fallback caso a consulta momentânea ao Inter oscile
         }
 
         return NextResponse.json({
@@ -178,6 +200,8 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
                 payment_request_id: pr.id,
                 nosso_numero: pr.mercadopago_preference_id,
                 linha_digitavel: linhaDigitavel,
+                pix_copia_e_cola: pixCopiaECola,
+                due_date: dueDate,
                 amount: Number(pr.amount || 0),
                 plan_type: pr.plan_type,
                 description: pr.description,
@@ -422,6 +446,21 @@ export const POST = withAxiom(async (req: AxiomRequest) => {
 
             if (insertError) {
                 console.error('Erro ao salvar payment_request:', insertError)
+            } else if (newPR?.id) {
+                // Encerra boletos antigos PENDING da mesma clínica para manter sempre apenas a cobrança ativa mais recente
+                try {
+                    await adminSupabase
+                        .from('payment_requests')
+                        .update({
+                            status: 'CANCELLED',
+                            updated_at: new Date().toISOString(),
+                        })
+                        .eq('clinic_id', clinic.id)
+                        .eq('status', 'PENDING')
+                        .neq('id', newPR.id)
+                } catch {
+                    // Non-blocking
+                }
             }
 
             // 7b. Criar notificação in-app para a clínica

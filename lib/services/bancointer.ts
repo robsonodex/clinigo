@@ -51,6 +51,32 @@ interface PixData {
 }
 
 
+/**
+ * Normaliza certificados/chaves PEM vindos de variáveis de ambiente (Coolify/Docker/Vercel):
+ * - Remove aspas envolventes eventuais
+ * - Converte \\r\\n e \\n literais em quebras de linha reais
+ * - Suporta tanto PEM direto quanto Base64
+ */
+export function normalizePemEnv(raw: string): Buffer | string {
+    let cleaned = String(raw || '').trim()
+    if (
+        (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+        (cleaned.startsWith("'") && cleaned.endsWith("'"))
+    ) {
+        cleaned = cleaned.slice(1, -1).trim()
+    }
+    cleaned = cleaned.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n/g, '\n')
+    if (cleaned.startsWith('-----BEGIN')) {
+        return cleaned
+    }
+    const decoded = Buffer.from(cleaned, 'base64')
+    const decodedStr = decoded.toString('utf8').trim()
+    if (decodedStr.startsWith('-----BEGIN')) {
+        return decodedStr.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\r\n/g, '\n')
+    }
+    return decoded
+}
+
 export class BancoInterService {
     private api: AxiosInstance
     private config: InterConfig
@@ -72,18 +98,10 @@ export class BancoInterService {
             let key: Buffer | string
             let strategy = 'unknown'
 
-            // Strategy 1: Load from environment variables (raw PEM or base64 - for Vercel/serverless)
+            // Strategy 1: Load from environment variables (raw PEM with real or escaped \n, or base64)
             if (process.env.INTER_CERT_CONTENT && process.env.INTER_KEY_CONTENT) {
-                const certContent = process.env.INTER_CERT_CONTENT
-                const keyContent = process.env.INTER_KEY_CONTENT
-
-                // Auto-detect: if starts with -----BEGIN, it's raw PEM; otherwise base64
-                cert = certContent.trim().startsWith('-----BEGIN')
-                    ? certContent
-                    : Buffer.from(certContent, 'base64')
-                key = keyContent.trim().startsWith('-----BEGIN')
-                    ? keyContent
-                    : Buffer.from(keyContent, 'base64')
+                cert = normalizePemEnv(process.env.INTER_CERT_CONTENT)
+                key = normalizePemEnv(process.env.INTER_KEY_CONTENT)
                 strategy = 'env_vars'
             }
             // Strategy 2: Load from filesystem (local development)
