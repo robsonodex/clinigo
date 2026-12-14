@@ -4993,3 +4993,32 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
       metadata = jsonb_set(jsonb_set(metadata, '{amount}', '449'::jsonb), '{formatted_amount}', '"R$ 4,49"'::jsonb)
   WHERE id = 'bd33fd96-16ac-4a40-b7ac-926205b958c6' AND action_type = 'OWNER_PAYMENT_ALERT';
   ```
+
+
+---
+
+### Correção do Relacionamento PostgREST (`PGRST201`) no Pré-Check-in Público (`/checkin/[appointmentId]`) e Preparação da Conta Clínica Modelo (14/12/2026)
+
+- **Escopo**:
+  - **Pré-Check-in Público (global multi-tenant)**: `app/checkin/[appointmentId]/page.tsx` — desambiguada a relação `appointments → doctors` via hint explícito `doctors!appointments_doctor_id_fkey (id, user:users(full_name))` (eliminando erro `PGRST201` *"Could not embed because more than one relationship was found for 'appointments' and 'doctors'"* causado pelas FKs `doctor_id`, `co_doctor_id` e `professional_supervised_id`), corrigida a extração do nome do profissional (`doctors.user.full_name`), incluído status `'SCHEDULED'` em `validStatuses` e ancorada a formatação de `appointment_date` em `T12:00:00` para evitar deslocamento de dia em BRT.
+  - **Teste Anti-Regressão**: `__tests__/checkin/checkin-page-relation.test.ts` (`3/3` aprovados garantindo FK explícita em `appointments`, preservação de `walk_in_registrations`, resolução de `user.full_name` e âncora `T12:00:00`).
+  - **Preparação Exclusiva da Conta Demonstração (`Clínica Modelo`, ID `0c9ccb05-8530-4f8d-8d64-dd3eb6614e30`, slug `demo-teste`)**: inseridos 24 horários (`schedules`, IDs `d0000000-...-0901` a `0924`) nos 4 terapeutas multidisciplinares, 12 agendamentos fictícios (`appointments`, IDs `d0000000-...-0801` a `0812`, pacientes `@clinigo.exemplo`) para `14/12` a `16/12/2026`, e ajustados exclusivamente na Clínica Modelo `checkin_settings` (`require_authorized_device_for_checkin: false`, `require_authorized_device_for_start: false`) e `theme.reception_visible_modules` (`totem`, `tvPanel`, `qrScanner`, `faceCheckin` habilitados). Nenhuma outra clínica foi tocada.
+- **Ponto de Restauração e Script Reverso (DOWN)**:
+  - **Código/Container**: `git revert 8429ccae` (ponto anterior `724eb6c5`, tag local de rollback na Hetzner `ghcr.io/robsonodex/clinigo:rollback-pre-8429ccae`).
+  - **Banco (exclusivo Clínica Modelo)**:
+    ```sql
+    BEGIN;
+    DELETE FROM public.appointments
+    WHERE clinic_id = '0c9ccb05-8530-4f8d-8d64-dd3eb6614e30'
+      AND id BETWEEN 'd0000000-0000-4000-8000-000000000801' AND 'd0000000-0000-4000-8000-000000000812';
+    DELETE FROM public.schedules
+    WHERE clinic_id = '0c9ccb05-8530-4f8d-8d64-dd3eb6614e30'
+      AND id BETWEEN 'd0000000-0000-4000-8000-000000000901' AND 'd0000000-0000-4000-8000-000000000924';
+    UPDATE public.clinics
+    SET checkin_settings = COALESCE(checkin_settings, '{}'::jsonb)
+          || '{"require_authorized_device_for_checkin": true, "require_authorized_device_for_start": true}'::jsonb,
+        theme = jsonb_set(COALESCE(theme, '{}'::jsonb), '{reception_visible_modules}',
+          '{"totem": false, "tvPanel": false, "qrScanner": false, "faceCheckin": false}'::jsonb, true)
+    WHERE id = '0c9ccb05-8530-4f8d-8d64-dd3eb6614e30';
+    COMMIT;
+    ```
