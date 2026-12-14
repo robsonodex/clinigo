@@ -760,34 +760,34 @@ export default function RecepcaoPage() {
     const completedItems = queue.filter(i => i.status === 'COMPLETED' && matchesSearch(i))
 
     return (
-        <div className="space-y-5 max-w-[1600px] mx-auto px-2 sm:px-4 py-4">
+        <div className="space-y-3.5 max-w-[1600px] mx-auto px-2 sm:px-4 pt-2 pb-4">
             {/* Cabeçalho Editorial Padrão CliniGo */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-                        <Users className="w-5 h-5" />
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-border">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+                        <Users className="w-4 h-4" />
                     </div>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                    <div className="min-w-0">
+                        <h1 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight leading-tight">
                             Recepção
                         </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Central de atendimento, check-in biométrico, totem e chamadas no Painel de TV
+                        <p className="text-xs text-muted-foreground leading-snug truncate">
+                            Fila do dia, check-in e controle de atendimentos
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
                     {/* Botão de Ação: escolher quais módulos rápidos ficam visíveis na Recepção */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="min-h-[44px] px-3.5 text-xs font-medium gap-2"
+                                className="min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 px-3 text-xs font-medium gap-1.5 whitespace-nowrap shrink-0"
                                 aria-label="Escolher funções visíveis na recepção"
                             >
-                                <LayoutGrid className="w-4 h-4 text-primary" />
+                                <LayoutGrid className="w-3.5 h-3.5 text-primary shrink-0" />
                                 <span>Exibir Funções</span>
                                 <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary/10 text-primary tabular-nums">
                                     {visibleModulesCount}/4
@@ -897,22 +897,75 @@ export default function RecepcaoPage() {
                         variant="outline"
                         onClick={handleManualRefresh}
                         disabled={manualRefreshing}
-                        className="min-h-[44px] px-3.5 text-xs font-medium gap-1.5"
+                        className="min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 px-3 text-xs font-medium gap-1.5 whitespace-nowrap shrink-0"
                     >
-                        <RefreshCw className={`w-4 h-4 ${manualRefreshing ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${manualRefreshing ? 'animate-spin' : ''}`} />
                         <span>Atualizar</span>
                     </Button>
 
-                    {/* Sem Agendamento (Atendimento avulso) */}
+                    {/* Configurações de Atualização */}
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button variant="outline" className="min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 gap-1.5 px-3 text-xs font-medium whitespace-nowrap shrink-0">
+                                <Settings className="w-3.5 h-3.5 shrink-0" />
+                                <span>Configurações</span>
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent className="rounded-lg">
+                            <DialogHeader>
+                                <DialogTitle>Configurações da Recepção</DialogTitle>
+                            </DialogHeader>
+                            <div className="space-y-4 py-4">
+                                <div className="space-y-2">
+                                    <Label>Intervalo de Verificação de Segurança</Label>
+                                    <Select
+                                        value={refreshInterval.toString()}
+                                        onValueChange={(value) => {
+                                            const interval = Number(value)
+                                            setRefreshInterval(interval)
+                                            localStorage.setItem('reception-refresh-interval', interval.toString())
+                                        }}
+                                    >
+                                        <SelectTrigger className="min-h-[44px]">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="120">2 minutos</SelectItem>
+                                            <SelectItem value="180">3 minutos</SelectItem>
+                                            <SelectItem value="300">5 minutos (recomendado)</SelectItem>
+                                            <SelectItem value="600">10 minutos</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-xs text-muted-foreground">
+                                        As atualizações ocorrem em tempo real via conexão direta. Este intervalo é apenas uma verificação complementar a cada {refreshInterval >= 60
+                                            ? `${Math.floor(refreshInterval / 60)} minuto${Math.floor(refreshInterval / 60) > 1 ? 's' : ''}${refreshInterval % 60 ? ` e ${refreshInterval % 60} segundos` : ''}`
+                                            : `${refreshInterval} segundos`}.
+                                    </p>
+                                </div>
+                                {canConfigureTv && (
+                                    <div className="pt-3 border-t border-border">
+                                        <Button asChild variant="outline" className="w-full min-h-[44px] gap-2">
+                                            <Link href="/dashboard/configuracoes?tab=consultorios">
+                                                <Tv className="w-4 h-4 text-primary" />
+                                                Personalizar Aparência, Voz e Salas da TV
+                                            </Link>
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+
+                    {/* Sem Agendamento (Atendimento avulso — CTA primário à direita) */}
                     <Dialog open={showWalkInDialog} onOpenChange={(open) => {
                         setShowWalkInDialog(open)
                         if (!open) setIsCreatingPatient(false)
                     }}>
                         <DialogTrigger asChild>
                             <Button
-                                className="min-h-[44px] px-4 text-xs sm:text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5"
+                                className="min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 px-3.5 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 whitespace-nowrap shrink-0"
                             >
-                                <Plus className="w-4 h-4" />
+                                <Plus className="w-3.5 h-3.5 shrink-0" />
                                 <span>Sem Agendamento</span>
                             </Button>
                         </DialogTrigger>
@@ -966,59 +1019,6 @@ export default function RecepcaoPage() {
                                     </Button>
                                 </div>
                             )}
-                        </DialogContent>
-                    </Dialog>
-
-                    {/* Configurações de Atualização */}
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            <Button variant="outline" className="min-h-[44px] gap-1.5 px-3.5 text-xs font-medium">
-                                <Settings className="w-4 h-4" />
-                                <span>Configurações</span>
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent className="rounded-lg">
-                            <DialogHeader>
-                                <DialogTitle>Configurações da Recepção</DialogTitle>
-                            </DialogHeader>
-                            <div className="space-y-4 py-4">
-                                <div className="space-y-2">
-                                    <Label>Intervalo de Verificação de Segurança</Label>
-                                    <Select
-                                        value={refreshInterval.toString()}
-                                        onValueChange={(value) => {
-                                            const interval = Number(value)
-                                            setRefreshInterval(interval)
-                                            localStorage.setItem('reception-refresh-interval', interval.toString())
-                                        }}
-                                    >
-                                        <SelectTrigger className="min-h-[44px]">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="120">2 minutos</SelectItem>
-                                            <SelectItem value="180">3 minutos</SelectItem>
-                                            <SelectItem value="300">5 minutos (recomendado)</SelectItem>
-                                            <SelectItem value="600">10 minutos</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <p className="text-xs text-muted-foreground">
-                                        As atualizações ocorrem em tempo real via conexão direta. Este intervalo é apenas uma verificação complementar a cada {refreshInterval >= 60
-                                            ? `${Math.floor(refreshInterval / 60)} minuto${Math.floor(refreshInterval / 60) > 1 ? 's' : ''}${refreshInterval % 60 ? ` e ${refreshInterval % 60} segundos` : ''}`
-                                            : `${refreshInterval} segundos`}.
-                                    </p>
-                                </div>
-                                {canConfigureTv && (
-                                    <div className="pt-3 border-t border-border">
-                                        <Button asChild variant="outline" className="w-full min-h-[44px] gap-2">
-                                            <Link href="/dashboard/configuracoes?tab=consultorios">
-                                                <Tv className="w-4 h-4 text-primary" />
-                                                Personalizar Aparência, Voz e Salas da TV
-                                            </Link>
-                                        </Button>
-                                    </div>
-                                )}
-                            </div>
                         </DialogContent>
                     </Dialog>
                 </div>
@@ -1200,37 +1200,37 @@ export default function RecepcaoPage() {
             )}
 
             {/* Barra de KPIs + Busca Rápida na Fila */}
-            <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 flex-1">
+            <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 flex-1 min-w-0">
                     {/* 1. Aguardando */}
-                    <div className="flex items-center justify-between min-h-[40px] px-3.5 bg-card text-card-foreground rounded-lg border border-border shadow-sm select-none">
-                        <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-amber-500" />
-                            <span className="text-xs font-medium text-muted-foreground">Aguardando</span>
+                    <div className="flex items-center justify-between gap-1.5 min-h-[44px] sm:min-h-[38px] px-2.5 xl:px-3 bg-card text-card-foreground rounded-lg border border-border shadow-sm select-none min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap truncate">Aguardando</span>
                         </div>
-                        <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200 tabular-nums shrink-0">
                             {stats.waiting_count}
                         </span>
                     </div>
 
                     {/* 2. Em Atendimento */}
-                    <div className="flex items-center justify-between min-h-[40px] px-3.5 bg-card text-card-foreground rounded-lg border border-border shadow-sm select-none">
-                        <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-primary" />
-                            <span className="text-xs font-medium text-muted-foreground">Em Atendimento</span>
+                    <div className="flex items-center justify-between gap-1.5 min-h-[44px] sm:min-h-[38px] px-2.5 xl:px-3 bg-card text-card-foreground rounded-lg border border-border shadow-sm select-none min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="w-2 h-2 rounded-full bg-primary shrink-0" />
+                            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap truncate">Em Atendimento</span>
                         </div>
-                        <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-md bg-primary/10 text-primary border border-primary/20 tabular-nums">
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-semibold rounded-md bg-primary/10 text-primary border border-primary/20 tabular-nums shrink-0">
                             {stats.in_service_count}
                         </span>
                     </div>
 
                     {/* 3. Atendidos Hoje */}
-                    <div className="flex items-center justify-between min-h-[40px] px-3.5 bg-card text-card-foreground rounded-lg border border-border shadow-sm select-none">
-                        <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-emerald-600" />
-                            <span className="text-xs font-medium text-muted-foreground">Atendidos</span>
+                    <div className="flex items-center justify-between gap-1.5 min-h-[44px] sm:min-h-[38px] px-2.5 xl:px-3 bg-card text-card-foreground rounded-lg border border-border shadow-sm select-none min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+                            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap truncate">Atendidos</span>
                         </div>
-                        <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-semibold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums shrink-0">
                             {stats.completed_count}
                         </span>
                     </div>
@@ -1239,14 +1239,14 @@ export default function RecepcaoPage() {
                     <button
                         type="button"
                         onClick={() => setShowNoShowList(true)}
-                        className="flex items-center justify-between min-h-[40px] px-3.5 bg-card hover:bg-muted/40 text-card-foreground rounded-lg border border-border shadow-sm transition-colors cursor-pointer"
+                        className="flex items-center justify-between gap-1.5 min-h-[44px] sm:min-h-[38px] px-2.5 xl:px-3 bg-card hover:bg-muted/40 text-card-foreground rounded-lg border border-border shadow-sm transition-colors cursor-pointer min-w-0"
                         title="Clique para ver lista de ausentes"
                     >
-                        <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-destructive" />
-                            <span className="text-xs font-medium text-muted-foreground">Ausentes</span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <div className="w-2 h-2 rounded-full bg-destructive shrink-0" />
+                            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap truncate">Ausentes</span>
                         </div>
-                        <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-md bg-destructive/10 text-destructive border border-destructive/20 tabular-nums">
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-semibold rounded-md bg-destructive/10 text-destructive border border-destructive/20 tabular-nums shrink-0">
                             {stats.no_show_count}
                         </span>
                     </button>
@@ -1255,27 +1255,27 @@ export default function RecepcaoPage() {
                     <button
                         type="button"
                         onClick={() => setShowBirthdaysModal(true)}
-                        className="flex items-center justify-between min-h-[40px] px-3.5 bg-card hover:bg-muted/40 text-card-foreground rounded-lg border border-border shadow-sm transition-colors cursor-pointer"
+                        className="flex items-center justify-between gap-1.5 min-h-[44px] sm:min-h-[38px] px-2.5 xl:px-3 bg-card hover:bg-muted/40 text-card-foreground rounded-lg border border-border shadow-sm transition-colors cursor-pointer min-w-0"
                         title="Clique para ver aniversariantes"
                     >
-                        <div className="flex items-center gap-2">
-                            <Cake className="w-3.5 h-3.5 text-amber-600" />
-                            <span className="text-xs font-medium text-muted-foreground">Aniversários</span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                            <Cake className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span className="text-xs font-medium text-muted-foreground whitespace-nowrap truncate">Aniversários</span>
                         </div>
-                        <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
                             Ver
                         </span>
                     </button>
                 </div>
 
                 {/* Busca Rápida na Fila */}
-                <div className="relative w-full lg:w-72 shrink-0">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <div className="relative w-full lg:w-60 xl:w-72 shrink-0">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                     <Input
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Filtrar paciente ou terapeuta..."
-                        className="pl-9 pr-9 min-h-[40px] bg-card"
+                        className="pl-8 pr-8 min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 text-xs sm:text-sm bg-card"
                     />
                     {searchQuery && (
                         <button
@@ -1374,10 +1374,10 @@ export default function RecepcaoPage() {
             </Dialog>
 
             {/* 3-Panel Kanban Queue Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* Column 1: Aguardando */}
-                <div className="bg-muted/30 rounded-lg p-3.5 border border-border shadow-sm flex flex-col min-h-[500px]">
-                    <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-border/60">
+                <div className="bg-muted/30 rounded-lg p-3 border border-border shadow-sm flex flex-col min-h-[500px]">
+                    <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border/60">
                         <div className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-amber-500" />
                             <h3 className="font-semibold text-foreground text-xs uppercase tracking-wider">
@@ -1674,8 +1674,8 @@ export default function RecepcaoPage() {
                 </div>
 
                 {/* Column 2: Em Atendimento */}
-                <div className="bg-muted/30 rounded-lg p-3.5 border border-border shadow-sm flex flex-col min-h-[500px]">
-                    <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-border/60">
+                <div className="bg-muted/30 rounded-lg p-3 border border-border shadow-sm flex flex-col min-h-[500px]">
+                    <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border/60">
                         <div className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-primary" />
                             <h3 className="font-semibold text-foreground text-xs uppercase tracking-wider">
@@ -1757,8 +1757,8 @@ export default function RecepcaoPage() {
                 </div>
 
                 {/* Column 3: Concluídos */}
-                <div className="bg-muted/30 rounded-lg p-3.5 border border-border shadow-sm flex flex-col min-h-[500px]">
-                    <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-border/60">
+                <div className="bg-muted/30 rounded-lg p-3 border border-border shadow-sm flex flex-col min-h-[500px]">
+                    <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-border/60">
                         <div className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-emerald-600" />
                             <h3 className="font-semibold text-foreground text-xs uppercase tracking-wider">
