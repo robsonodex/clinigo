@@ -5078,3 +5078,17 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
   - **Ajuste visual em `Faturamento TISS`**: cabeçalho editorial alinhado e filtros de data (`De` / `Até`) em grid de 12 colunas sem corte de `dd/mm/aaaa` em `components/tiss/account-elaboration-tab.tsx`.
   - **Middleware**: cache de perfil e clínica estendido para `120s` e reconhecimento de `next-router-segment-prefetch` do Next.js 16 em `isPrefetchRequest`.
 - **Como reverter**: `git revert 0a048adb` (tag local de rollback na Hetzner `ghcr.io/robsonodex/clinigo:rollback-pre-0a048adb`).
+
+
+---
+
+### Correção das CHECK Constraints de Expiração de Teste Grátis (`clinics_approval_status_check` e `clinics_block_type_check`) e Bloqueio Automático Imediato (15/12/2026)
+
+- **Escopo**: Global (`public.clinics` no PostgreSQL Hetzner — todas as clínicas em período de teste grátis de 7 dias). Nenhuma alteração de código da aplicação nem restart de container necessários.
+- **Causa raiz**:
+  - A regra de corte às `00:00 BRT` do dia de vencimento (`lib/auth/clinic-lockdown.ts` + `pg_cron` `clinigo-expire-trials` às `00:05 BRT`) já localizava corretamente clínicas expiradas (`found_expired = 1`), mas o `UPDATE` em `GET /api/cron/expire-trials` falhava com `SQLSTATE 23514` (`expired = 0`) porque `clinics_approval_status_check` não permitia `'expired'` e `clinics_block_type_check` não permitia `'TRIAL_EXPIRED'`.
+- **Migração aplicada (`supabase/migrations/20261215113000_allow_trial_expired_constraints.sql`)**:
+  - Expandida `clinics_approval_status_check` para aceitar `'expired'` (mantendo todos os valores anteriores).
+  - Expandida `clinics_block_type_check` para aceitar `'TRIAL_EXPIRED'` (mantendo todos os valores anteriores e `NULL`).
+  - Executado `GET https://clinigo.app/api/cron/expire-trials` ao vivo → `HTTP 200` (`checked_trials: 2, found_expired: 1, expired: 1`), bloqueando imediatamente a clínica **SL PSICOMOTRICIDADE** (`365c1732-5ac5-4cc8-b390-99864610b42e`, `approval_status = 'expired'`, `is_active = false`, `block_type = 'TRIAL_EXPIRED'`, `active_sessions = 0`), direcionando o administrador ao fluxo de contratação autônoma `/conta-bloqueada?type=trial_expired` (e equipe para `/conta-bloqueada?type=trial_expired&role=staff`) e mantendo intactas clínicas com teste ainda vigente.
+- **Como reverter**: executar o script reverso comentado ao final de `supabase/migrations/20261215113000_allow_trial_expired_constraints.sql`.
