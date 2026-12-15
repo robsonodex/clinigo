@@ -9,6 +9,7 @@ export interface ClinicInfo {
     slug: string
     logo_url: string | null
     primary_color: string | null
+    theme?: Record<string, any> | null
 }
 
 export function useClinic() {
@@ -19,19 +20,21 @@ export function useClinic() {
     const clinicSlug = clinic?.slug || ''
     const clinicLogoUrl = clinic?.logo_url || null
     const clinicPrimaryColor = clinic?.primary_color || null
+    const clinicTheme = clinic?.theme ?? null
 
     const clinicInfo: ClinicInfo | null = useMemo(
         () =>
             clinicId
                 ? {
-                      id: clinicId,
-                      name: clinicName,
-                      slug: clinicSlug,
-                      logo_url: clinicLogoUrl,
-                      primary_color: clinicPrimaryColor,
-                  }
+                    id: clinicId,
+                    name: clinicName,
+                    slug: clinicSlug,
+                    logo_url: clinicLogoUrl,
+                    primary_color: clinicPrimaryColor,
+                    theme: clinicTheme,
+                }
                 : null,
-        [clinicId, clinicName, clinicSlug, clinicLogoUrl, clinicPrimaryColor]
+        [clinicId, clinicName, clinicSlug, clinicLogoUrl, clinicPrimaryColor, clinicTheme]
     )
 
     return {

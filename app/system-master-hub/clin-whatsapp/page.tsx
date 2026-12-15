@@ -220,7 +220,7 @@ export default function ClinWhatsAppPage() {
 
         try {
           var res: any = null
-          
+
           if (msg.image_base64) {
             // Converter base64 para File e enviar via FormData
             try {
@@ -408,7 +408,7 @@ export default function ClinWhatsAppPage() {
     setEditingMessageId(msg.id)
     setSubject(msg.subject)
     setMessage(msg.message)
-    
+
     // Formata a data ISO para YYYY-MM-DDThh:mm exigido pelo input datetime-local
     if (msg.scheduled_for) {
       const date = new Date(msg.scheduled_for)
@@ -416,14 +416,14 @@ export default function ClinWhatsAppPage() {
       const localISOTime = new Date(date.getTime() - tzOffset).toISOString().slice(0, 16)
       setScheduledFor(localISOTime)
     }
-    
+
     // Detecta se era administrador ou manual
     const admin = admins.find(a => {
       const cleanA = a.phone.replace(/\D/g, '')
       const cleanM = msg.recipient_phone.replace(/\D/g, '')
       return cleanA === cleanM || (cleanA.startsWith('55') && cleanA.substring(2) === cleanM) || (cleanM.startsWith('55') && cleanM.substring(2) === cleanA)
     })
-    
+
     if (admin) {
       setSendMethod('registered')
       setSelectedAdminId(admin.id)
@@ -813,7 +813,7 @@ export default function ClinWhatsAppPage() {
 
     setLoadingScheduled(true)
     const formattedText = `*Assunto:* ${msg.subject.trim()}\n\n${msg.message.trim()}`
-    
+
     try {
       const res = await fetch('/api/clin-whatsapp/send', {
         method: 'POST',
@@ -836,7 +836,7 @@ export default function ClinWhatsAppPage() {
             error_message: errorMsg
           })
           .eq('id', msg.id)
-        
+
         alert(`Falha no envio: ${errorMsg}`)
       } else {
         await supabase
@@ -847,7 +847,7 @@ export default function ClinWhatsAppPage() {
             error_message: null
           })
           .eq('id', msg.id)
-        
+
         alert(`Mensagem enviada com sucesso para ${msg.recipient_name}!`)
       }
 
@@ -862,7 +862,7 @@ export default function ClinWhatsAppPage() {
   const handleTriggerQueue = async () => {
     // Filtra mensagens pendentes que já passaram do horário de envio
     const pendingExpired = scheduledMessages.filter(m => m.status === 'pending' && new Date(m.scheduled_for) <= new Date())
-    
+
     if (pendingExpired.length === 0) {
       alert('Nenhuma mensagem programada vencida está pendente de envio no momento.')
       return
@@ -880,7 +880,7 @@ export default function ClinWhatsAppPage() {
 
     for (const msg of pendingExpired) {
       var formattedText = `*Assunto:* ${msg.subject.trim()}\n\n${msg.message.trim()}`
-      
+
       try {
         var res: any = null
 
@@ -1231,11 +1231,10 @@ export default function ClinWhatsAppPage() {
         >
           {/* Status Badge */}
           <div className="flex items-center gap-3 mb-6">
-            <div className={`w-3 h-3 rounded-full ${
-              status === 'connected' ? 'bg-emerald-500 animate-pulse' :
-              status === 'connecting' ? 'bg-yellow-500 animate-pulse' :
-              'bg-red-500'
-            }`} />
+            <div className={`w-3 h-3 rounded-full ${status === 'connected' ? 'bg-emerald-500 animate-pulse' :
+                status === 'connecting' ? 'bg-yellow-500 animate-pulse' :
+                  'bg-red-500'
+              }`} />
             <span className="text-lg font-medium text-white">
               {status === 'loading' && 'Verificando...'}
               {status === 'connected' && `Conectado — ${phoneNumber || 'Número ativo'}`}
@@ -1336,22 +1335,20 @@ export default function ClinWhatsAppPage() {
         <div className="flex bg-gray-900/60 p-1.5 rounded-xl border border-gray-800 mt-8 mb-6 max-w-md">
           <button
             onClick={() => setActiveTab('instant')}
-            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
-              activeTab === 'instant'
+            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${activeTab === 'instant'
                 ? 'bg-emerald-600/90 text-white shadow-lg'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800/30'
-            }`}
+              }`}
           >
             <Send className="w-4 h-4" />
             Envio Instantâneo
           </button>
           <button
             onClick={() => setActiveTab('scheduled')}
-            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
-              activeTab === 'scheduled'
+            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${activeTab === 'scheduled'
                 ? 'bg-emerald-600/90 text-white shadow-lg'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800/30'
-            }`}
+              }`}
           >
             <Calendar className="w-4 h-4" />
             Mensagens Programadas
@@ -1405,11 +1402,10 @@ export default function ClinWhatsAppPage() {
                         setSendMethod('registered')
                         setSendError(null)
                       }}
-                      className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 min-h-[44px] ${
-                        sendMethod === 'registered'
+                      className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 min-h-[44px] ${sendMethod === 'registered'
                           ? 'bg-emerald-600/30 border border-emerald-500/30 text-emerald-300'
                           : 'text-gray-400 hover:text-white hover:bg-gray-800/30 border border-transparent'
-                      }`}
+                        }`}
                     >
                       <span>👥</span> Cadastrado
                     </button>
@@ -1419,11 +1415,10 @@ export default function ClinWhatsAppPage() {
                         setSendMethod('manual')
                         setSendError(null)
                       }}
-                      className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 min-h-[44px] ${
-                        sendMethod === 'manual'
+                      className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 min-h-[44px] ${sendMethod === 'manual'
                           ? 'bg-emerald-600/30 border border-emerald-500/30 text-emerald-300'
                           : 'text-gray-400 hover:text-white hover:bg-gray-800/30 border border-transparent'
-                      }`}
+                        }`}
                     >
                       <span>📱</span> Manual
                     </button>
@@ -1433,11 +1428,10 @@ export default function ClinWhatsAppPage() {
                         setSendMethod('bulk')
                         setSendError(null)
                       }}
-                      className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 min-h-[44px] ${
-                        sendMethod === 'bulk'
+                      className={`flex-1 py-2 px-3 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 min-h-[44px] ${sendMethod === 'bulk'
                           ? 'bg-blue-600/30 border border-blue-500/30 text-blue-300'
                           : 'text-gray-400 hover:text-white hover:bg-gray-800/30 border border-transparent'
-                      }`}
+                        }`}
                     >
                       <Users className="w-3.5 h-3.5" /> Envio em Massa
                     </button>
@@ -1638,9 +1632,8 @@ export default function ClinWhatsAppPage() {
                     </div>
                     <div className="w-full bg-gray-800 rounded-full h-3 overflow-hidden">
                       <div
-                        className={`h-3 rounded-full transition-all duration-500 ${
-                          bulkProgress.status === 'done' ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'
-                        }`}
+                        className={`h-3 rounded-full transition-all duration-500 ${bulkProgress.status === 'done' ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'
+                          }`}
                         style={{ width: `${((bulkProgress.sent + bulkProgress.failed) / bulkProgress.total) * 100}%` }}
                       />
                     </div>
@@ -1723,8 +1716,8 @@ export default function ClinWhatsAppPage() {
                     {editingMessageId ? 'Editar Mensagem Programada' : 'Programar Novo Envio em Lote'}
                   </h2>
                   <p className="text-gray-400 text-sm mt-1">
-                    {editingMessageId 
-                      ? 'Modifique os dados abaixo para atualizar o agendamento na fila.' 
+                    {editingMessageId
+                      ? 'Modifique os dados abaixo para atualizar o agendamento na fila.'
                       : 'Configure múltiplos horários e associe vários contatos para disparo automático na fila.'}
                   </p>
                 </div>
@@ -1836,11 +1829,10 @@ export default function ClinWhatsAppPage() {
                               setSendMethod('registered')
                               setScheduleError(null)
                             }}
-                            className={`flex-1 py-2 px-4 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2 min-h-[44px] ${
-                              sendMethod === 'registered'
+                            className={`flex-1 py-2 px-4 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2 min-h-[44px] ${sendMethod === 'registered'
                                 ? 'bg-emerald-600/30 border border-emerald-500/30 text-emerald-300'
                                 : 'text-gray-400 hover:text-white hover:bg-gray-800/30 border border-transparent'
-                            }`}
+                              }`}
                           >
                             <Users className="w-3.5 h-3.5" />
                             Administrador Cadastrado
@@ -1851,11 +1843,10 @@ export default function ClinWhatsAppPage() {
                               setSendMethod('manual')
                               setScheduleError(null)
                             }}
-                            className={`flex-1 py-2 px-4 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2 min-h-[44px] ${
-                              sendMethod === 'manual'
+                            className={`flex-1 py-2 px-4 rounded-md text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2 min-h-[44px] ${sendMethod === 'manual'
                                 ? 'bg-emerald-600/30 border border-emerald-500/30 text-emerald-300'
                                 : 'text-gray-400 hover:text-white hover:bg-gray-800/30 border border-transparent'
-                            }`}
+                              }`}
                           >
                             <Phone className="w-3.5 h-3.5" />
                             Digitar Número Manual
@@ -2191,16 +2182,14 @@ export default function ClinWhatsAppPage() {
                             {msg.subject}
                           </td>
                           <td className="px-6 py-4">
-                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
-                              msg.status === 'sent' ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400' :
-                              msg.status === 'failed' ? 'bg-red-500/10 border border-red-500/30 text-red-400' :
-                              'bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 animate-pulse'
-                            }`}>
-                              <span className={`w-1.5 h-1.5 rounded-full ${
-                                msg.status === 'sent' ? 'bg-emerald-400' :
-                                msg.status === 'failed' ? 'bg-red-400' :
-                                'bg-yellow-400'
-                              }`} />
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${msg.status === 'sent' ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400' :
+                                msg.status === 'failed' ? 'bg-red-500/10 border border-red-500/30 text-red-400' :
+                                  'bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 animate-pulse'
+                              }`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${msg.status === 'sent' ? 'bg-emerald-400' :
+                                  msg.status === 'failed' ? 'bg-red-400' :
+                                    'bg-yellow-400'
+                                }`} />
                               {msg.status === 'sent' && 'Enviado'}
                               {msg.status === 'failed' && 'Falhou'}
                               {msg.status === 'pending' && 'Pendente'}
@@ -2267,7 +2256,7 @@ export default function ClinWhatsAppPage() {
           </div>
         </div>
       </div>
-      
+
       {/* Estilos inline para o input de data no layout escuro */}
       <style jsx global>{`
         .color-scheme-dark {

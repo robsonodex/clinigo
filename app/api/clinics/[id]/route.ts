@@ -18,34 +18,38 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: RoutePara
         const resolvedParams = await params
         const clinicId = resolvedParams.id
 
-        console.log('[GET /api/clinics/[clinicId]] resolvedParams:', resolvedParams)
-        console.log('[GET /api/clinics/[clinicId]] clinicId:', clinicId)
+        // Autenticação real via Supabase Auth + perfil em public.users
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: authError } = await sessionClient.auth.getUser()
 
-        const userId = request.headers.get('x-user-id')
-        const userRole = request.headers.get('x-user-role')
-
-        console.log('[GET /api/clinics/[clinicId]] Debug:', {
-            clinicId,
-            userId,
-            userRole,
-            hasUserId: !!userId,
-            hasUserRole: !!userRole,
-            usingServiceRole: (userRole === 'SUPER_ADMIN' || userRole === 'CLINIC_ADMIN')
-        })
-
-        // Require authentication
-        if (!userId) {
-            console.log('[GET /api/clinics/[clinicId]] Missing userId header')
+        if (authError || !authUser) {
             return NextResponse.json(
                 { success: false, error: { message: 'Não autorizado', code: 'UNAUTHORIZED' } },
                 { status: 401 }
             )
         }
 
-        // SUPER_ADMIN and CLINIC_ADMIN use service role to bypass RLS
+        const adminDb = createServiceRoleClient()
+        const { data: callerProfile } = await adminDb
+            .from('users')
+            .select('id, role, clinic_id')
+            .eq('id', authUser.id)
+            .single()
+
+        const userId = authUser.id
+        const userRole = (callerProfile as any)?.role
+        const callerClinicId = (callerProfile as any)?.clinic_id
+
+        if (!userRole || (userRole !== 'SUPER_ADMIN' && (!['CLINIC_ADMIN', 'RECEPTIONIST'].includes(userRole) || callerClinicId !== clinicId))) {
+            return NextResponse.json(
+                { success: false, error: { message: 'Acesso negado', code: 'FORBIDDEN' } },
+                { status: 403 }
+            )
+        }
+
         const supabase = (userRole === 'SUPER_ADMIN' || userRole === 'CLINIC_ADMIN')
-            ? createServiceRoleClient()
-            : await createClient()
+            ? adminDb
+            : sessionClient
 
         console.log('[GET /api/clinics/[clinicId]] Attempting to fetch clinic...', {
             clientType: (userRole === 'SUPER_ADMIN' || userRole === 'CLINIC_ADMIN') ? 'SERVICE_ROLE' : 'USER',
@@ -151,17 +155,26 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: RoutePara
 export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RouteParams) => {
     try {
         const { id: clinicId } = await params
-        const userId = request.headers.get('x-user-id')
-        const userRole = request.headers.get('x-user-role')
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: authError } = await sessionClient.auth.getUser()
 
-        if (!userId) {
+        if (authError || !authUser) {
             return NextResponse.json(
                 { success: false, error: { message: 'Não autorizado', code: 'UNAUTHORIZED' } },
                 { status: 401 }
             )
         }
 
-        // Only SUPER_ADMIN, CLINIC_ADMIN, and RECEPTIONIST can update clinic
+        const adminDb = createServiceRoleClient()
+        const { data: callerProfile } = await adminDb
+            .from('users')
+            .select('id, role, clinic_id')
+            .eq('id', authUser.id)
+            .single()
+
+        const userId = authUser.id
+        const userRole = (callerProfile as any)?.role
+
         if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST'].includes(userRole || '')) {
             return NextResponse.json(
                 { success: false, error: { message: 'Acesso negado para este perfil', code: 'FORBIDDEN' } },
@@ -171,16 +184,8 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
 
         const body = await request.json()
 
-        // Check authorization and field permissions for non-super-admins
         if (userRole !== 'SUPER_ADMIN') {
-            const authClient = await createClient()
-            const { data: user } = await authClient
-                .from('users')
-                .select('clinic_id, role')
-                .eq('id', userId)
-                .single()
-
-            if ((user as any)?.clinic_id !== clinicId) {
+            if ((callerProfile as any)?.clinic_id !== clinicId) {
                 return NextResponse.json(
                     { success: false, error: { message: 'Acesso negado: clínica não pertence ao usuário', code: 'FORBIDDEN' } },
                     { status: 403 }
@@ -278,18 +283,32 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
 export const DELETE = withAxiom(async (request: AxiomRequest, { params }: RouteParams) => {
     try {
         const { id: clinicId } = await params
-        const userRole = request.headers.get('x-user-role')
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: authError } = await sessionClient.auth.getUser()
+
+        if (authError || !authUser) {
+            return NextResponse.json(
+                { success: false, error: { message: 'Não autorizado', code: 'UNAUTHORIZED' } },
+                { status: 401 }
+            )
+        }
+
+        const supabase = createServiceRoleClient()
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role')
+            .eq('id', authUser.id)
+            .single()
+
         const { searchParams } = new URL(request.url)
         const hardDelete = searchParams.get('hard') === 'true'
 
-        if (userRole !== 'SUPER_ADMIN') {
+        if ((callerProfile as any)?.role !== 'SUPER_ADMIN') {
             return NextResponse.json(
                 { success: false, error: { message: 'Apenas super administradores podem excluir clínicas', code: 'FORBIDDEN' } },
                 { status: 403 }
             )
         }
-
-        const supabase = createServiceRoleClient()
 
         // Get clinic info first
         const { data: clinic } = await supabase

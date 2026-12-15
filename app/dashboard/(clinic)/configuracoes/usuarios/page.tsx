@@ -1232,7 +1232,7 @@ export default function UsuariosPermissoesPage() {
                             onClick={(e) => {
                                 e.preventDefault()
                                 if (userToToggle) {
-                                    handleToggleUserStatus(userToToggle.id, userToToggle.status !== 'active').catch(() => {})
+                                    handleToggleUserStatus(userToToggle.id, userToToggle.status !== 'active').catch(() => { })
                                 }
                             }}
                             className={cn(

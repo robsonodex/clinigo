@@ -36,24 +36,55 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         const conversationIds = participations.map(p => p.conversation_id)
         const lastReadMap = new Map(participations.map(p => [p.conversation_id, p.last_read_at]))
 
-        // Fetch conversations
+        // Fetch conversations (limitado a 100 mais recentes para evitar degradação O(N))
         const { data: conversations, error } = await adminDb
             .from('chat_conversations')
             .select('*')
             .in('id', conversationIds)
             .order('last_message_at', { ascending: false })
+            .limit(100)
 
         if (error) {
             console.error('[Chat] Error fetching conversations:', error)
             return NextResponse.json({ error: 'Erro ao buscar conversas' }, { status: 500 })
         }
 
-        // Enrich with unread count and participants
+        const fetchedConvIds = (conversations || []).map(c => c.id)
+        if (fetchedConvIds.length === 0) {
+            return NextResponse.json({ data: [] })
+        }
+
+        // Batch load de todos os participantes e usuários (elimina N+1)
+        const { data: allParticipants } = await adminDb
+            .from('chat_participants')
+            .select('conversation_id, user_id, role')
+            .in('conversation_id', fetchedConvIds)
+
+        const allUserIds = Array.from(new Set((allParticipants || []).map(p => p.user_id)))
+        const { data: allUserInfos } = allUserIds.length > 0
+            ? await adminDb
+                .from('users')
+                .select('id, full_name, avatar_url, role')
+                .in('id', allUserIds)
+            : { data: [] }
+
+        const userInfoMap = new Map((allUserInfos || []).map(u => [u.id, u]))
+        const participantsByConv = new Map<string, Array<{ user_id: string; role: string; users: any }>>()
+        for (const p of (allParticipants || [])) {
+            const list = participantsByConv.get(p.conversation_id) || []
+            list.push({
+                user_id: p.user_id,
+                role: p.role,
+                users: userInfoMap.get(p.user_id) || null,
+            })
+            participantsByConv.set(p.conversation_id, list)
+        }
+
+        // Enrich with unread count e participantes em memória
         const enriched = await Promise.all(
             (conversations || []).map(async (conv) => {
                 const lastReadAt = lastReadMap.get(conv.id) || conv.created_at
 
-                // Count unread messages
                 const { count: unreadCount } = await adminDb
                     .from('chat_messages')
                     .select('*', { count: 'exact', head: true })
@@ -61,24 +92,6 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
                     .eq('is_deleted', false)
                     .gt('created_at', lastReadAt)
                     .neq('sender_id', user.id)
-
-                // Get participants with names
-                const { data: participants } = await adminDb
-                    .from('chat_participants')
-                    .select('user_id, role')
-                    .eq('conversation_id', conv.id)
-
-                // Get user info for participants
-                const participantIds = (participants || []).map(p => p.user_id)
-                const { data: userInfos } = await adminDb
-                    .from('users')
-                    .select('id, full_name, avatar_url, role')
-                    .in('id', participantIds)
-
-                const enrichedParticipants = (participants || []).map(p => ({
-                    ...p,
-                    users: userInfos?.find(u => u.id === p.user_id) || null,
-                }))
 
                 return {
                     id: conv.id,
@@ -90,7 +103,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
                     last_message_preview: conv.last_message_preview,
                     created_at: conv.created_at,
                     unread_count: unreadCount || 0,
-                    participants: enrichedParticipants,
+                    participants: participantsByConv.get(conv.id) || [],
                 }
             })
         )
@@ -130,10 +143,37 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ error: 'Tipo da conversa é obrigatório' }, { status: 400 })
         }
 
-        let conversationClinicId = clinic_id || profile.clinic_id
+        // Isolamento multi-tenant: apenas SUPER_ADMIN pode especificar clinic_id diferente do próprio perfil
+        const conversationClinicId = profile.role === 'SUPER_ADMIN'
+            ? (clinic_id || profile.clinic_id)
+            : profile.clinic_id
 
-        if (type === 'support' && profile.role !== 'SUPER_ADMIN') {
-            conversationClinicId = profile.clinic_id
+        if (!conversationClinicId) {
+            return NextResponse.json({ error: 'Clínica não identificada' }, { status: 403 })
+        }
+
+        const requestedPids = Array.isArray(participant_ids)
+            ? participant_ids.filter((pid: unknown): pid is string => typeof pid === 'string' && pid !== user.id)
+            : []
+
+        let validPids: string[] = []
+        if (requestedPids.length > 0) {
+            const { data: candidateUsers } = await adminDb
+                .from('users')
+                .select('id, clinic_id, role')
+                .in('id', requestedPids)
+
+            validPids = (candidateUsers || [])
+                .filter((u: any) =>
+                    profile.role === 'SUPER_ADMIN' ||
+                    u.clinic_id === conversationClinicId ||
+                    (type === 'support' && u.role === 'SUPER_ADMIN')
+                )
+                .map((u: any) => u.id)
+
+            if (validPids.length !== requestedPids.length) {
+                return NextResponse.json({ error: 'Um ou mais participantes não pertencem à sua clínica' }, { status: 403 })
+            }
         }
 
         // Create conversation
@@ -158,17 +198,12 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             { conversation_id: conversation.id, user_id: user.id, role: 'admin' },
         ]
 
-        // Add other participants
-        if (participant_ids && Array.isArray(participant_ids)) {
-            for (const pid of participant_ids) {
-                if (pid !== user.id) {
-                    participantsToAdd.push({
-                        conversation_id: conversation.id,
-                        user_id: pid,
-                        role: 'member',
-                    })
-                }
-            }
+        for (const pid of validPids) {
+            participantsToAdd.push({
+                conversation_id: conversation.id,
+                user_id: pid,
+                role: 'member',
+            })
         }
 
         // For support: auto-add super admins

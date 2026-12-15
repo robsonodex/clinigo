@@ -179,7 +179,7 @@ function TvLayoutThumbnail({ layoutId }: { layoutId: TvLayoutType }) {
     return (
         <div className="w-full aspect-video rounded-lg border border-slate-800 bg-[#081210] flex flex-col items-center justify-center p-3 overflow-hidden">
             <div className="text-[7px] text-emerald-300 font-semibold uppercase tracking-widest mb-0.5">Senha P-003</div>
-            <div className="text-base sm:text-lg font-extrabold text-white tracking-tight">LUCAS MENDES</div>
+            <div className="text-base sm:text-lg font-semibold text-white tracking-tight">LUCAS MENDES</div>
             <div className="mt-1 px-3 py-0.5 rounded bg-[#155E4B] text-[8px] text-white font-semibold">
                 SALA 01
             </div>
@@ -810,11 +810,10 @@ export function ConsultingRoomsSettings() {
                                     type="button"
                                     onClick={() => handleSaveTvLayout(option.id)}
                                     disabled={savingLayout !== null}
-                                    className={`text-left group relative rounded-lg border-2 p-4 transition-colors ${
-                                        isSelected
+                                    className={`text-left group relative rounded-lg border-2 p-4 transition-colors ${isSelected
                                             ? 'border-primary bg-primary/5'
                                             : 'border-border bg-card hover:border-primary/45'
-                                    }`}
+                                        }`}
                                 >
                                     <div className="flex items-start justify-between gap-2 mb-3">
                                         <div className="space-y-1">

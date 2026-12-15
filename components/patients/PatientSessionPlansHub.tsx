@@ -49,10 +49,10 @@ const SPECIALTY_CATALOG: SpecialtyMeta[] = [
         icon: Mic,
     },
     {
-        slug: 'terapia_aba',
-        title: 'Terapia ABA',
+        slug: 'intervencao_precoce_aba',
+        title: 'Intervenção Precoce (ABA)',
         description: 'Programas comportamentais, coleta DTT/NET e níveis de ajuda.',
-        href: (patientId) => `/dashboard/pacientes/${patientId}/planos-sessao/terapia_aba`,
+        href: (patientId) => `/dashboard/pacientes/${patientId}/planos-sessao/intervencao-precoce-aba`,
         icon: Shapes,
     },
     {
@@ -73,7 +73,7 @@ const SPECIALTY_CATALOG: SpecialtyMeta[] = [
         slug: 'terapia_ocupacional',
         title: 'Terapia Ocupacional',
         description: 'Integração sensorial, AVDs, coordenação motora fina e autonomia.',
-        href: (patientId) => `/dashboard/pacientes/${patientId}/planos-sessao/terapia_ocupacional`,
+        href: (patientId) => `/dashboard/pacientes/${patientId}/planos-sessao/terapia-ocupacional`,
         icon: Hand,
     },
 ]
@@ -132,9 +132,9 @@ export function PatientSessionPlansHub({ patientId }: { patientId: string }) {
                         </CardDescription>
                     </div>
                     {evolutionManualEnabled && (
-                        <Button variant="outline" size="sm" asChild className="min-h-[44px] sm:min-h-[38px] text-xs gap-1.5 shrink-0">
-                            <Link href={`/dashboard/pacientes/${patientId}/manual-evolucao`}>
-                                <BookOpen className="w-3.5 h-3.5 text-[#155E4B]" />
+                        <Button variant="outline" size="sm" asChild className="h-9 min-h-[44px] sm:min-h-[36px] text-xs font-medium gap-1.5 shrink-0 shadow-none">
+                            <Link href="/dashboard/manual-evolucao" prefetch={false}>
+                                <BookOpen className="w-3.5 h-3.5 text-primary" />
                                 Manual de Evolução
                             </Link>
                         </Button>
@@ -166,16 +166,17 @@ export function PatientSessionPlansHub({ patientId }: { patientId: string }) {
                                 <Link
                                     key={item.slug}
                                     href={item.href(patientId)}
-                                    className="group rounded-xl border border-border bg-background hover:border-[#155E4B]/50 hover:bg-muted/20 p-4 transition-all flex flex-col justify-between gap-3"
+                                    prefetch={false}
+                                    className="group rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-muted/25 p-4 transition-colors flex flex-col justify-between gap-3"
                                 >
                                     <div className="flex items-start justify-between gap-3">
-                                        <div className="w-9 h-9 rounded-lg bg-[#E8F2EE] text-[#155E4B] flex items-center justify-center shrink-0">
+                                        <div className="w-8 h-8 rounded-md bg-muted text-foreground/80 border border-border group-hover:bg-accent group-hover:text-primary group-hover:border-primary/25 flex items-center justify-center shrink-0 transition-colors">
                                             <Icon className="w-4 h-4" />
                                         </div>
-                                        <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-[#155E4B] transition-colors shrink-0" />
+                                        <ArrowUpRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
                                     </div>
                                     <div>
-                                        <h3 className="text-sm font-semibold text-foreground group-hover:text-[#155E4B] transition-colors">
+                                        <h3 className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
                                             {item.title}
                                         </h3>
                                         <p className="text-xs text-muted-foreground mt-1 leading-relaxed">

@@ -568,108 +568,107 @@ export default function ConformidadeEvolucaoPage() {
                                 {filteredDoctors.map((doc) => {
                                     const isExpanded = expandedDoctors.has(doc.doctor_id)
                                     return (
-                                    <div key={doc.doctor_id} className="border border-border rounded-xl overflow-hidden transition-all duration-150">
-                                        {/* Row principal */}
-                                        <button
-                                            type="button"
-                                            onClick={() => toggleDoctor(doc.doctor_id)}
-                                            aria-expanded={isExpanded}
-                                            className="w-full min-h-[44px] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 sm:p-4 hover:bg-muted/40 active:bg-muted/60 transition-colors text-left"
-                                        >
-                                            <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-                                                <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${getBarColor(doc.compliance_rate)}`} />
-                                                <span className="text-sm font-semibold text-foreground truncate">
-                                                    {doc.doctor_name}
-                                                </span>
-                                                {getStatusBadge(doc.compliance_rate)}
-                                            </div>
-
-                                            <div className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm pl-5 sm:pl-0">
-                                                <div className="flex flex-col items-center min-w-[3.5rem]">
-                                                    <span className="font-bold tabular-nums text-foreground">{doc.total_attended}</span>
-                                                    <span className="text-[11px] text-muted-foreground font-medium">Atendidos</span>
-                                                </div>
-                                                <div className="flex flex-col items-center min-w-[3.5rem]">
-                                                    <span className="font-bold tabular-nums text-blue-600">{doc.total_evolutions}</span>
-                                                    <span className="text-[11px] text-muted-foreground font-medium">Evoluções</span>
-                                                </div>
-                                                <div className="flex flex-col items-center min-w-[3.5rem]">
-                                                    <span className={`font-bold tabular-nums ${doc.compliance_rate >= 80 ? 'text-emerald-600' : doc.compliance_rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
-                                                        {Math.min(doc.compliance_rate, 100)}%
+                                        <div key={doc.doctor_id} className="border border-border rounded-xl overflow-hidden transition-all duration-150">
+                                            {/* Row principal */}
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleDoctor(doc.doctor_id)}
+                                                aria-expanded={isExpanded}
+                                                className="w-full min-h-[44px] flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 p-3 sm:p-4 hover:bg-muted/40 active:bg-muted/60 transition-colors text-left"
+                                            >
+                                                <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                                                    <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${getBarColor(doc.compliance_rate)}`} />
+                                                    <span className="text-sm font-semibold text-foreground truncate">
+                                                        {doc.doctor_name}
                                                     </span>
-                                                    <span className="text-[11px] text-muted-foreground font-medium">Conform.</span>
+                                                    {getStatusBadge(doc.compliance_rate)}
                                                 </div>
-                                                <div className="flex items-center min-w-[2rem]">
-                                                    {isExpanded
-                                                        ? <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                                                        : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+
+                                                <div className="flex items-center gap-3 sm:gap-6 text-xs sm:text-sm pl-5 sm:pl-0">
+                                                    <div className="flex flex-col items-center min-w-[3.5rem]">
+                                                        <span className="font-bold tabular-nums text-foreground">{doc.total_attended}</span>
+                                                        <span className="text-[11px] text-muted-foreground font-medium">Atendidos</span>
+                                                    </div>
+                                                    <div className="flex flex-col items-center min-w-[3.5rem]">
+                                                        <span className="font-bold tabular-nums text-blue-600">{doc.total_evolutions}</span>
+                                                        <span className="text-[11px] text-muted-foreground font-medium">Evoluções</span>
+                                                    </div>
+                                                    <div className="flex flex-col items-center min-w-[3.5rem]">
+                                                        <span className={`font-bold tabular-nums ${doc.compliance_rate >= 80 ? 'text-emerald-600' : doc.compliance_rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                                                            {Math.min(doc.compliance_rate, 100)}%
+                                                        </span>
+                                                        <span className="text-[11px] text-muted-foreground font-medium">Conform.</span>
+                                                    </div>
+                                                    <div className="flex items-center min-w-[2rem]">
+                                                        {isExpanded
+                                                            ? <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                                                            : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
+                                                    </div>
                                                 </div>
-                                            </div>
 
-                                            {/* Barra de progresso */}
-                                            <div className="w-full sm:w-32 bg-muted rounded-full h-2 overflow-hidden sm:mx-2">
-                                                <div
-                                                    className={`h-full rounded-full transition-all duration-300 ${getBarColor(doc.compliance_rate)}`}
-                                                    style={{ width: `${Math.min(doc.compliance_rate, 100)}%` }}
-                                                />
-                                            </div>
-                                        </button>
+                                                {/* Barra de progresso */}
+                                                <div className="w-full sm:w-32 bg-muted rounded-full h-2 overflow-hidden sm:mx-2">
+                                                    <div
+                                                        className={`h-full rounded-full transition-all duration-300 ${getBarColor(doc.compliance_rate)}`}
+                                                        style={{ width: `${Math.min(doc.compliance_rate, 100)}%` }}
+                                                    />
+                                                </div>
+                                            </button>
 
-                                        {/* Detalhamento diário expandível */}
-                                        {isExpanded && (
-                                            <div className="border-t border-border bg-muted/20 p-3 sm:p-4 overflow-x-auto">
-                                                <table className="w-full min-w-[20rem] text-xs sm:text-sm">
-                                                    <thead>
-                                                        <tr className="text-muted-foreground font-semibold text-xs">
-                                                            <th className="text-left pb-2 pr-3">Data</th>
-                                                            <th className="text-center pb-2 px-2">Atendidos</th>
-                                                            <th className="text-center pb-2 px-2">Evoluções</th>
-                                                            <th className="text-center pb-2 pl-2">Diferença</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        {doc.daily.map((d) => (
-                                                            <tr
-                                                                key={d.date}
-                                                                className={`border-t border-border/60 ${
-                                                                    d.diff > 0
+                                            {/* Detalhamento diário expandível */}
+                                            {isExpanded && (
+                                                <div className="border-t border-border bg-muted/20 p-3 sm:p-4 overflow-x-auto">
+                                                    <table className="w-full min-w-[20rem] text-xs sm:text-sm">
+                                                        <thead>
+                                                            <tr className="text-muted-foreground font-semibold text-xs">
+                                                                <th className="text-left pb-2 pr-3">Data</th>
+                                                                <th className="text-center pb-2 px-2">Atendidos</th>
+                                                                <th className="text-center pb-2 px-2">Evoluções</th>
+                                                                <th className="text-center pb-2 pl-2">Diferença</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {doc.daily.map((d) => (
+                                                                <tr
+                                                                    key={d.date}
+                                                                    className={`border-t border-border/60 ${d.diff > 0
                                                                         ? 'bg-red-50/60'
                                                                         : d.diff < 0
                                                                             ? 'bg-emerald-50/40'
                                                                             : ''
-                                                                }`}
-                                                            >
-                                                                <td className="py-2 pr-3 font-medium text-foreground">{formatDate(d.date)}</td>
-                                                                <td className="py-2 px-2 text-center font-bold tabular-nums">{d.attended}</td>
-                                                                <td className="py-2 px-2 text-center font-bold tabular-nums text-blue-600">{d.evolutions}</td>
-                                                                <td className="py-2 pl-2 text-center">
-                                                                    {d.diff > 0 ? (
-                                                                        <span className="inline-flex items-center gap-1 text-red-600 font-bold tabular-nums">
-                                                                            <TrendingDown className="w-3.5 h-3.5" />
-                                                                            -{d.diff}
-                                                                        </span>
-                                                                    ) : d.diff < 0 ? (
-                                                                        <span className="inline-flex items-center gap-1 text-emerald-600 font-bold tabular-nums">
-                                                                            <TrendingUp className="w-3.5 h-3.5" />
-                                                                            +{Math.abs(d.diff)}
-                                                                        </span>
-                                                                    ) : (
-                                                                        <span className="text-muted-foreground font-bold tabular-nums">0</span>
-                                                                    )}
-                                                                </td>
-                                                            </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
-                                                {doc.days_with_pending > 0 && (
-                                                    <p className="mt-3 text-xs text-red-600 font-semibold flex items-center gap-1.5">
-                                                        <AlertTriangle className="w-3.5 h-3.5" />
-                                                        {doc.days_with_pending} dia{doc.days_with_pending > 1 ? 's' : ''} com mais atendimentos do que evoluções
-                                                    </p>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
+                                                                        }`}
+                                                                >
+                                                                    <td className="py-2 pr-3 font-medium text-foreground">{formatDate(d.date)}</td>
+                                                                    <td className="py-2 px-2 text-center font-bold tabular-nums">{d.attended}</td>
+                                                                    <td className="py-2 px-2 text-center font-bold tabular-nums text-blue-600">{d.evolutions}</td>
+                                                                    <td className="py-2 pl-2 text-center">
+                                                                        {d.diff > 0 ? (
+                                                                            <span className="inline-flex items-center gap-1 text-red-600 font-bold tabular-nums">
+                                                                                <TrendingDown className="w-3.5 h-3.5" />
+                                                                                -{d.diff}
+                                                                            </span>
+                                                                        ) : d.diff < 0 ? (
+                                                                            <span className="inline-flex items-center gap-1 text-emerald-600 font-bold tabular-nums">
+                                                                                <TrendingUp className="w-3.5 h-3.5" />
+                                                                                +{Math.abs(d.diff)}
+                                                                            </span>
+                                                                        ) : (
+                                                                            <span className="text-muted-foreground font-bold tabular-nums">0</span>
+                                                                        )}
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                    {doc.days_with_pending > 0 && (
+                                                        <p className="mt-3 text-xs text-red-600 font-semibold flex items-center gap-1.5">
+                                                            <AlertTriangle className="w-3.5 h-3.5" />
+                                                            {doc.days_with_pending} dia{doc.days_with_pending > 1 ? 's' : ''} com mais atendimentos do que evoluções
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
                                     )
                                 })}
                                 {filteredDoctors.length === 0 && (

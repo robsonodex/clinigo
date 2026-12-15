@@ -139,10 +139,11 @@ async function getCashFlow(supabase: any, clinicId: string, startDate: string, e
         const day = entry.paid_date
         if (!grouped[day]) grouped[day] = { income: 0, expense: 0 }
 
+        const paidVal = Number(entry.amount_paid) || 0
         if (entry.entry_type === 'INCOME') {
-            grouped[day].income += entry.amount_paid
+            grouped[day].income += paidVal
         } else {
-            grouped[day].expense += entry.amount_paid
+            grouped[day].expense += paidVal
         }
     }
 
@@ -197,8 +198,9 @@ async function getExpensesByCategory(supabase: any, clinicId: string, startDate:
         if (!grouped[key]) {
             grouped[key] = { name: cat.name, color: cat.color, amount: 0 }
         }
-        grouped[key].amount += entry.amount_paid
-        total += entry.amount_paid
+        const paidVal = Number(entry.amount_paid) || 0
+        grouped[key].amount += paidVal
+        total += paidVal
     }
 
     const categories = Object.entries(grouped).map(([id, data]) => ({
@@ -235,8 +237,9 @@ async function getIncomeByCategory(supabase: any, clinicId: string, startDate: s
         if (!grouped[key]) {
             grouped[key] = { name: cat.name, color: cat.color, amount: 0 }
         }
-        grouped[key].amount += entry.amount_paid
-        total += entry.amount_paid
+        const paidVal = Number(entry.amount_paid) || 0
+        grouped[key].amount += paidVal
+        total += paidVal
     }
 
     const categories = Object.entries(grouped).map(([id, data]) => ({

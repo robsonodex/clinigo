@@ -55,11 +55,13 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .select('*', { count: 'exact' })
             .is('deleted_at', null)
 
-        // Filter by clinic
+        // Filter by clinic (sempre aplicar quando clinicId está definido, inclusive durante impersonação de SUPER_ADMIN)
         if (userRole !== 'SUPER_ADMIN') {
             if (!userClinicId) {
                 throw new ForbiddenError('Clínica não identificada')
             }
+            queryBuilder = queryBuilder.eq('clinic_id', userClinicId)
+        } else if (userClinicId) {
             queryBuilder = queryBuilder.eq('clinic_id', userClinicId)
         }
 

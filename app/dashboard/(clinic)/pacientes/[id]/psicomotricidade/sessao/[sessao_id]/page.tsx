@@ -655,30 +655,49 @@ export default function SessaoPsicomotricidadePage() {
     const unaddedObjetivos = pacienteObjetivos.filter(p => !sessaoObjetivos.find(so => so.paciente_objetivo_id === p.id));
 
     return (
-        <div className="container py-6 space-y-6 max-w-6xl pb-32">
-            {/* Header Fixo com Ações */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky top-0 bg-background/95 backdrop-blur z-20 py-3 border-b">
-                <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="sm" onClick={() => router.push(`/dashboard/pacientes/${patientId}/psicomotricidade`)}>
-                        <ArrowLeft className="w-4 h-4 mr-1" />
+        <div className="space-y-5 max-w-[1400px] mx-auto px-1 sm:px-4 py-2 pb-16">
+            {/* Cabeçalho Editorial Padronizado — Título em 1 linha, botões mesma altura (36px) */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sticky top-0 bg-background/95 backdrop-blur-sm z-20 pt-2 pb-4 border-b border-border">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border bg-card shadow-none shrink-0"
+                        onClick={() => router.push(`/dashboard/pacientes/${patientId}/psicomotricidade`)}
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                         Voltar
                     </Button>
                     <div className="min-w-0">
-                        <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap overflow-hidden text-ellipsis">
-                            PLANO DE SESSÃO — EDUCAÇÃO FÍSICA ESPECIAL / PSICOMOTRICIDADE
+                        <h1 className="text-base sm:text-lg font-semibold tracking-tight text-foreground whitespace-nowrap truncate leading-tight">
+                            Plano de Sessão · Psicomotricidade
                         </h1>
-                        <p className="text-xs text-muted-foreground whitespace-nowrap">
-                            {patient?.full_name} • {dataSessao} • {isEncerrada ? 'Sessão Encerrada' : 'Rascunho / Em Preenchimento'}
+                        <p className="text-xs text-muted-foreground whitespace-nowrap truncate mt-0.5 tabular-nums">
+                            {patient?.full_name} · {dataSessao} · {isEncerrada ? 'Sessão encerrada' : 'Rascunho em preenchimento'}
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" onClick={() => handleSave(false)} disabled={isSaving || isEncerrada}>
-                        <Save className="w-4 h-4 mr-2" />
+                <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none whitespace-nowrap"
+                        onClick={() => handleSave(false)}
+                        disabled={isSaving || isEncerrada}
+                    >
+                        <Save className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                         Salvar Rascunho
                     </Button>
-                    <Button onClick={() => handleSave(true)} disabled={isSaving || isEncerrada} className="bg-primary hover:bg-primary/90 text-white">
-                        <CheckCircle2 className="w-4 h-4 mr-2" />
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => handleSave(true)}
+                        disabled={isSaving || isEncerrada}
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap"
+                    >
+                        <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
                         Encerrar Sessão
                     </Button>
                 </div>

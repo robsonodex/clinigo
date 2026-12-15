@@ -220,53 +220,54 @@ export function AppointmentSuccessModal({ isOpen, onClose, appointment }: Appoin
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-md rounded-xl">
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-green-600">
-                        <CheckCircle2 className="h-6 w-6" />
-                        Agendamento Confirmado!
+                    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-primary">
+                        <CheckCircle2 className="h-5 w-5 shrink-0" />
+                        Agendamento Confirmado
                     </DialogTitle>
-                    <div className="space-y-1 text-left text-sm text-muted-foreground">
-                        <p><strong>Paciente:</strong> {appointment.patient.full_name}</p>
-                        <p><strong>Data:</strong> {formattedDate}</p>
-                        <p><strong>{profLabel.singular}:</strong> {doctorDisplay}</p>
+                    <div className="space-y-1 text-left text-xs text-muted-foreground pt-1">
+                        <p><span className="font-medium text-foreground">Paciente:</span> {appointment.patient.full_name}</p>
+                        <p className="tabular-nums"><span className="font-medium text-foreground">Data:</span> {formattedDate}</p>
+                        <p><span className="font-medium text-foreground">{profLabel.singular}:</span> {doctorDisplay}</p>
                     </div>
                 </DialogHeader>
 
-                {/* QR CODE - HIGHLIGHT */}
+                {/* QR CODE — Cartão editorial neutro sem gradiente */}
                 {appointment.qr_code ? (
-                    <div className="flex flex-col items-center gap-4 py-6 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl border-2 border-blue-200">
-                        <p className="text-sm font-semibold text-blue-900">QR Code para Check-in</p>
-                        <div className="bg-white p-4 rounded-lg shadow-lg">
+                    <div className="flex flex-col items-center gap-3.5 py-5 px-4 bg-muted/35 rounded-xl border border-border">
+                        <p className="text-xs font-medium text-foreground">QR Code para Check-in</p>
+                        <div className="bg-card p-3 rounded-lg border border-border">
                             <img
                                 src={appointment.qr_code.image}
                                 alt="QR Code Check-in"
-                                className="w-56 h-56"
+                                className="w-52 h-52"
                             />
                         </div>
-                        <p className="text-xs text-gray-600 max-w-[280px] text-center px-4">
-                            Apresente este código na recepção para fazer check-in automaticamente
+                        <p className="text-xs text-muted-foreground max-w-[280px] text-center">
+                            Apresente este código na recepção para realizar o check-in.
                         </p>
                     </div>
                 ) : (
-                    <div className="flex flex-col items-center gap-4 py-6 bg-yellow-50 rounded-xl border-2 border-yellow-200">
-                        <p className="text-sm font-semibold text-yellow-900">QR Code não disponível</p>
-                        <p className="text-xs text-gray-600 max-w-[280px] text-center px-4">
-                            O agendamento foi criado com sucesso, mas o QR code não pôde ser gerado.
+                    <div className="flex flex-col items-center gap-2 py-5 px-4 bg-amber-50/70 rounded-xl border border-amber-200">
+                        <p className="text-xs font-semibold text-amber-900">QR Code indisponível</p>
+                        <p className="text-xs text-amber-800 max-w-[280px] text-center">
+                            O agendamento foi criado com sucesso, mas o QR Code não pôde ser gerado.
                         </p>
                     </div>
                 )}
 
                 {/* 4 ACTION BUTTONS - Only show if QR code exists */}
                 {appointment.qr_code && (
-                    <div className="grid grid-cols-2 gap-2 pt-2">
+                    <div className="grid grid-cols-2 gap-2 pt-1">
                         <Button
                             onClick={handleShareWhatsApp}
                             variant="outline"
                             size="sm"
                             disabled={isGenerating}
+                            className="h-9 rounded-md text-xs font-medium shadow-none"
                         >
-                            <Share2 className="h-4 w-4 mr-2" />
+                            <Share2 className="h-3.5 w-3.5 mr-1.5 text-primary" />
                             {isGenerating ? 'Gerando...' : 'WhatsApp'}
                         </Button>
 
@@ -275,8 +276,9 @@ export function AppointmentSuccessModal({ isOpen, onClose, appointment }: Appoin
                             variant="outline"
                             size="sm"
                             disabled={isGenerating}
+                            className="h-9 rounded-md text-xs font-medium shadow-none"
                         >
-                            <Printer className="h-4 w-4 mr-2" />
+                            <Printer className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
                             {isGenerating ? 'Gerando...' : 'Imprimir'}
                         </Button>
 
@@ -285,9 +287,10 @@ export function AppointmentSuccessModal({ isOpen, onClose, appointment }: Appoin
                             variant="outline"
                             size="sm"
                             disabled={isGenerating}
+                            className="h-9 rounded-md text-xs font-medium shadow-none"
                         >
-                            {copied ? <Check className="h-4 w-4 mr-2 text-green-600" /> : <Copy className="h-4 w-4 mr-2" />}
-                            {copied ? 'Copiado!' : 'Copiar Link'}
+                            {copied ? <Check className="h-3.5 w-3.5 mr-1.5 text-primary" /> : <Copy className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />}
+                            {copied ? 'Copiado' : 'Copiar Link'}
                         </Button>
 
                         <Button
@@ -295,15 +298,20 @@ export function AppointmentSuccessModal({ isOpen, onClose, appointment }: Appoin
                             variant="outline"
                             size="sm"
                             disabled={isGenerating}
+                            className="h-9 rounded-md text-xs font-medium shadow-none"
                         >
-                            <Download className="h-4 w-4 mr-2" />
+                            <Download className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
                             {isGenerating ? 'Gerando...' : 'Baixar QR'}
                         </Button>
                     </div>
                 )}
 
                 <DialogFooter>
-                    <Button onClick={onClose} className="w-full" disabled={isGenerating}>
+                    <Button
+                        onClick={onClose}
+                        className="w-full h-9 bg-primary hover:bg-primary/90 text-primary-foreground rounded-md text-xs font-medium shadow-none"
+                        disabled={isGenerating}
+                    >
                         Fechar
                     </Button>
                 </DialogFooter>

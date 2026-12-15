@@ -81,8 +81,8 @@ export const DELETE = withAxiom(async (request: AxiomRequest, props: { params: P
 
         const patientClinicId = (document.patient as any)?.clinic_id
 
-        // SECURITY: Isolamento multi-tenant estrito
-        if (role !== 'SUPER_ADMIN' && patientClinicId && patientClinicId !== user.clinic_id) {
+        // SECURITY: Isolamento multi-tenant estrito (fail-closed)
+        if (role !== 'SUPER_ADMIN' && (!user.clinic_id || !patientClinicId || patientClinicId !== user.clinic_id)) {
             return NextResponse.json({ error: 'Acesso negado: documento pertence a outra clínica' }, { status: 403 })
         }
 
@@ -104,19 +104,30 @@ export const DELETE = withAxiom(async (request: AxiomRequest, props: { params: P
             }
         }
 
-        // Delete from storage (R2 ou Supabase Storage)
-        if (document.file_url) {
+        // Delete from storage (R2 ou Supabase Storage — validando ausência de traversal e pertencimento de prefixo)
+        if (document.file_url && !document.file_url.includes('..') && !document.file_url.includes('\\')) {
             try {
-                if (document.file_url.startsWith('r2://')) {
-                    const { R2StorageAdapter } = await import('@/lib/services/storage/adapters/r2-adapter')
-                    const r2Adapter = new R2StorageAdapter()
-                    await r2Adapter.delete({ key: document.file_url })
-                } else {
-                    let cleanPath = document.file_url.replace(/^supabase:\/\//, '')
-                    if (cleanPath.includes('patient-documents/')) {
-                        cleanPath = cleanPath.split('patient-documents/')[1].split('?')[0]
+                const normalizedKey = document.file_url.replace(/^r2:\/\//, '').replace(/^supabase:\/\//, '').replace(/^\/+/, '')
+                const belongsToPatientOrClinic =
+                    !patientClinicId ||
+                    normalizedKey.startsWith(`${patientClinicId}/`) ||
+                    normalizedKey.startsWith(`${document.patient_id}/`) ||
+                    normalizedKey.includes(`patient-documents/${patientClinicId}/`)
+
+                if (belongsToPatientOrClinic) {
+                    if (document.file_url.startsWith('r2://')) {
+                        const { R2StorageAdapter } = await import('@/lib/services/storage/adapters/r2-adapter')
+                        const r2Adapter = new R2StorageAdapter()
+                        await r2Adapter.delete({ key: document.file_url })
+                    } else {
+                        let cleanPath = document.file_url.replace(/^supabase:\/\//, '')
+                        if (cleanPath.includes('patient-documents/')) {
+                            cleanPath = cleanPath.split('patient-documents/')[1].split('?')[0]
+                        }
+                        if (cleanPath && !cleanPath.includes('..')) {
+                            await adminDb.storage.from('patient-documents').remove([cleanPath])
+                        }
                     }
-                    await adminDb.storage.from('patient-documents').remove([cleanPath])
                 }
             } catch (storageDelErr) {
         request.log.error('documents/[id]', { error: storageDelErr instanceof Error ? storageDelErr.message : String(storageDelErr) })

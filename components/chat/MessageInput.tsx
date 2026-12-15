@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useRef } from 'react'
-import { Send, Paperclip, Mic, X, Image, FileText, StopCircle } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { Send, Paperclip, Mic, X, Image as ImageIcon, FileText, Square, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
 
 interface MessageInputProps {
     conversationId: string
@@ -20,15 +21,33 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
     const fileInputRef = useRef<HTMLInputElement>(null)
     const imageInputRef = useRef<HTMLInputElement>(null)
     const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+    const mediaStreamRef = useRef<MediaStream | null>(null)
     const chunksRef = useRef<Blob[]>([])
     const timerRef = useRef<NodeJS.Timeout | null>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+    useEffect(() => {
+        return () => {
+            if (timerRef.current) clearInterval(timerRef.current)
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+                mediaRecorderRef.current.onstop = null
+                try { mediaRecorderRef.current.stop() } catch { /* noop */ }
+            }
+            if (mediaStreamRef.current) {
+                mediaStreamRef.current.getTracks().forEach(track => track.stop())
+                mediaStreamRef.current = null
+            }
+        }
+    }, [])
 
     const handleSend = () => {
         if (!text.trim()) return
         onSend(text.trim(), 'text')
         setText('')
-        textareaRef.current?.focus()
+        if (textareaRef.current) {
+            textareaRef.current.style.height = 'auto'
+            textareaRef.current.focus()
+        }
     }
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -54,9 +73,11 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
                 const result = await res.json()
                 return result.data
             }
+            toast.error('Não foi possível enviar o anexo.')
             return null
         } catch (error) {
             console.error('[Chat] Upload error:', error)
+            toast.error('Erro ao enviar anexo.')
             return null
         } finally {
             setIsUploading(false)
@@ -71,7 +92,7 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
         const result = await uploadFile(file)
         if (result) {
             const msgType = type === 'image' ? 'image' : 'document'
-            const label = type === 'image' ? '📷 Foto' : `📎 ${file.name}`
+            const label = type === 'image' ? 'Imagem enviada' : file.name
             onSend(label, msgType, {
                 url: result.url,
                 name: result.name,
@@ -79,21 +100,19 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
             })
         }
 
-        // Reset input
         e.target.value = ''
     }
 
-    // Audio recording
     const startRecording = async () => {
         try {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                alert('Seu navegador não suporta gravação de áudio.')
+                toast.error('Seu navegador não suporta gravação de áudio.')
                 return
             }
 
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-            
-            // Determine best supported mime type
+            mediaStreamRef.current = stream
+
             const types = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/aac']
             let mimeType = ''
             for (const t of types) {
@@ -121,16 +140,13 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
                 if (mediaRecorder.mimeType.includes('ogg')) ext = 'ogg'
                 else if (mediaRecorder.mimeType.includes('mp4')) ext = 'm4a'
                 else if (mediaRecorder.mimeType.includes('aac')) ext = 'aac'
-                
-                const file = new File([blob], `audio_${Date.now()}.${ext}`, { type: blob.type })
 
-                // Stop all tracks
+                const file = new File([blob], `audio_${Date.now()}.${ext}`, { type: blob.type })
                 stream.getTracks().forEach(track => track.stop())
 
-                // Upload
                 const result = await uploadFile(file)
                 if (result) {
-                    onSend('🎙️ Áudio', 'audio', {
+                    onSend('Mensagem de áudio', 'audio', {
                         url: result.url,
                         name: result.name,
                         size: result.size,
@@ -138,7 +154,7 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
                 }
             }
 
-            mediaRecorder.start(200) // Collect data every 200ms
+            mediaRecorder.start(200)
             setIsRecording(true)
             setRecordingTime(0)
 
@@ -147,7 +163,7 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
             }, 1000)
         } catch (error) {
             console.error('[Chat] Microphone error:', error)
-            alert('Não foi possível acessar o microfone. Verifique as permissões do navegador.')
+            toast.error('Não foi possível acessar o microfone. Verifique as permissões do navegador.')
         }
     }
 
@@ -167,7 +183,6 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
             mediaRecorderRef.current.ondataavailable = null
             mediaRecorderRef.current.onstop = null
             mediaRecorderRef.current.stop()
-            // Stop all tracks
             mediaRecorderRef.current.stream?.getTracks().forEach(track => track.stop())
         }
         chunksRef.current = []
@@ -185,8 +200,7 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
     }
 
     return (
-        <div className="border-t border-slate-100 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md px-6 py-4.5 relative shadow-lg shadow-slate-100/50 dark:shadow-none">
-            {/* Hidden file inputs */}
+        <div className="border-t border-border bg-card px-4 py-3 relative shrink-0">
             <input
                 ref={imageInputRef}
                 type="file"
@@ -202,112 +216,111 @@ export function MessageInput({ conversationId, onSend }: MessageInputProps) {
                 onChange={(e) => handleFileSelect(e, 'document')}
             />
 
-            {/* Recording state */}
             {isRecording ? (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                     <button
+                        type="button"
                         onClick={cancelRecording}
-                        className="w-9.5 h-9.5 flex items-center justify-center rounded-md text-red-500 hover:text-red-650 hover:bg-red-500/10 active:scale-90 transition-all duration-150 cursor-pointer"
-                        title="Cancelar"
+                        className="w-9 h-9 flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
+                        title="Cancelar gravação"
                     >
-                        <X className="w-5 h-5" />
+                        <X className="w-4 h-4" />
                     </button>
-                    <div className="flex-1 flex items-center gap-3 px-4 py-2.5 bg-red-500/5 dark:bg-red-500/10 border border-red-500/10 rounded-xl">
-                        <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
-                        <span className="text-sm font-bold text-red-600 dark:text-red-400">
-                            Gravando {formatTime(recordingTime)}
+                    <div className="flex-1 flex items-center gap-2.5 h-9 px-3 bg-destructive/5 border border-destructive/20 rounded-md">
+                        <span className="w-2 h-2 rounded-full bg-destructive shrink-0" />
+                        <span className="text-xs font-medium text-destructive tabular-nums">
+                            Gravando áudio · {formatTime(recordingTime)}
                         </span>
                     </div>
                     <button
+                        type="button"
                         onClick={stopRecording}
-                        className="w-10 h-10 flex items-center justify-center rounded-md bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 transition-all duration-200 shadow-md shadow-emerald-500/15 active:scale-90 cursor-pointer"
+                        className="h-9 px-3 flex items-center justify-center gap-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium transition-colors shrink-0"
                         title="Enviar áudio"
                     >
-                        <StopCircle className="w-5 h-5" />
+                        <Square className="w-3.5 h-3.5" />
+                        Enviar
                     </button>
                 </div>
             ) : (
-                <div className="flex items-end gap-3">
-                    {/* Attachment menu */}
+                <div className="flex items-end gap-2">
                     <div className="relative">
                         <button
+                            type="button"
                             onClick={() => setShowAttachMenu(!showAttachMenu)}
                             className={cn(
-                                "w-9.5 h-9.5 flex items-center justify-center rounded-md transition-all duration-200 cursor-pointer active:scale-90 border",
-                                showAttachMenu 
-                                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400" 
-                                    : "border-transparent text-slate-400 hover:text-slate-655 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-805"
+                                'w-9 h-9 flex items-center justify-center rounded-md border transition-colors shrink-0',
+                                showAttachMenu
+                                    ? 'bg-accent border-primary/30 text-primary'
+                                    : 'border-border text-muted-foreground hover:text-foreground hover:bg-muted'
                             )}
                             disabled={isUploading}
-                            title="Anexar"
+                            title="Anexar arquivo"
                         >
-                            <Paperclip className="w-4.5 h-4.5" />
+                            <Paperclip className="w-4 h-4" />
                         </button>
 
                         {showAttachMenu && (
-                            <div className="absolute bottom-13.5 left-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-xl shadow-xl shadow-slate-250/20 dark:shadow-none border border-slate-200/50 dark:border-slate-800/80 py-1.5 w-44 z-20 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                            <div className="absolute bottom-11 left-0 bg-card rounded-lg shadow-md border border-border py-1 w-40 z-20">
                                 <button
+                                    type="button"
                                     onClick={() => imageInputRef.current?.click()}
-                                    className="w-full flex items-center gap-3.5 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-emerald-500/10 dark:hover:bg-emerald-500/5 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
+                                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
                                 >
-                                    <Image className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+                                    <ImageIcon className="w-3.5 h-3.5 text-muted-foreground" />
                                     Foto
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="w-full flex items-center gap-3.5 px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-emerald-500/10 dark:hover:bg-emerald-500/5 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
+                                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors"
                                 >
-                                    <FileText className="w-4 h-4 text-teal-500 dark:text-teal-400" />
+                                    <FileText className="w-3.5 h-3.5 text-muted-foreground" />
                                     Documento
                                 </button>
                             </div>
                         )}
                     </div>
 
-                    {/* Text input */}
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                         <textarea
                             ref={textareaRef}
                             value={text}
                             onChange={e => setText(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            placeholder="Digite sua mensagem..."
-                            className="w-full resize-none border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/10 focus:border-emerald-500 bg-slate-50/50 dark:bg-slate-950/40 text-slate-850 dark:text-slate-100 placeholder:text-slate-400 max-h-32 transition-all duration-200"
+                            placeholder="Escreva uma mensagem..."
+                            className="block w-full min-h-[36px] resize-none border border-border rounded-md px-3 py-[7px] text-sm bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary max-h-32 leading-5"
                             rows={1}
                             onInput={(e) => {
                                 const target = e.target as HTMLTextAreaElement
                                 target.style.height = 'auto'
-                                target.style.height = Math.min(target.scrollHeight, 128) + 'px'
+                                target.style.height = Math.max(36, Math.min(target.scrollHeight, 128)) + 'px'
                             }}
                         />
                     </div>
 
-                    {/* Send or Mic button */}
-                    {text.trim() ? (
+                    {isUploading ? (
+                        <div className="w-9 h-9 flex items-center justify-center shrink-0">
+                            <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : text.trim() ? (
                         <button
+                            type="button"
                             onClick={handleSend}
-                            disabled={isUploading}
-                            className="w-10 h-10 flex items-center justify-center rounded-md bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-650 transition-all duration-205 shadow-md shadow-emerald-500/15 disabled:opacity-40 active:scale-90 cursor-pointer shrink-0"
-                            title="Enviar"
+                            className="w-9 h-9 flex items-center justify-center rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shrink-0"
+                            title="Enviar mensagem"
                         >
-                            <Send className="w-4.5 h-4.5" />
+                            <Send className="w-4 h-4" />
                         </button>
                     ) : (
                         <button
+                            type="button"
                             onClick={startRecording}
-                            disabled={isUploading}
-                            className="w-10 h-10 flex items-center justify-center rounded-md text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-805 transition-all duration-205 disabled:opacity-40 active:scale-90 cursor-pointer border border-transparent hover:border-slate-200/40 dark:hover:border-slate-700/40 shrink-0"
+                            className="w-9 h-9 flex items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
                             title="Gravar áudio"
                         >
-                            <Mic className="w-4.5 h-4.5" />
+                            <Mic className="w-4 h-4" />
                         </button>
-                    )}
-
-                    {/* Upload indicator */}
-                    {isUploading && (
-                        <div className="p-2 shrink-0">
-                            <div className="animate-spin w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full shadow-md shadow-emerald-500/10" />
-                        </div>
                     )}
                 </div>
             )}

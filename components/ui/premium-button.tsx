@@ -4,25 +4,25 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const premiumButtonVariants = cva(
-    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-300 ease-premium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-medical-teal focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
     {
         variants: {
             variant: {
                 primary:
-                    'bg-gradient-to-r from-medical-dark to-medical-teal text-white shadow-premium-lg hover:shadow-premium-xl hover:scale-[1.02] active:scale-[0.98]',
+                    'bg-primary text-primary-foreground hover:bg-primary/90 shadow-none',
                 secondary:
-                    'bg-medical-teal/10 text-medical-teal border-2 border-medical-teal hover:bg-medical-teal hover:text-white shadow-premium hover:shadow-premium-lg',
+                    'bg-accent text-accent-foreground border border-primary/25 hover:bg-primary hover:text-primary-foreground shadow-none',
                 ghost:
-                    'text-medical-dark hover:bg-medical-dark/5 hover:text-medical-teal',
+                    'text-foreground/85 hover:bg-accent hover:text-accent-foreground',
                 outline:
-                    'border-2 border-medical-dark/20 bg-transparent hover:bg-medical-dark hover:text-white hover:border-medical-dark',
+                    'border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground hover:border-primary/30 shadow-none',
             },
             size: {
-                default: 'h-12 px-6 py-3',
-                sm: 'h-10 px-4 py-2 text-xs',
-                lg: 'h-14 px-8 py-4 text-base',
-                xl: 'h-16 px-10 py-5 text-lg',
-                icon: 'h-10 w-10',
+                default: 'h-9 px-4 py-2 text-xs',
+                sm: 'h-8 px-3 py-1.5 text-xs',
+                lg: 'h-10 px-6 py-2.5 text-sm',
+                xl: 'h-11 px-8 py-3 text-sm',
+                icon: 'h-9 w-9',
             },
         },
         defaultVariants: {

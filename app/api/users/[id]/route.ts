@@ -32,7 +32,7 @@ export const PATCH = withAxiom(async (request: AxiomRequest, context: { params: 
             return NextResponse.json({ error: 'Perfil não encontrado' }, { status: 403 })
         }
 
-        const userRole = reqUser.role || request.headers.get('x-user-role')
+        const userRole = reqUser.role
         if (userRole !== 'SUPER_ADMIN' && userRole !== 'CLINIC_ADMIN') {
             return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
         }
@@ -48,9 +48,23 @@ export const PATCH = withAxiom(async (request: AxiomRequest, context: { params: 
             return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 })
         }
 
-        // Check clinic match if not super admin
-        if (userRole === 'CLINIC_ADMIN' && reqUser.clinic_id !== targetUser.clinic_id) {
-            return NextResponse.json({ error: 'Usuário não pertence à sua clínica' }, { status: 403 })
+        // Check clinic match & prevent privilege escalation if not super admin
+        if (userRole === 'CLINIC_ADMIN') {
+            if (reqUser.clinic_id !== targetUser.clinic_id) {
+                return NextResponse.json({ error: 'Usuário não pertence à sua clínica' }, { status: 403 })
+            }
+            if (targetUser.role === 'SUPER_ADMIN') {
+                return NextResponse.json({ error: 'Sem permissão para alterar este perfil' }, { status: 403 })
+            }
+            if (role !== undefined) {
+                const ALLOWED_CLINIC_ROLES = ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'FINANCIAL', 'READONLY']
+                if (!ALLOWED_CLINIC_ROLES.includes(role)) {
+                    return NextResponse.json({ error: 'Perfil solicitado não permitido' }, { status: 403 })
+                }
+                if (id === currentUser.id && role !== targetUser.role) {
+                    return NextResponse.json({ error: 'Você não pode alterar o próprio perfil de acesso' }, { status: 403 })
+                }
+            }
         }
 
         const targetClinicId = targetUser.clinic_id || reqUser.clinic_id
@@ -102,6 +116,19 @@ export const PATCH = withAxiom(async (request: AxiomRequest, context: { params: 
             .eq('id', id)
 
         if (updateError) throw updateError
+
+        // Ao desativar usuário, revogar sessões ativas registradas (best-effort)
+        if (is_active === false) {
+            try {
+                await adminClient
+                    .from('active_sessions')
+                    .update({ revoked_at: new Date().toISOString() })
+                    .eq('user_id', id)
+                    .is('revoked_at', null)
+            } catch {
+                // ignore if table/column differs
+            }
+        }
 
         // Se reativou com aceite formal de licenca adicional, registrar evento COMMITTED
         if (seatCheckQuote) {
@@ -155,20 +182,20 @@ export const DELETE = withAxiom(async (request: AxiomRequest, context: { params:
             return NextResponse.json({ error: 'Perfil não encontrado' }, { status: 403 })
         }
 
-        const userRole = reqUser.role || request.headers.get('x-user-role')
+        const userRole = reqUser.role
         if (userRole !== 'SUPER_ADMIN' && userRole !== 'CLINIC_ADMIN') {
             return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
         }
 
         // Check clinic match if not super admin
         if (userRole === 'CLINIC_ADMIN') {
-            const { data: targetUser } = await adminClient.from('users').select('clinic_id').eq('id', id).single()
+            const { data: targetUser } = await adminClient.from('users').select('clinic_id, role').eq('id', id).single()
 
             if (!targetUser) {
                 return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 })
             }
 
-            if (reqUser.clinic_id !== targetUser.clinic_id) {
+            if (targetUser.role === 'SUPER_ADMIN' || reqUser.clinic_id !== targetUser.clinic_id) {
                 return NextResponse.json({ error: 'Usuário não pertence à sua clínica' }, { status: 403 })
             }
         }

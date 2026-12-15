@@ -16,7 +16,8 @@ interface MedicalRecord {
     created_at: string
     doctor: {
         user: {
-            name: string
+            full_name?: string
+            name?: string
         }
     } | null
     appointment: {
@@ -29,44 +30,59 @@ interface PatientHistoryProps {
     patientId: string | null
 }
 
+const APPOINTMENT_STATUS_LABELS: Record<string, string> = {
+    COMPLETED: 'Concluído',
+    CONFIRMED: 'Confirmado',
+    SCHEDULED: 'Agendado',
+    PENDING: 'Pendente',
+    PENDING_PAYMENT: 'Aguardando pagamento',
+    IN_PROGRESS: 'Em atendimento',
+    CANCELLED: 'Cancelado',
+    NO_SHOW: 'Faltou',
+}
+
 export default function PatientHistory({ patientId }: PatientHistoryProps) {
     const [records, setRecords] = useState<MedicalRecord[]>([])
     const [loading, setLoading] = useState(false)
 
     useEffect(() => {
-        if (patientId) {
-            loadHistory()
-        } else {
+        if (!patientId) {
             setRecords([])
+            return
         }
-    }, [patientId])
-
-    async function loadHistory() {
-        if (!patientId) return
-
+        const controller = new AbortController()
         setLoading(true)
-        try {
-            const res = await fetch(`/api/patients/${patientId}/medical-records`)
-            if (res.ok) {
-                const data = await res.json()
-                setRecords(data.records || [])
-            }
-        } catch (error) {
-            console.error('Error loading patient history:', error)
-        } finally {
-            setLoading(false)
-        }
-    }
+        fetch(`/api/patients/${patientId}/medical-records`, { signal: controller.signal })
+            .then(async (res) => {
+                if (res.ok && !controller.signal.aborted) {
+                    const data = await res.json()
+                    if (!controller.signal.aborted) {
+                        setRecords(data.records || [])
+                    }
+                }
+            })
+            .catch((error: any) => {
+                if (error?.name !== 'AbortError') {
+                    console.error('Error loading patient history:', error)
+                }
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) {
+                    setLoading(false)
+                }
+            })
+        return () => controller.abort()
+    }, [patientId])
 
     if (!patientId) {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
+            <Card className="rounded-lg border-border shadow-none">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground" />
                         Histórico do Paciente
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="text-xs">
                         Selecione um paciente para ver o histórico
                     </CardDescription>
                 </CardHeader>
@@ -76,15 +92,17 @@ export default function PatientHistory({ patientId }: PatientHistoryProps) {
 
     if (loading) {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
+            <Card className="rounded-lg border-border shadow-none">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground" />
                         Histórico do Paciente
                     </CardTitle>
                 </CardHeader>
-                <CardContent>
-                    <p className="text-sm text-muted-foreground">Carregando...</p>
+                <CardContent className="space-y-2.5">
+                    <div className="h-3.5 w-40 rounded bg-muted animate-pulse" />
+                    <div className="h-3 w-full rounded bg-muted/70 animate-pulse" />
+                    <div className="h-3 w-3/4 rounded bg-muted/60 animate-pulse" />
                 </CardContent>
             </Card>
         )
@@ -92,18 +110,18 @@ export default function PatientHistory({ patientId }: PatientHistoryProps) {
 
     if (records.length === 0) {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
+            <Card className="rounded-lg border-border shadow-none">
+                <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground" />
                         Histórico do Paciente
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="text-center py-6">
-                        <FileText className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
-                        <p className="text-sm text-muted-foreground">
-                            Nenhum prontuário encontrado para este paciente
+                    <div className="text-center py-5">
+                        <FileText className="mx-auto h-6 w-6 text-muted-foreground/70 mb-2" />
+                        <p className="text-xs text-muted-foreground">
+                            Nenhum prontuário anterior encontrado para este paciente.
                         </p>
                     </div>
                 </CardContent>
@@ -112,69 +130,74 @@ export default function PatientHistory({ patientId }: PatientHistoryProps) {
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                    <Clock className="h-4 w-4" />
+        <Card className="rounded-lg border-border shadow-none">
+            <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-muted-foreground" />
                     Histórico do Paciente
                 </CardTitle>
-                <CardDescription>
-                    {records.length} {records.length === 1 ? 'prontuário' : 'prontuários'} encontrado
-                    {records.length !== 1 ? 's' : ''}
+                <CardDescription className="text-xs tabular-nums">
+                    {records.length} {records.length === 1 ? 'prontuário encontrado' : 'prontuários encontrados'}
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <ScrollArea className="h-[300px] pr-4">
-                    <div className="space-y-4">
-                        {records.map((record, index) => (
-                            <div key={record.id}>
-                                {index > 0 && <Separator className="my-4" />}
-                                <div className="space-y-2">
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="flex-1 space-y-1">
-                                            <div className="flex items-center gap-2">
-                                                <Calendar className="h-3 w-3 text-muted-foreground" />
-                                                <span className="text-sm font-medium">
-                                                    {format(new Date(record.created_at), "dd 'de' MMMM 'de' yyyy", {
-                                                        locale: ptBR,
-                                                    })}
+                <ScrollArea className="max-h-[220px] pr-3">
+                    <div className="space-y-3.5">
+                        {records.map((record, index) => {
+                            const statusKey = record.appointment?.status || ''
+                            const statusLabel = APPOINTMENT_STATUS_LABELS[statusKey] || statusKey
+                            return (
+                                <div key={record.id}>
+                                    {index > 0 && <Separator className="my-3" />}
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="flex-1 space-y-0.5">
+                                                <div className="flex items-center gap-1.5">
+                                                    <Calendar className="h-3 w-3 text-muted-foreground shrink-0" />
+                                                    <span className="text-xs font-medium text-foreground tabular-nums">
+                                                        {format(new Date(record.created_at), "dd 'de' MMMM 'de' yyyy", {
+                                                            locale: ptBR,
+                                                        })}
+                                                    </span>
+                                                </div>
+                                                {record.doctor?.user && (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <User className="h-3 w-3 text-muted-foreground shrink-0" />
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {record.doctor.user?.full_name || record.doctor.user?.name || 'Profissional'}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            {statusLabel && (
+                                                <Badge variant="outline" className="text-[11px] font-medium shrink-0">
+                                                    {statusLabel}
+                                                </Badge>
+                                            )}
+                                        </div>
+
+                                        <div className="pl-4 space-y-1">
+                                            <div>
+                                                <span className="text-[11px] font-medium text-muted-foreground">
+                                                    Queixa Principal:{' '}
+                                                </span>
+                                                <span className="text-xs text-foreground">
+                                                    {record.chief_complaint || 'Não informada'}
                                                 </span>
                                             </div>
-                                            {record.doctor?.user && (
-                                                <div className="flex items-center gap-2">
-                                                    <User className="h-3 w-3 text-muted-foreground" />
-                                                    <span className="text-sm text-muted-foreground">
-                                                        {record.doctor.user?.full_name || record.doctor.user?.name || 'Profissional'}
+                                            {record.diagnosis && (
+                                                <div>
+                                                    <span className="text-[11px] font-medium text-muted-foreground">
+                                                        Diagnóstico:{' '}
                                                     </span>
+                                                    <span className="text-xs text-foreground">{record.diagnosis}</span>
                                                 </div>
                                             )}
                                         </div>
-                                        {record.appointment && (
-                                            <Badge variant="outline" className="text-xs">
-                                                {record.appointment.status}
-                                            </Badge>
-                                        )}
-                                    </div>
-
-                                    <div className="pl-5 space-y-1">
-                                        <div>
-                                            <span className="text-xs font-medium text-muted-foreground">
-                                                Queixa Principal:
-                                            </span>
-                                            <p className="text-sm">{record.chief_complaint}</p>
-                                        </div>
-                                        {record.diagnosis && (
-                                            <div>
-                                                <span className="text-xs font-medium text-muted-foreground">
-                                                    Diagnóstico:
-                                                </span>
-                                                <p className="text-sm">{record.diagnosis}</p>
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
-                            </div>
-                        ))}
+                            )
+                        })}
                     </div>
                 </ScrollArea>
             </CardContent>

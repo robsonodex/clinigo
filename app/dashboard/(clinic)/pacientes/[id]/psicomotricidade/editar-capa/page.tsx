@@ -126,19 +126,33 @@ export default function EditarCapaPsicomotricidadePage() {
     }
 
     return (
-        <div className="container py-8 space-y-6 max-w-3xl">
-            <div className="flex items-center justify-between">
-                <Button variant="ghost" size="sm" onClick={() => router.push(`/dashboard/pacientes/${patientId}/psicomotricidade`)}>
-                    <ArrowLeft className="w-4 h-4 mr-2" />
-                    Voltar para Psicomotricidade
+        <div className="space-y-5 max-w-3xl mx-auto px-1 sm:px-4 py-2 pb-12">
+            <div className="flex items-center gap-2.5 pb-4 border-b border-border">
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border bg-card shadow-none shrink-0"
+                    onClick={() => router.push(`/dashboard/pacientes/${patientId}/psicomotricidade`)}
+                >
+                    <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                    Voltar
                 </Button>
+                <div className="min-w-0">
+                    <h1 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight whitespace-nowrap truncate leading-tight">
+                        Ficha Capa · Psicomotricidade
+                    </h1>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">
+                        {patient?.full_name}
+                    </p>
+                </div>
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-xl">Ficha Capa de Psicomotricidade</CardTitle>
-                    <CardDescription>
-                        Informações cadastrais e acompanhamento clínico de {patient?.full_name}
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 border-b border-border bg-muted/20">
+                    <CardTitle className="text-sm font-semibold">Informações de Acompanhamento</CardTitle>
+                    <CardDescription className="text-xs">
+                        Dados cadastrais e plano clínico de {patient?.full_name}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

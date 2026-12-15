@@ -175,7 +175,7 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
         try {
             xmlContent = await xmlGenerator.generateBatchXML(batchData);
         } catch (ex) {
-        request.log.error('tiss/batches/[id]/generate-xml', { error: ex instanceof Error ? ex.message : String(ex) })
+            request.log.error('tiss/batches/[id]/generate-xml', { error: ex instanceof Error ? ex.message : String(ex) })
             console.error('[TISS] Falha na geração do XML do lote:', ex);
             return NextResponse.json(
                 { success: false, error: 'Falha interna ao gerar XML do lote' },
@@ -310,7 +310,7 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
                 errors_count: validationResult.errors?.length || 0,
             });
         } catch (versionErr) {
-        request.log.error('tiss/batches/[id]/generate-xml', { error: versionErr instanceof Error ? versionErr.message : String(versionErr) })
+            request.log.error('tiss/batches/[id]/generate-xml', { error: versionErr instanceof Error ? versionErr.message : String(versionErr) })
             console.warn('[TISS WARNING] Não foi possível gravar histórico em tiss_batch_xml_versions:', versionErr);
         }
 

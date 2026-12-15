@@ -91,12 +91,12 @@ export async function GET() {
         suppressions: suppressionsRes.data || [],
         smtp: smtpCfg
             ? {
-                  configured: true,
-                  host: smtpCfg.host,
-                  port: smtpCfg.port,
-                  from_email: smtpCfg.fromEmail,
-                  source: smtpCfg.source,
-              }
+                configured: true,
+                host: smtpCfg.host,
+                port: smtpCfg.port,
+                from_email: smtpCfg.fromEmail,
+                source: smtpCfg.source,
+            }
             : { configured: false },
     })
 }
@@ -124,11 +124,11 @@ export async function POST(request: NextRequest) {
     const normalizedContacts =
         input.contacts && input.contacts.length > 0
             ? input.contacts.map((c) => ({
-                  email: c.email.toLowerCase(),
-                  contact_name: c.contact_name,
-                  clinic_name: c.clinic_name,
-                  phone: c.phone,
-              }))
+                email: c.email.toLowerCase(),
+                contact_name: c.contact_name,
+                clinic_name: c.clinic_name,
+                phone: c.phone,
+            }))
             : input.raw_contacts_text
                 ? parseContactListInput(input.raw_contacts_text).contacts
                 : []

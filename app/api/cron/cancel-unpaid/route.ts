@@ -8,9 +8,10 @@ export const runtime = 'nodejs'
 
 // Cancela agendamentos não pagos após 30min
 export const GET = withAxiom(async (request: AxiomRequest) => {
-    // Validate request comes from Vercel Cron
+    // Validate request comes from Vercel Cron (fail-closed)
+    const cronSecret = process.env.CRON_SECRET
     const authHeader = request.headers.get('authorization')
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 

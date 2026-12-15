@@ -64,3 +64,4 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
     }
 })
+

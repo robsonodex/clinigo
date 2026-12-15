@@ -216,17 +216,19 @@ export async function validateIntakeToken(token: string): Promise<TokenValidatio
         return { valid: false, error: 'Este link foi cancelado.' }
     }
 
-    // Check if needs_correction (only query if link is active)
+    // Check if needs_correction (NUNCA em links estáticos reutilizáveis para evitar vazamento de PII do paciente anterior)
     let pendingSubmission = null
-    const { data: sub } = await supabase
-        .from('patient_intake_submissions')
-        .select('id, status, correction_note, original_data')
-        .eq('link_id', link.id)
-        .eq('status', 'needs_correction')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-    pendingSubmission = sub
+    if (!link.is_static) {
+        const { data: sub } = await supabase
+            .from('patient_intake_submissions')
+            .select('id, status, correction_note, original_data')
+            .eq('link_id', link.id)
+            .eq('status', 'needs_correction')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        pendingSubmission = sub
+    }
 
     const clinic = Array.isArray(link.clinics) ? link.clinics[0] : link.clinics
 
@@ -317,15 +319,19 @@ export async function submitIntakeForm(
         consent_hash: consentHash,
     }
 
-    // If correcting, update existing submission
-    const { data: existingCorrection } = await supabase
-        .from('patient_intake_submissions')
-        .select('id')
-        .eq('link_id', link.id)
-        .eq('status', 'needs_correction')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
+    // If correcting, update existing submission (NUNCA em links estáticos reutilizáveis)
+    let existingCorrection: { id: string } | null = null
+    if (!link.is_static) {
+        const { data: corr } = await supabase
+            .from('patient_intake_submissions')
+            .select('id')
+            .eq('link_id', link.id)
+            .eq('status', 'needs_correction')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        existingCorrection = corr
+    }
 
     // Strip honeypot field before storing
     const { _hp_field, consent, ...cleanData } = formData as any

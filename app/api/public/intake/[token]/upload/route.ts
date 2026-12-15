@@ -88,15 +88,19 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: Props) =
             )
         }
 
-        // Get or create a pending submission for this link
-        let { data: submission } = await supabase
-            .from('patient_intake_submissions')
-            .select('id')
-            .eq('link_id', link.id)
-            .in('status', ['pending', 'needs_correction'])
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle()
+        // Em links estáticos reutilizáveis (QR Code da recepção), nunca reaproveitar submissão pendente de outro paciente
+        let submission: { id: string } | null = null
+        if (!link.is_static) {
+            const { data: existingSub } = await supabase
+                .from('patient_intake_submissions')
+                .select('id')
+                .eq('link_id', link.id)
+                .in('status', ['pending', 'needs_correction'])
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle()
+            submission = existingSub
+        }
 
         if (!submission) {
             const { data: newSub, error: subError } = await supabase
@@ -117,8 +121,15 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: Props) =
             submission = newSub
         }
 
-        // Upload to storage
-        const ext = file.name.split('.').pop() || 'jpg'
+        // Derivar extensão exclusivamente do MIME validado (nunca de file.name para evitar path traversal)
+        const MIME_TO_EXT: Record<string, string> = {
+            'image/jpeg': 'jpg',
+            'image/jpg': 'jpg',
+            'image/png': 'png',
+            'image/webp': 'webp',
+            'application/pdf': 'pdf',
+        }
+        const ext = MIME_TO_EXT[file.type] || 'bin'
         const storagePath = `${link.clinic_id}/${submission.id}/${kind}.${ext}`
 
         const arrayBuffer = await file.arrayBuffer()

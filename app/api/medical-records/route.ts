@@ -180,8 +180,11 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
                 )
             `)
 
-        if (clinicId && userRole !== 'SUPER_ADMIN') {
+        // Aplicar filtro de clínica sempre que clinicId existir (inclusive durante impersonação de SUPER_ADMIN)
+        if (clinicId) {
             query = query.eq('clinic_id', clinicId)
+        } else if (userRole !== 'SUPER_ADMIN') {
+            return errorResponse('Clínica não identificada', { status: 403 })
         }
 
         if (matchedPatientIds) {
@@ -222,17 +225,30 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
         const supabase = await createClient()
+        const { data: { user: authUser }, error: authError } = await supabase.auth.getUser()
 
-        const userId = request.headers.get('x-user-id')
-        const clinicId = request.headers.get('x-clinic-id')
-        const userRole = request.headers.get('x-user-role')
+        if (authError || !authUser) {
+            return errorResponse('Unauthorized', { status: 401 })
+        }
+
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', authUser.id)
+            .single()
+
+        const userRole = (callerProfile as any)?.role
+        const clinicId = userRole === 'SUPER_ADMIN'
+            ? (request.headers.get('x-clinic-id') || (callerProfile as any)?.clinic_id)
+            : (callerProfile as any)?.clinic_id
+        const userId = authUser.id
 
         if (!userId || !clinicId) {
             return errorResponse('Unauthorized', { status: 401 })
         }
 
         // Only doctors and clinic admins can create medical records
-        if (userRole !== 'DOCTOR' && userRole !== 'CLINIC_ADMIN') {
+        if (userRole !== 'DOCTOR' && userRole !== 'CLINIC_ADMIN' && userRole !== 'SUPER_ADMIN') {
             return errorResponse('Only doctors and admins can create medical records', { status: 403 })
         }
 
@@ -250,6 +266,26 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         if (!appointment_id || !patient_id) {
             return errorResponse('appointment_id and patient_id are required', { status: 400 })
+        }
+
+        // Validar pertencimento de appointment_id e patient_id à clínica autenticada
+        const [{ data: apptCheck }, { data: patientCheck }] = await Promise.all([
+            supabase
+                .from('appointments')
+                .select('id, clinic_id, patient_id')
+                .eq('id', appointment_id)
+                .eq('clinic_id', clinicId)
+                .maybeSingle(),
+            supabase
+                .from('patients')
+                .select('id, clinic_id')
+                .eq('id', patient_id)
+                .eq('clinic_id', clinicId)
+                .maybeSingle(),
+        ])
+
+        if (!apptCheck || !patientCheck || (apptCheck as any).patient_id !== patient_id) {
+            return errorResponse('Agendamento ou paciente não pertence a esta clínica', { status: 403 })
         }
 
         // Get doctor_id from user

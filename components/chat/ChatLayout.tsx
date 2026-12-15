@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/lib/hooks/use-auth'
 import { ConversationList } from './ConversationList'
 import { MessageArea } from './MessageArea'
-import { MessageCircle, ArrowLeft } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { MessageSquare, ArrowLeft, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export interface ChatConversation {
@@ -58,9 +59,9 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
     const [isLoading, setIsLoading] = useState(true)
     const [showMobileMessages, setShowMobileMessages] = useState(false)
     const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set())
+    const [newChatTrigger, setNewChatTrigger] = useState(0)
     const notificationSoundRef = useRef<HTMLAudioElement | null>(null)
 
-    // Create notification sound on mount
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const audio = new Audio('data:audio/wav;base64,UklGRl4FAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YToFAACAgICAgICAgICAgICAgICAgICBgYOEhoiKjI2Oj5CRkZGRkZCPjo2MioiGhIKBgH9+fXx7e3t7fH1+f4GCg4WGiImLjI2Oj5CQkZGRkJCPjo2MioiGhIKBgH9+fXx7e3t7fH1+gIGDhIaIiouMjY6PkJCRkZGQkI+OjYuKiIaEgoGAf359fHt7e3t8fX5/gYKDhYaIiYuMjY6Pj5CQkJGQkI+OjYyKiIaEgoGAf359fHt7e3t8fX6AgYOEhoiJi4yNjo+QkJCRkZCQj46NjIqIhoSCgYB/fn18e3t7e3x9fn+BgoSFhoiJi4yNjo+PkJCQkZCQj46NjIqIhoSCgYB/fn18e3t7')
@@ -91,7 +92,16 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
         fetchConversations()
     }, [fetchConversations])
 
-    // Realtime subscription for new messages
+    // Selecionar conversa automaticamente quando vindo via ?conversation=<id> (ex.: notificação)
+    useEffect(() => {
+        if (typeof window === 'undefined' || selectedConversation || conversations.length === 0) return
+        const convParam = new URLSearchParams(window.location.search).get('conversation')
+        if (convParam && conversations.some(c => c.id === convParam)) {
+            setSelectedConversation(convParam)
+            setShowMobileMessages(true)
+        }
+    }, [conversations, selectedConversation])
+
     useEffect(() => {
         const supabase = createClient()
 
@@ -106,11 +116,9 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
                 },
                 (payload) => {
                     const newMessage = payload.new as ChatMessage
-                    // Play notification sound if message is from someone else
                     if (newMessage.sender_id !== profile?.id) {
                         notificationSoundRef.current?.play().catch(() => {})
                     }
-                    // Refresh conversations list
                     fetchConversations()
                 }
             )
@@ -121,7 +129,6 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
         }
     }, [profile?.id, fetchConversations])
 
-    // Supabase Realtime Presence — rastrear quem está online na clínica
     useEffect(() => {
         if (!profile?.id || !profile?.clinic_id) return
 
@@ -164,10 +171,8 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
         setSelectedConversation(id)
         setShowMobileMessages(true)
 
-        // Mark as read
         fetch(`/api/chat/conversations/${id}/read`, { method: 'POST' }).catch(() => {})
 
-        // Update local unread count
         setConversations(prev =>
             prev.map(c => c.id === id ? { ...c, unread_count: 0 } : c)
         )
@@ -202,14 +207,13 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
     }
 
     const selectedConvData = conversations.find(c => c.id === selectedConversation)
-    const totalUnread = conversations.reduce((sum, c) => sum + c.unread_count, 0)
 
     return (
-        <div className="flex h-[calc(100vh-11rem)] bg-white/70 dark:bg-slate-900/60 backdrop-blur-md rounded-2xl border border-slate-200/50 dark:border-slate-800/50 overflow-hidden shadow-xl shadow-slate-200/30 dark:shadow-slate-950/40 transition-all duration-300">
-            {/* Conversations List - Desktop always visible, mobile toggleable */}
+        <div className="flex w-full h-[calc(100vh-11.5rem)] min-h-[500px] bg-card rounded-xl border border-border overflow-hidden">
+            {/* Lista de conversas */}
             <div className={cn(
-                "w-full md:w-80 lg:w-96 border-r border-slate-100 dark:border-slate-800/60 flex flex-col transition-all duration-300",
-                showMobileMessages ? "hidden md:flex" : "flex"
+                'w-full md:w-80 md:max-w-80 md:shrink-0 border-r border-border flex flex-col bg-card',
+                showMobileMessages ? 'hidden md:flex' : 'flex'
             )}>
                 <ConversationList
                     conversations={conversations}
@@ -220,26 +224,30 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
                     isSuperAdmin={isSuperAdmin}
                     currentUserId={profile?.id || ''}
                     onlineUsers={onlineUsers}
+                    externalOpenNewChatSignal={newChatTrigger}
                 />
             </div>
 
-            {/* Message Area */}
+            {/* Área de mensagens */}
             <div className={cn(
-                "flex-1 flex flex-col bg-slate-50/30 dark:bg-slate-950/20 transition-all duration-300",
-                !showMobileMessages ? "hidden md:flex" : "flex"
+                'flex-1 flex flex-col min-w-0 bg-muted/20',
+                !showMobileMessages ? 'hidden md:flex' : 'flex'
             )}>
                 {selectedConversation && selectedConvData ? (
                     <>
-                        {/* Mobile back button */}
-                        <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-20">
-                            <button
+                        {/* Cabeçalho mobile */}
+                        <div className="md:hidden flex items-center gap-2.5 px-3 py-2.5 border-b border-border bg-card sticky top-0 z-20">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
                                 onClick={handleBackToList}
-                                className="w-11 h-11 flex items-center justify-center rounded-md bg-white dark:bg-slate-800 shadow-sm border border-slate-200/30 dark:border-slate-700/30 text-slate-700 dark:text-slate-200 active:scale-95 transition-all"
+                                className="h-9 w-9 rounded-md shrink-0"
                                 title="Voltar"
                             >
-                                <ArrowLeft className="w-5 h-5" />
-                            </button>
-                            <span className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">
+                                <ArrowLeft className="w-4 h-4" />
+                            </Button>
+                            <span className="font-medium text-sm text-foreground truncate">
                                 {selectedConvData.title ||
                                     selectedConvData.participants
                                         .filter(p => p.user_id !== profile?.id)
@@ -257,16 +265,29 @@ export function ChatLayout({ isSuperAdmin = false, clinicFilter }: ChatLayoutPro
                         />
                     </>
                 ) : (
-                    <div className="flex-1 flex items-center justify-center text-slate-400 dark:text-slate-500 p-6">
-                        <div className="text-center max-w-sm">
-                            <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-tr from-emerald-500/10 to-teal-500/10 flex items-center justify-center shadow-inner relative animate-pulse">
-                                <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-emerald-500/5 to-teal-500/5 animate-ping duration-1000" />
-                                <MessageCircle className="w-10 h-10 text-emerald-600 dark:text-emerald-500" />
+                    <div className="flex-1 flex items-center justify-center p-8">
+                        <div className="text-center max-w-xs space-y-3">
+                            <div className="w-11 h-11 mx-auto rounded-lg bg-muted border border-border flex items-center justify-center text-muted-foreground">
+                                <MessageSquare className="w-5 h-5" />
                             </div>
-                            <p className="text-lg font-semibold text-slate-700 dark:text-slate-300">Sua Central de Comunicação</p>
-                            <p className="text-sm text-slate-400 dark:text-slate-500 mt-2 max-w-xs mx-auto">
-                                Selecione uma conversa na barra lateral ou inicie um novo chat com seus colegas de equipe.
-                            </p>
+                            <div className="space-y-1">
+                                <p className="text-sm font-semibold text-foreground">
+                                    Nenhuma conversa selecionada
+                                </p>
+                                <p className="text-xs text-muted-foreground leading-relaxed">
+                                    Selecione um contato na lista ao lado ou inicie uma nova conversa com sua equipe.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setNewChatTrigger((n) => n + 1)}
+                                className="h-8 px-3 text-xs font-medium rounded-md gap-1.5"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                Nova conversa
+                            </Button>
                         </div>
                     </div>
                 )}

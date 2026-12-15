@@ -18,6 +18,16 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ success: false, error: 'Não autenticado' }, { status: 401 });
         }
 
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', user.id)
+            .single();
+
+        if (!callerProfile || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL'].includes((callerProfile as any).role)) {
+            return NextResponse.json({ success: false, error: 'Acesso negado: apenas administração ou financeiro podem enviar notas de repasse' }, { status: 403 });
+        }
+
         const body = await request.json();
         const { notaData, email } = body;
 

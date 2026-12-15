@@ -20,45 +20,45 @@ export interface RawMedicalRecordRow {
     created_at: string
     updated_at?: string | null
     patient?:
-        | { id?: string | null; full_name?: string | null; cpf?: string | null }
-        | Array<{ id?: string | null; full_name?: string | null; cpf?: string | null }>
-        | null
+    | { id?: string | null; full_name?: string | null; cpf?: string | null }
+    | Array<{ id?: string | null; full_name?: string | null; cpf?: string | null }>
+    | null
     doctor?:
-        | {
-              id?: string | null
-              specialty?: string | null
-              crm?: string | null
-              crm_state?: string | null
-              user?: { full_name?: string | null } | Array<{ full_name?: string | null }> | null
-          }
-        | Array<{
-              id?: string | null
-              specialty?: string | null
-              crm?: string | null
-              crm_state?: string | null
-              user?: { full_name?: string | null } | Array<{ full_name?: string | null }> | null
-          }>
-        | null
+    | {
+        id?: string | null
+        specialty?: string | null
+        crm?: string | null
+        crm_state?: string | null
+        user?: { full_name?: string | null } | Array<{ full_name?: string | null }> | null
+    }
+    | Array<{
+        id?: string | null
+        specialty?: string | null
+        crm?: string | null
+        crm_state?: string | null
+        user?: { full_name?: string | null } | Array<{ full_name?: string | null }> | null
+    }>
+    | null
     appointment?:
-        | {
-              id?: string | null
-              appointment_date?: string | null
-              appointment_time?: string | null
-              status?: string | null
-              session_status?: string | null
-              digital_signature_at?: string | null
-              digital_signature_signer?: string | null
-          }
-        | Array<{
-              id?: string | null
-              appointment_date?: string | null
-              appointment_time?: string | null
-              status?: string | null
-              session_status?: string | null
-              digital_signature_at?: string | null
-              digital_signature_signer?: string | null
-          }>
-        | null
+    | {
+        id?: string | null
+        appointment_date?: string | null
+        appointment_time?: string | null
+        status?: string | null
+        session_status?: string | null
+        digital_signature_at?: string | null
+        digital_signature_signer?: string | null
+    }
+    | Array<{
+        id?: string | null
+        appointment_date?: string | null
+        appointment_time?: string | null
+        status?: string | null
+        session_status?: string | null
+        digital_signature_at?: string | null
+        digital_signature_signer?: string | null
+    }>
+    | null
 }
 
 export interface ParsedEvolutionRow {
@@ -204,12 +204,12 @@ export function extractStructuredEvolution(record: RawMedicalRecordRow): ParsedE
     const modeloFicha = hasWorldSensoryFields
         ? 'Terapêutico Estruturado'
         : professionType === 'PSICOLOGO'
-          ? 'Psicologia'
-          : professionType === 'TERAPEUTA'
-            ? 'Terapia / Funcional'
-            : professionType === 'MEDICO'
-              ? 'Médico'
-              : 'Padrão'
+            ? 'Psicologia'
+            : professionType === 'TERAPEUTA'
+                ? 'Terapia / Funcional'
+                : professionType === 'MEDICO'
+                    ? 'Médico'
+                    : 'Padrão'
 
     const objetivoQueixa = hasWorldSensoryFields
         ? asCleanString(ws?.objetivo_sessao) || asCleanString(record.chief_complaint)
@@ -217,17 +217,17 @@ export function extractStructuredEvolution(record: RawMedicalRecordRow): ParsedE
 
     const procedimentosEvolucao = hasWorldSensoryFields
         ? asCleanString(ws?.procedimentos_realizados) ||
-          asCleanString(record.history_present_illness) ||
-          asCleanString(record.present_illness)
+        asCleanString(record.history_present_illness) ||
+        asCleanString(record.present_illness)
         : asCleanString(custom.evolucao_psicologica) ||
-          asCleanString(custom.evolucao_funcional) ||
-          asCleanString(record.history_present_illness) ||
-          asCleanString(record.present_illness)
+        asCleanString(custom.evolucao_funcional) ||
+        asCleanString(record.history_present_illness) ||
+        asCleanString(record.present_illness)
 
     const condutaPlano = hasWorldSensoryFields
         ? asCleanString(ws?.conduta) ||
-          asCleanString(record.treatment_plan) ||
-          asCleanString(record.prescription)
+        asCleanString(record.treatment_plan) ||
+        asCleanString(record.prescription)
         : asCleanString(record.treatment_plan) || asCleanString(record.prescription)
 
     const orientacoesFamilia = hasWorldSensoryFields
@@ -276,8 +276,8 @@ export function extractStructuredEvolution(record: RawMedicalRecordRow): ParsedE
     const assinaturaStatus = signedAtRaw
         ? 'Assinado Digitalmente'
         : record.signed_by_patient
-          ? 'Assinado pelo Paciente'
-          : 'Não assinado'
+            ? 'Assinado pelo Paciente'
+            : 'Não assinado'
 
     const statusSessao = [appt?.session_status, appt?.status].filter(Boolean).join(' / ')
 

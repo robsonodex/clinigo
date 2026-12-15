@@ -165,44 +165,63 @@ export default function PsicomotricidadeCapaPage() {
     }
 
     return (
-        <div className="container py-8 space-y-6 max-w-5xl">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                    <Button variant="ghost" size="sm" className="min-h-[40px] shrink-0" onClick={() => router.push(`/dashboard/pacientes/${patientId}`)}>
-                        <ArrowLeft className="w-4 h-4 mr-2" />
-                        Voltar ao Paciente
+        <div className="space-y-5 max-w-[1400px] mx-auto px-1 sm:px-4 py-2 pb-12">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-border">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border bg-card shadow-none shrink-0"
+                        onClick={() => router.push(`/dashboard/pacientes/${patientId}`)}
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                        Voltar
                     </Button>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 truncate">
-                            Acompanhamento de Psicomotricidade
+                        <h1 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight whitespace-nowrap truncate leading-tight">
+                            Psicomotricidade
                         </h1>
-                        <p className="text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground truncate mt-0.5">
                             {patient.full_name}
                         </p>
                     </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
                         type="button"
                         variant="outline"
-                        className="min-h-[40px] border-emerald-200 bg-emerald-50/70 text-[#155E4B] hover:bg-emerald-100/70"
+                        size="sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
                         onClick={() => setIsLibraryViewerOpen(true)}
                     >
-                        <BookOpen className="w-4 h-4 mr-2" />
-                        Ver Biblioteca (55)
+                        <BookOpen className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+                        Biblioteca (55)
                     </Button>
-                    <Button variant="outline" className="min-h-[40px]" onClick={() => router.push(`/dashboard/pacientes/${patientId}/psicomotricidade/objetivos`)}>
-                        <Target className="w-4 h-4 mr-2" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
+                        onClick={() => router.push(`/dashboard/pacientes/${patientId}/psicomotricidade/objetivos`)}
+                    >
+                        <Target className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                         Gerenciar Objetivos
                     </Button>
-                    <Button className="min-h-[40px]" onClick={handleCreateSession} disabled={isCreatingSession}>
+                    <Button
+                        type="button"
+                        size="sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap"
+                        onClick={handleCreateSession}
+                        disabled={isCreatingSession}
+                    >
                         {isCreatingSession ? (
-                            <span className="animate-pulse">Iniciando...</span>
+                            <span>Iniciando...</span>
                         ) : (
                             <>
-                                <Plus className="w-4 h-4 mr-2" />
-                                Iniciar Nova Sessão
+                                <Plus className="w-3.5 h-3.5 mr-1.5" />
+                                Nova Sessão
                             </>
                         )}
                     </Button>

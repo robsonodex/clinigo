@@ -5,10 +5,28 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: sessionError } = await sessionClient.auth.getUser()
+        if (sessionError || !authUser) {
+            return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+        }
+
+        const supabase = createServiceRoleClient()
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role')
+            .eq('id', authUser.id)
+            .single()
+
+        if (callerProfile?.role !== 'SUPER_ADMIN') {
+            return NextResponse.json({ error: 'Acesso restrito a Super Admin' }, { status: 403 })
+        }
+
         const { searchParams } = new URL(request.url)
         const email = searchParams.get('email')
 
@@ -18,10 +36,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 { status: 400 }
             )
         }
-
-        console.log(`[CONFIRM EMAIL] Confirmando email: ${email}`)
-
-        const supabase = createServiceRoleClient()
 
         // 1. Buscar usuário no auth
         const { data: { users }, error: listError } = await supabase.auth.admin.listUsers()

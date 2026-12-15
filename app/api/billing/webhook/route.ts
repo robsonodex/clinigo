@@ -236,39 +236,48 @@ export const POST = withAxiom(async (req: AxiomRequest) => {
             return NextResponse.json({ received: true })
         }
 
-        // 2. Get payment ID
-        const paymentId = data.id
+        // 2. Get payment ID & validate HMAC signature
+        const paymentId = data?.id
         if (!paymentId) {
             console.error('❌ [WEBHOOK] Payment ID missing')
             return NextResponse.json({ error: 'Payment ID missing' }, { status: 400 })
         }
 
-        // 3. Fetch payment details from Mercado Pago API
+        const xSignature = req.headers.get('x-signature') || ''
+        const xRequestId = req.headers.get('x-request-id') || ''
+        const { validateWebhookSignature } = await import('@/lib/services/mercadopago')
+        if ((process.env.NODE_ENV === 'production' || xSignature) && !validateWebhookSignature(xSignature, xRequestId, String(paymentId))) {
+            console.warn('[WEBHOOK] Assinatura HMAC inválida ou ausente em billing/webhook')
+            return NextResponse.json({ error: 'Assinatura inválida' }, { status: 401 })
+        }
+
+        // 3. Fetch payment details from Mercado Pago API (obrigatório: nunca confiar em status/clinicId do body)
+        if (!MERCADOPAGO_ACCESS_TOKEN) {
+            console.error('[WEBHOOK] MERCADOPAGO_ACCESS_TOKEN não configurado')
+            return NextResponse.json({ error: 'Gateway não configurado' }, { status: 503 })
+        }
+
         let payment: any = null
-        if (MERCADOPAGO_ACCESS_TOKEN) {
-            try {
-                const mpResponse = await fetch(
-                    `https://api.mercadopago.com/v1/payments/${paymentId}`,
-                    {
-                        headers: {
-                            'Authorization': `Bearer ${MERCADOPAGO_ACCESS_TOKEN}`
-                        }
+        try {
+            const mpResponse = await fetch(
+                `https://api.mercadopago.com/v1/payments/${encodeURIComponent(String(paymentId))}`,
+                {
+                    headers: {
+                        'Authorization': `Bearer ${MERCADOPAGO_ACCESS_TOKEN}`
                     }
-                )
-                if (mpResponse.ok) {
-                    payment = await mpResponse.json()
-                    console.log('📦 [WEBHOOK] Payment details from MP:', {
-                        id: payment.id,
-                        status: payment.status,
-                        payment_type: payment.payment_type_id,
-                        amount: payment.transaction_amount,
-                        metadata: payment.metadata
-                    })
                 }
-            } catch (error) {
-        req.log.error('billing/webhook', { error: error instanceof Error ? error.message : String(error) })
-                console.error('⚠️ [WEBHOOK] Could not fetch payment from MP API:', error)
+            )
+            if (mpResponse.ok) {
+                payment = await mpResponse.json()
             }
+        } catch (error) {
+            req.log.error('billing/webhook', { error: error instanceof Error ? error.message : String(error) })
+            console.error('[WEBHOOK] Could not fetch payment from MP API:', error)
+        }
+
+        if (!payment || !payment.id) {
+            console.error('[WEBHOOK] Pagamento não confirmado na API do Mercado Pago — abortando ativação')
+            return NextResponse.json({ error: 'Não foi possível verificar o pagamento no Mercado Pago' }, { status: 502 })
         }
 
         // 4. Check if this is a NEW REGISTRATION payment
@@ -287,14 +296,9 @@ export const POST = withAxiom(async (req: AxiomRequest) => {
         if (payment?.metadata?.clinic_id) {
             clinicId = payment.metadata.clinic_id
         }
-        // Try external_reference (format: clinic_<uuid>)
+        // Try external_reference exclusivamente da resposta verificada do Mercado Pago
         if (!clinicId && payment?.external_reference) {
             const match = payment.external_reference.match(/clinic_([a-f0-9-]+)/i)
-            if (match) clinicId = match[1]
-        }
-        // Try from body
-        if (!clinicId && body.external_reference) {
-            const match = body.external_reference.match(/clinic_([a-f0-9-]+)/i)
             if (match) clinicId = match[1]
         }
 
@@ -335,10 +339,10 @@ export const POST = withAxiom(async (req: AxiomRequest) => {
             return NextResponse.json({ error: 'clinic_id not found' }, { status: 400 })
         }
 
-        // 6. Get payment status
-        const status = payment?.status || data.status || body.status
-        const paymentMethod = payment?.payment_type_id || data.payment_type_id || 'unknown'
-        const amount = payment?.transaction_amount || data.transaction_amount || 0
+        // 6. Get payment status exclusivamente da resposta verificada do Mercado Pago
+        const status = payment.status
+        const paymentMethod = payment.payment_type_id || 'unknown'
+        const amount = Number(payment.transaction_amount) || 0
 
         console.log(`📊 [WEBHOOK] Processing: clinic=${clinicId}, status=${status}, method=${paymentMethod}`)
 

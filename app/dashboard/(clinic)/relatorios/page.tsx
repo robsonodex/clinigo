@@ -83,31 +83,24 @@ export default function ReportsPage() {
         }
     }
 
-    const fetchData = async () => {
+    const fetchData = async (signal?: AbortSignal) => {
         setLoading(true)
         try {
             const { start_date, end_date } = getDateRange()
             const params = new URLSearchParams({ start_date, end_date })
 
-            const [
-                kpisRes,
-                revenueRes,
-                appointmentsRes,
-                insuranceRes,
-                agendaRes,
-                reimbursementRes,
-                freqRes,
-                sessRes,
-            ] = await Promise.all([
-                fetch(`/api/reports?type=kpis&${params}`),
-                fetch(`/api/reports?type=revenue_by_doctor&${params}`),
-                fetch(`/api/reports?type=appointments_by_day&${params}`),
-                fetch(`/api/reports?type=health_insurance_stats&${params}`),
-                fetch(`/api/reports?type=agenda_report&${params}`),
-                fetch(`/api/reports?type=reimbursement_report&${params}`),
-                fetch(`/api/reports?type=patient_frequency&${params}`),
-                fetch(`/api/reports?type=patient_sessions&${params}`),
+            const settled = await Promise.allSettled([
+                fetch(`/api/reports?type=kpis&${params}`, { signal }),
+                fetch(`/api/reports?type=revenue_by_doctor&${params}`, { signal }),
+                fetch(`/api/reports?type=appointments_by_day&${params}`, { signal }),
+                fetch(`/api/reports?type=health_insurance_stats&${params}`, { signal }),
+                fetch(`/api/reports?type=agenda_report&${params}`, { signal }),
+                fetch(`/api/reports?type=reimbursement_report&${params}`, { signal }),
+                fetch(`/api/reports?type=patient_frequency&${params}`, { signal }),
+                fetch(`/api/reports?type=patient_sessions&${params}`, { signal }),
             ])
+
+            if (signal?.aborted) return
 
             const [
                 kpisData,
@@ -118,16 +111,16 @@ export default function ReportsPage() {
                 reimbursementData,
                 freqData,
                 sessData,
-            ] = await Promise.all([
-                kpisRes.ok ? kpisRes.json() : null,
-                revenueRes.ok ? revenueRes.json() : null,
-                appointmentsRes.ok ? appointmentsRes.json() : null,
-                insuranceRes.ok ? insuranceRes.json() : null,
-                agendaRes.ok ? agendaRes.json() : null,
-                reimbursementRes.ok ? reimbursementRes.json() : null,
-                freqRes.ok ? freqRes.json() : null,
-                sessRes.ok ? sessRes.json() : null,
-            ])
+            ] = await Promise.all(
+                settled.map(async (r) => {
+                    if (r.status === 'fulfilled' && r.value.ok) {
+                        return r.value.json().catch(() => null)
+                    }
+                    return null
+                })
+            )
+
+            if (signal?.aborted) return
 
             if (kpisData) setKpis(kpisData.kpis)
             if (revenueData) setRevenueByDoctor(revenueData.data || [])
@@ -144,16 +137,19 @@ export default function ReportsPage() {
             if (freqData) setFrequencyReport({ data: freqData.data || [], summary: freqData.summary || {} })
             if (sessData) setSessionsReport({ data: sessData.data || [], summary: sessData.summary || {} })
 
-        } catch (error) {
+        } catch (error: any) {
+            if (error?.name === 'AbortError') return
             console.error('Error fetching reports:', error)
             toast.error('Erro ao carregar relatórios')
         } finally {
-            setLoading(false)
+            if (!signal?.aborted) setLoading(false)
         }
     }
 
     useEffect(() => {
-        fetchData()
+        const controller = new AbortController()
+        fetchData(controller.signal)
+        return () => controller.abort()
     }, [dateRange])
 
     const formatCurrency = (value: number | string | null | undefined) => {
@@ -261,19 +257,16 @@ export default function ReportsPage() {
 
     return (
         <div id="report-content" className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Header Premium Internacional */}
+            {/* Header Editorial */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-2.5">
-                    <BarChart3 className="w-5 h-5 text-muted-foreground shrink-0" />
-                    <div>
-                        <h1 className="text-xl font-semibold text-foreground tracking-tight">Relatórios e Analytics</h1>
-                        <p className="text-xs text-muted-foreground mt-0.5">Visão geral de performance da clínica</p>
-                    </div>
+                <div>
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight">Relatórios e Analytics</h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">Visão geral de performance assistencial e financeira da clínica</p>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
                     <Select value={dateRange} onValueChange={setDateRange}>
-                        <SelectTrigger className="w-40 h-9 text-xs rounded-xs border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/30">
+                        <SelectTrigger className="w-40 h-9 text-xs rounded-md border-border bg-card">
                             <SelectValue placeholder="Período" />
                         </SelectTrigger>
                         <SelectContent>
@@ -284,88 +277,70 @@ export default function ReportsPage() {
                         </SelectContent>
                     </Select>
 
-                    <Button variant="outline" size="icon" onClick={fetchData} className="rounded-md h-9 w-9 border-slate-200 dark:border-slate-800">
+                    <Button variant="outline" size="icon" onClick={() => fetchData()} className="rounded-md h-9 w-9 border-border" title="Atualizar dados">
                         <RefreshCcw className="h-3.5 w-3.5" />
                     </Button>
 
-                    <Button variant="outline" onClick={() => handleExport('csv')} disabled={exporting} className="rounded-md border-slate-200 dark:border-slate-800 h-9 px-3 text-xs font-medium">
+                    <Button variant="outline" onClick={() => handleExport('csv')} disabled={exporting} className="rounded-md border-border h-9 px-3 text-xs font-medium">
                         <Download className="h-3.5 w-3.5 mr-1.5" />
                         CSV
                     </Button>
 
-                    <Button variant="outline" onClick={() => handleExport('pdf')} disabled={exporting} className="rounded-md border-slate-200 dark:border-slate-800 h-9 px-3 text-xs font-medium">
+                    <Button variant="outline" onClick={() => handleExport('pdf')} disabled={exporting} className="rounded-md border-border h-9 px-3 text-xs font-medium">
                         <Download className="h-3.5 w-3.5 mr-1.5" />
                         PDF
                     </Button>
                 </div>
             </div>
 
-            {/* KPI Cards Premium */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="rounded-md border border-border shadow-xs bg-card">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Receita Total</CardTitle>
-                        <DollarSign className="h-4 w-4 text-slate-400" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-extrabold text-slate-800 dark:text-white">
-                            {formatCurrency(kpis?.total_revenue || 0)}
-                        </div>
-                        <p className="text-xs text-slate-400 mt-1">
-                            Ticket médio: {formatCurrency(kpis?.average_ticket || 0)}
-                        </p>
-                    </CardContent>
-                </Card>
+            {/* Faixa Compacta de Indicadores */}
+            <div className="rounded-lg border border-border bg-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-border overflow-hidden">
+                <div className="px-4 py-3.5">
+                    <p className="text-xs font-medium text-muted-foreground">Receita Total</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
+                        {formatCurrency(kpis?.total_revenue || 0)}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5">
+                        Ticket médio: {formatCurrency(kpis?.average_ticket || 0)}
+                    </p>
+                </div>
 
-                <Card className="rounded-md border border-border shadow-xs bg-card">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Agendamentos</CardTitle>
-                        <Calendar className="h-4 w-4 text-slate-400" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-extrabold text-slate-800 dark:text-white">{kpis?.total_appointments || 0}</div>
-                        <div className="flex gap-2 mt-2">
-                            <Badge variant="secondary" className="text-[10px] px-2 py-0.5 rounded-full font-medium">
-                                {kpis?.completed_appointments || 0} concluídos
-                            </Badge>
-                            <Badge variant="destructive" className="text-[10px] px-2 py-0.5 rounded-full font-medium">
-                                {kpis?.cancelled_appointments || 0} cancelados
-                            </Badge>
-                        </div>
-                    </CardContent>
-                </Card>
+                <div className="px-4 py-3.5">
+                    <p className="text-xs font-medium text-muted-foreground">Agendamentos</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
+                        {kpis?.total_appointments || 0}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5">
+                        {kpis?.completed_appointments || 0} concluídos · {kpis?.cancelled_appointments || 0} cancelados
+                    </p>
+                </div>
 
-                <Card className="rounded-md border border-border shadow-xs bg-card">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Taxa de Faltas</CardTitle>
+                <div className="px-4 py-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-muted-foreground">Taxa de Faltas</p>
                         {(kpis?.no_show_rate || 0) > 10 ? (
-                            <TrendingUp className="h-4 w-4 text-rose-500" />
+                            <TrendingUp className="h-3.5 w-3.5 text-destructive shrink-0" />
                         ) : (
-                            <TrendingDown className="h-4 w-4 text-emerald-500" />
+                            <TrendingDown className="h-3.5 w-3.5 text-primary shrink-0" />
                         )}
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-extrabold text-slate-800 dark:text-white">
-                            {formatPercent(kpis?.no_show_rate || 0)}
-                        </div>
-                        <p className="text-xs text-slate-400 mt-1">
-                            {kpis?.no_show_count || 0} não compareceram
-                        </p>
-                    </CardContent>
-                </Card>
+                    </div>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
+                        {formatPercent(kpis?.no_show_rate || 0)}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5">
+                        {kpis?.no_show_count || 0} não compareceram
+                    </p>
+                </div>
 
-                <Card className="rounded-md border border-border shadow-xs bg-card">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-semibold text-slate-500 dark:text-slate-400">Novos Pacientes</CardTitle>
-                        <Users className="h-4 w-4 text-slate-400" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-extrabold text-slate-800 dark:text-white">{kpis?.new_patients || 0}</div>
-                        <p className="text-xs text-slate-400 mt-1">
-                            {kpis?.active_doctors || 0}/{kpis?.total_doctors || 0} {profLabel.plural.toLowerCase()} ativos
-                        </p>
-                    </CardContent>
-                </Card>
+                <div className="px-4 py-3.5">
+                    <p className="text-xs font-medium text-muted-foreground">Novos Pacientes</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
+                        {kpis?.new_patients || 0}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5">
+                        {kpis?.active_doctors || 0}/{kpis?.total_doctors || 0} {profLabel.plural.toLowerCase()} ativos
+                    </p>
+                </div>
             </div>
 
             {/* Charts Tabs */}
@@ -480,7 +455,7 @@ export default function ReportsPage() {
                                                 {appointmentsByDay.map((day) => (
                                                     <tr key={day.day} className="border-b hover:bg-muted/50">
                                                         <td className="p-2">
-                                                            {new Date(day.day).toLocaleDateString('pt-BR', {
+                                                            {new Date(`${day.day.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR', {
                                                                 weekday: 'short',
                                                                 day: '2-digit',
                                                                 month: '2-digit'
@@ -622,40 +597,24 @@ export default function ReportsPage() {
                 {/* Reimbursement Report Tab */}
                 <TabsContent value="reimbursement">
                     <div className="space-y-6">
-                        {/* Reimbursement Summary Cards */}
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            <Card>
-                                <CardHeader className="pb-2">
-                                    <CardTitle className="text-sm font-medium">Sessões com Regra</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="text-2xl font-bold">{reimbursementReport.summary.total_appointments || 0}</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardHeader className="pb-2">
-                                    <CardTitle className="text-sm font-medium">Total Faturamento</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="text-2xl font-bold text-blue-600">{formatCurrency(reimbursementReport.summary.total_billing || 0)}</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardHeader className="pb-2">
-                                    <CardTitle className="text-sm font-medium">Total Reembolso</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="text-2xl font-bold text-green-600">{formatCurrency(reimbursementReport.summary.total_reimbursement || 0)}</div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardHeader className="pb-2">
-                                    <CardTitle className="text-sm font-medium">Guias Geradas</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="text-2xl font-bold">{reimbursementReport.summary.total_guides || 0}</div>
-                                </CardContent>
-                            </Card>
+                        {/* Faixa Compacta de Reembolso */}
+                        <div className="rounded-lg border border-border bg-card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 divide-x divide-border overflow-hidden">
+                            <div className="px-4 py-3.5">
+                                <p className="text-xs font-medium text-muted-foreground">Sessões com Regra</p>
+                                <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{reimbursementReport.summary.total_appointments || 0}</p>
+                            </div>
+                            <div className="px-4 py-3.5">
+                                <p className="text-xs font-medium text-muted-foreground">Total Faturamento</p>
+                                <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{formatCurrency(reimbursementReport.summary.total_billing || 0)}</p>
+                            </div>
+                            <div className="px-4 py-3.5">
+                                <p className="text-xs font-medium text-muted-foreground">Total Reembolso</p>
+                                <p className="text-lg font-semibold text-primary tabular-nums mt-0.5">{formatCurrency(reimbursementReport.summary.total_reimbursement || 0)}</p>
+                            </div>
+                            <div className="px-4 py-3.5">
+                                <p className="text-xs font-medium text-muted-foreground">Guias Geradas</p>
+                                <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{reimbursementReport.summary.total_guides || 0}</p>
+                            </div>
                         </div>
 
                         {/* Patient Summary */}
@@ -763,12 +722,12 @@ export default function ReportsPage() {
                 {/* FREQUÊNCIA */}
                 <TabsContent value="frequency">
                     <div className="space-y-4">
-                        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold">{frequencyReport.summary.total_patients || 0}</div><p className="text-xs text-muted-foreground">Pacientes</p></CardContent></Card>
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold">{frequencyReport.summary.total_appointments || 0}</div><p className="text-xs text-muted-foreground">Total Agendamentos</p></CardContent></Card>
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold text-green-600">{frequencyReport.summary.total_completed || 0}</div><p className="text-xs text-muted-foreground">Compareceram</p></CardContent></Card>
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold text-red-600">{frequencyReport.summary.total_no_show || 0}</div><p className="text-xs text-muted-foreground">Faltaram</p></CardContent></Card>
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold">{frequencyReport.summary.overall_attendance_rate || 0}%</div><p className="text-xs text-muted-foreground">Taxa Presença Geral</p></CardContent></Card>
+                        <div className="rounded-lg border border-border bg-card grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 divide-x divide-border overflow-hidden">
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Pacientes</p><p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{frequencyReport.summary.total_patients || 0}</p></div>
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Total Agendamentos</p><p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{frequencyReport.summary.total_appointments || 0}</p></div>
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Compareceram</p><p className="text-lg font-semibold text-primary tabular-nums mt-0.5">{frequencyReport.summary.total_completed || 0}</p></div>
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Faltaram</p><p className="text-lg font-semibold text-destructive tabular-nums mt-0.5">{frequencyReport.summary.total_no_show || 0}</p></div>
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Taxa Presença Geral</p><p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{frequencyReport.summary.overall_attendance_rate || 0}%</p></div>
                         </div>
                         <Card>
                             <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -820,11 +779,11 @@ export default function ReportsPage() {
                 {/* SESSÕES POR PACIENTE */}
                 <TabsContent value="patient_sessions">
                     <div className="space-y-4">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold">{sessionsReport.summary.total_sessions || 0}</div><p className="text-xs text-muted-foreground">Total Sessões</p></CardContent></Card>
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold text-green-600">{sessionsReport.summary.completed || 0}</div><p className="text-xs text-muted-foreground">Realizadas</p></CardContent></Card>
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold text-red-600">{sessionsReport.summary.no_show || 0}</div><p className="text-xs text-muted-foreground">Faltas</p></CardContent></Card>
-                            <Card><CardContent className="pt-4 text-center"><div className="text-2xl font-bold text-orange-600">{sessionsReport.summary.cancelled || 0}</div><p className="text-xs text-muted-foreground">Canceladas</p></CardContent></Card>
+                        <div className="rounded-lg border border-border bg-card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 divide-x divide-border overflow-hidden">
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Total Sessões</p><p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{sessionsReport.summary.total_sessions || 0}</p></div>
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Realizadas</p><p className="text-lg font-semibold text-primary tabular-nums mt-0.5">{sessionsReport.summary.completed || 0}</p></div>
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Faltas</p><p className="text-lg font-semibold text-destructive tabular-nums mt-0.5">{sessionsReport.summary.no_show || 0}</p></div>
+                            <div className="px-4 py-3.5"><p className="text-xs font-medium text-muted-foreground">Canceladas</p><p className="text-lg font-semibold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">{sessionsReport.summary.cancelled || 0}</p></div>
                         </div>
                         <Card>
                             <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

@@ -85,7 +85,16 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
         const body = await request.json()
 
         const updatePayload: any = { ...body }
+        // Proteção contra mass assignment em campos sensíveis/imútaveis
+        delete updatePayload.id
         delete updatePayload.clinic_id
+        delete updatePayload.created_at
+        delete updatePayload.deleted_at
+        delete updatePayload.is_anonymized
+        delete updatePayload.password_hash
+        delete updatePayload.activation_status
+        delete updatePayload.activation_token
+        delete updatePayload.activation_token_expires_at
         if ('cpf' in body) updatePayload.cpf = normalizePatientCpf(body.cpf)
         if ('email' in body) updatePayload.email = normalizePatientEmail(body.email)
         if ('phone' in body) updatePayload.phone = normalizePatientPhone(body.phone)
@@ -148,13 +157,22 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
             }
         }
 
-        const { data: patient, error } = await supabase
+        let updateQuery = supabase
             .from('patients')
             .update({
                 ...updatePayload,
                 updated_at: new Date().toISOString(),
             })
             .eq('id', id)
+
+        if (userData?.role !== 'SUPER_ADMIN') {
+            if (!userData?.clinic_id) {
+                return NextResponse.json({ error: 'Clínica não identificada' }, { status: 403 })
+            }
+            updateQuery = updateQuery.eq('clinic_id', userData.clinic_id)
+        }
+
+        const { data: patient, error } = await updateQuery
             .select(`
                 *,
                 health_insurances:health_insurance_id (

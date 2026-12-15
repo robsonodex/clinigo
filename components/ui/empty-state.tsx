@@ -28,15 +28,15 @@ export function EmptyState({
 }: EmptyStateProps) {
     return (
         <div className={`flex flex-col items-center justify-center py-12 px-4 ${className}`}>
-            <div className="w-12 h-12 rounded-xs border border-border bg-muted/40 flex items-center justify-center mb-4">
-                <Icon className="w-6 h-6 text-muted-foreground" />
+            <div className="w-11 h-11 rounded-lg border border-border bg-muted/50 flex items-center justify-center mb-3.5">
+                <Icon className="w-5 h-5 text-muted-foreground" />
             </div>
 
-            <h3 className="text-xl font-semibold text-foreground mb-2 text-center">
+            <h3 className="text-sm font-semibold text-foreground mb-1.5 text-center">
                 {title}
             </h3>
 
-            <p className="text-muted-foreground text-center max-w-md mb-6">
+            <p className="text-xs text-muted-foreground text-center max-w-md mb-5 leading-relaxed">
                 {description}
             </p>
 

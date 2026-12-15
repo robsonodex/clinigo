@@ -62,26 +62,28 @@ export async function requireRole(allowedRoles: UserRole[]): Promise<AuthResult>
         let effectiveUserEmail = user.email || ''
         let effectiveUserRole = profile.role as UserRole
 
-        try {
-            const { headers } = await import('next/headers')
-            const headersList = await headers()
-            const headerClinicId = headersList.get('x-clinic-id')
-            if (headerClinicId) {
-                effectiveClinicId = headerClinicId
-            }
+        // Somente SUPER_ADMIN autenticado no banco pode herdar contexto de impersonação/clinic_id via headers confiáveis do middleware
+        if (profile.role === 'SUPER_ADMIN') {
+            try {
+                const { headers } = await import('next/headers')
+                const headersList = await headers()
+                const headerClinicId = headersList.get('x-clinic-id')
+                const isImpersonationActive = headersList.get('x-impersonation-active') === 'true'
+                const headerUserId = headersList.get('x-user-id')
+                const headerUserRole = headersList.get('x-user-role')
+                const headerUserEmail = headersList.get('x-user-email')
 
-            const isImpersonationActive = headersList.get('x-impersonation-active') === 'true'
-            const headerUserId = headersList.get('x-user-id')
-            const headerUserRole = headersList.get('x-user-role')
-            const headerUserEmail = headersList.get('x-user-email')
-
-            if (isImpersonationActive) {
-                if (headerUserId) effectiveUserId = headerUserId
-                if (headerUserEmail) effectiveUserEmail = headerUserEmail
-                if (headerUserRole) effectiveUserRole = headerUserRole as UserRole
+                if (isImpersonationActive && headerClinicId) {
+                    effectiveClinicId = headerClinicId
+                    if (headerUserId) effectiveUserId = headerUserId
+                    if (headerUserEmail) effectiveUserEmail = headerUserEmail
+                    if (headerUserRole) effectiveUserRole = headerUserRole as UserRole
+                } else if (headerClinicId) {
+                    effectiveClinicId = headerClinicId
+                }
+            } catch (e) {
+                // Ignorar erro se não estiver no contexto Next.js (ex: cron jobs ou testes soltos)
             }
-        } catch (e) {
-            // Ignorar erro se não estiver no contexto Next.js (ex: cron jobs ou testes soltos)
         }
 
         // Check if user's role is in the allowed roles

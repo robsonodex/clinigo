@@ -5,13 +5,31 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  */
 import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { handleApiError, NotFoundError } from '@/lib/utils/errors'
+import { handleApiError, NotFoundError, UnauthorizedError, ForbiddenError } from '@/lib/utils/errors'
 import { successResponse } from '@/lib/utils/responses'
 
 export const GET = withAxiom(async (request: AxiomRequest, { params }: { params: Promise<{ id: string }> }) => {
     try {
         const { id: patientId } = await params
         const supabase = await createClient() as any
+
+        // Validar autenticação e pertencimento do paciente à clínica do usuário (views ignoram RLS se sem security_invoker)
+        const { data: { user }, error: authError } = await supabase.auth.getUser()
+        if (authError || !user) {
+            throw new UnauthorizedError('Autenticação necessária')
+        }
+
+        const [{ data: profile }, { data: patient }] = await Promise.all([
+            supabase.from('users').select('role, clinic_id').eq('id', user.id).single(),
+            supabase.from('patients').select('id, clinic_id').eq('id', patientId).maybeSingle(),
+        ])
+
+        if (!patient) {
+            throw new NotFoundError('Paciente')
+        }
+        if (profile?.role !== 'SUPER_ADMIN' && (!profile?.clinic_id || patient.clinic_id !== profile.clinic_id)) {
+            throw new ForbiddenError('Acesso negado a este paciente')
+        }
 
         // Query patient no-show stats view
         const { data: stats, error } = await supabase

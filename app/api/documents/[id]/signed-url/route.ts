@@ -59,12 +59,13 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: RoutePara
 
         const patientClinicId = (document.patient as any)?.clinic_id
 
-        // 4. Validacao estrita de isolamento multi-tenant
-        if (currentUser.role !== 'SUPER_ADMIN') {
-            const headerClinicId = request.headers.get('x-clinic-id')
-            const effectiveClinicId = headerClinicId || currentUser.clinic_id
+        // 4. Validacao estrita de isolamento multi-tenant e RBAC (fail-closed)
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST'].includes(currentUser.role)) {
+            return NextResponse.json({ error: 'Acesso negado: perfil sem permissão para documentos clínicos' }, { status: 403 })
+        }
 
-            if (patientClinicId && patientClinicId !== effectiveClinicId && patientClinicId !== currentUser.clinic_id) {
+        if (currentUser.role !== 'SUPER_ADMIN') {
+            if (!currentUser.clinic_id || !patientClinicId || patientClinicId !== currentUser.clinic_id) {
                 return NextResponse.json(
                     { error: 'Acesso negado: documento pertence a outra clinica' },
                     { status: 403 }
@@ -93,11 +94,23 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: RoutePara
 
         // 5. Detectar provedor de armazenamento e gerar URL assinada
         let storageFilePath = document.file_url || ''
+        if (storageFilePath.includes('..') || storageFilePath.includes('\\')) {
+            return NextResponse.json({ error: 'Caminho de arquivo inválido' }, { status: 400 })
+        }
         const expiresInSeconds = 600
         let signedUrl = ''
 
-        // Se for URL direta do Supabase
+        // Se for URL direta legada, validar origem confiável do próprio Supabase Storage
         if (storageFilePath.startsWith('http://') || storageFilePath.startsWith('https://')) {
+            const supabaseHost = (process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://db.clinigo.app').replace(/^https?:\/\//, '').split('/')[0]
+            try {
+                const parsed = new URL(storageFilePath)
+                if (parsed.hostname !== supabaseHost) {
+                    return NextResponse.json({ error: 'Origem de documento não autorizada' }, { status: 403 })
+                }
+            } catch {
+                return NextResponse.json({ error: 'URL de documento inválida' }, { status: 400 })
+            }
             return NextResponse.json({
                 success: true,
                 signedUrl: storageFilePath,

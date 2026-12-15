@@ -104,102 +104,75 @@ export default function TermosPage() {
 
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Header Premium Internacional */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-muted/60 border border-border flex items-center justify-center text-foreground/80 shrink-0 shadow-xs">
-                        <Scale className="w-4 h-4 text-foreground/80" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">Termos Legais</h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Gerencie os termos e políticas da sua clínica</p>
-                    </div>
+        <div className="space-y-5 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between pb-4 border-b border-border">
+                <div>
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight whitespace-nowrap">Termos Legais</h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">Gerencie termos de privacidade, consentimento e políticas da clínica</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button asChild variant="outline" className="rounded-md h-9 px-3 text-xs font-medium">
-                        <Link href="/dashboard/contratos">
-                            <ExternalLink className="w-3.5 h-3.5 mr-1.5" />
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button asChild variant="outline" size="sm" className="rounded-md h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none">
+                        <Link href="/dashboard/contratos" prefetch={false}>
+                            <ExternalLink className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                             Contratos e Assinaturas
                         </Link>
                     </Button>
-                    <Button asChild variant="outline" className="rounded-md h-9 px-3 text-xs font-medium">
-                        <Link href="/dashboard/configuracoes/modelos-documentos">
-                            <FileText className="w-3.5 h-3.5 mr-1.5" />
+                    <Button asChild variant="outline" size="sm" className="rounded-md h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none">
+                        <Link href="/dashboard/configuracoes/modelos-documentos" prefetch={false}>
+                            <FileText className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                             Modelos de Documentos
                         </Link>
                     </Button>
-                    <Button onClick={handleNew} className="rounded-md bg-primary hover:bg-primary/90 text-white shadow-xs h-9 px-4 text-xs font-medium">
-                        <Plus className="w-4 h-4 mr-2" />
+                    <Button type="button" size="sm" onClick={handleNew} className="rounded-md bg-primary hover:bg-primary/90 text-primary-foreground shadow-none h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-medium">
+                        <Plus className="w-3.5 h-3.5 mr-1.5" />
                         Novo Termo
                     </Button>
                 </div>
             </div>
 
-            {/* LGPD Status */}
-            <Card className={publishedDocs > 0 ? 'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-900' : 'bg-amber-50/70 border-amber-200 dark:bg-amber-950/20 dark:border-amber-900'}>
-                <CardContent className="pt-6">
-                    <div className="flex items-center gap-4">
-                        <div className={`p-3 rounded-full ${publishedDocs > 0 ? 'bg-emerald-100 dark:bg-emerald-900/40' : 'bg-amber-100 dark:bg-amber-900/40'}`}>
-                            {publishedDocs > 0 ? (
-                                <Shield className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />
-                            ) : (
-                                <AlertCircle className="w-6 h-6 text-amber-700 dark:text-amber-400" />
-                            )}
-                        </div>
-                        <div className="flex-1">
-                            <h3 className={`font-semibold ${publishedDocs > 0 ? 'text-emerald-950 dark:text-emerald-200' : 'text-amber-950 dark:text-amber-200'}`}>
-                                {publishedDocs > 0 ? 'Termos LGPD Publicados' : 'Atenção: Nenhum Termo Publicado'}
-                            </h3>
-                            <p className={`text-sm ${publishedDocs > 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}`}>
-                                {publishedDocs > 0
-                                    ? `${publishedDocs} ${publishedDocs === 1 ? 'documento publicado e ativo' : 'documentos publicados e ativos'} com ${signatures.length} ${signatures.length === 1 ? 'assinatura registrada' : 'assinaturas registradas'}.`
-                                    : 'Crie e publique ao menos um termo de privacidade ou consentimento para coletar aceites formais pela LGPD.'}
-                            </p>
-                        </div>
-                        <Badge variant={publishedDocs > 0 ? 'success' : 'secondary'} className="text-xs shrink-0">
-                            {publishedDocs > 0 ? (
-                                <>
-                                    <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                                    Ativo
-                                </>
-                            ) : (
-                                <>
-                                    <AlertCircle className="w-3.5 h-3.5 mr-1" />
-                                    Pendente
-                                </>
-                            )}
-                        </Badge>
+            {/* Faixa Compacta de Conformidade LGPD */}
+            <div className={`rounded-xl border border-border bg-card border-l-2 ${publishedDocs > 0 ? 'border-l-primary' : 'border-l-amber-500'} px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+                <div className="flex items-start gap-3 min-w-0">
+                    {publishedDocs > 0 ? (
+                        <Shield className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    ) : (
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    )}
+                    <div className="min-w-0">
+                        <p className="text-xs font-semibold text-foreground">
+                            {publishedDocs > 0 ? 'Termos LGPD publicados' : 'Nenhum termo publicado'}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                            {publishedDocs > 0
+                                ? `${publishedDocs} ${publishedDocs === 1 ? 'documento ativo' : 'documentos ativos'} com ${signatures.length} ${signatures.length === 1 ? 'assinatura registrada' : 'assinaturas registradas'}.`
+                                : 'Crie e publique ao menos um termo de privacidade ou consentimento para coletar aceites formais.'}
+                        </p>
                     </div>
-                </CardContent>
-            </Card>
+                </div>
+                <Badge variant="outline" className={`text-xs font-medium shrink-0 self-start sm:self-center ${publishedDocs > 0 ? 'bg-accent text-primary border-primary/25' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                    {publishedDocs > 0 ? 'Ativo' : 'Pendente'}
+                </Badge>
+            </div>
 
-            {/* Quick Stats */}
-            <div className="grid gap-4 md:grid-cols-4">
-                <Card>
-                    <CardContent className="pt-6">
-                        <div className="text-2xl font-bold tabular-nums">{totalDocs}</div>
-                        <p className="text-sm text-muted-foreground">Total de documentos</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="pt-6">
-                        <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{publishedDocs}</div>
-                        <p className="text-sm text-muted-foreground">Publicados</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="pt-6">
-                        <div className="text-2xl font-bold text-amber-600 tabular-nums">{draftDocs}</div>
-                        <p className="text-sm text-muted-foreground">Rascunhos</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="pt-6">
-                        <div className="text-2xl font-bold tabular-nums">{signatures.length}</div>
-                        <p className="text-sm text-muted-foreground">Assinaturas registradas</p>
-                    </CardContent>
-                </Card>
+            {/* Faixa Compacta de Indicadores */}
+            <div className="rounded-xl border border-border bg-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Total de documentos</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{totalDocs}</p>
+                </div>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Publicados</p>
+                    <p className="text-lg font-semibold text-primary tabular-nums mt-0.5">{publishedDocs}</p>
+                </div>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Rascunhos</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{draftDocs}</p>
+                </div>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Assinaturas registradas</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{signatures.length}</p>
+                </div>
             </div>
 
             <Tabs defaultValue="documents" className="space-y-4">

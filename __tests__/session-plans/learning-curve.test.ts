@@ -180,3 +180,4 @@ describe('Motor Clínico PEI — Curva de Aprendizagem, DTT/NET e Domínio Autom
         expect(getPromptLevelMeta('modelacao').score).toBe(4)
     })
 })
+

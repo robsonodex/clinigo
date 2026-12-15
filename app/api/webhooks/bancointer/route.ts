@@ -13,10 +13,12 @@ import { resetBillingBannerAddons } from '@/lib/utils/billing-banner'
 import { revalidateAndBroadcastClinicBanner } from '@/lib/utils/billing-banner-server'
 import {
     confirmPaymentRequestAndDisableBanner,
+    extractInterDetails,
     isInterStatusClosedUnpaid,
     isInterStatusExpired,
     isInterStatusPaid,
 } from '@/lib/services/inter-payment-reconciler'
+import { bancoInterService } from '@/lib/services/bancointer'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
@@ -39,10 +41,26 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
             if (primaryIdentifier && notification.situacao) {
                 const nossoNumero = String(primaryIdentifier)
-                const status = String(notification.situacao).trim().toUpperCase() // RECEBIDO, PAGO, LIQUIDADO, EXPIRADO, CANCELADO
                 const seuNumero = notification.seuNumero
 
-                logger.info({ nossoNumero, cobrancaIds, status, seuNumero }, 'Processing payment notification')
+                // SEGURANÇA CRÍTICA: nunca confiar cegamente no payload JSON do webhook sem reconsultar o status real na API v3 do Banco Inter
+                let verifiedStatus = ''
+                try {
+                    const verifiedRaw = await bancoInterService.getBoletoStatus(nossoNumero)
+                    const verifiedDetails = extractInterDetails(verifiedRaw)
+                    verifiedStatus = verifiedDetails.situacao
+                } catch (verifyErr) {
+                    logger.warn({ nossoNumero, error: verifyErr instanceof Error ? verifyErr.message : String(verifyErr) }, 'Banco Inter webhook verification failed — ignoring unverified notification')
+                    continue
+                }
+
+                if (!verifiedStatus) {
+                    logger.warn({ nossoNumero }, 'Banco Inter API returned empty status — ignoring notification')
+                    continue
+                }
+
+                const status = verifiedStatus // Status verificado diretamente na API v3 do Banco Inter
+                logger.info({ nossoNumero, cobrancaIds, status, seuNumero }, 'Processing verified Banco Inter payment notification')
 
                 if (isInterStatusClosedUnpaid(status) && cobrancaIds.length > 0) {
                     const closedStatus = isInterStatusExpired(status) ? 'EXPIRED' : 'CANCELLED'

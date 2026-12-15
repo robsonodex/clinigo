@@ -1,9 +1,35 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { type NextRequest, NextResponse } from 'next/server'
-import { createServiceRoleClient } from '@/lib/supabase/server'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { successResponse } from '@/lib/utils/responses'
+import crypto from 'crypto'
 
 export const dynamic = 'force-dynamic'
+
+async function verifyAppointmentRoomAccess(appointmentId: string) {
+    const sessionClient = await createClient()
+    const { data: { user }, error: authError } = await sessionClient.auth.getUser()
+    if (authError || !user) {
+        return { error: NextResponse.json({ error: 'Não autorizado' }, { status: 401 }) }
+    }
+
+    const adminDb = createServiceRoleClient() as any
+    const [{ data: profile }, { data: appointment }] = await Promise.all([
+        adminDb.from('users').select('id, role, clinic_id').eq('id', user.id).single(),
+        adminDb.from('appointments').select('id, clinic_id, appointment_type, status').eq('id', appointmentId).single(),
+    ])
+
+    if (!profile || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST', 'DOCTOR'].includes(profile.role)) {
+        return { error: NextResponse.json({ error: 'Acesso negado' }, { status: 403 }) }
+    }
+    if (!appointment) {
+        return { error: NextResponse.json({ error: 'Agendamento não encontrado' }, { status: 404 }) }
+    }
+    if (profile.role !== 'SUPER_ADMIN' && (!profile.clinic_id || appointment.clinic_id !== profile.clinic_id)) {
+        return { error: NextResponse.json({ error: 'Acesso negado a este agendamento' }, { status: 403 }) }
+    }
+    return { supabase: adminDb, appointment }
+}
 
 /**
  * GET /api/appointments/[id]/video-room
@@ -12,7 +38,9 @@ export const dynamic = 'force-dynamic'
 export const GET = withAxiom(async (request: AxiomRequest, { params }: { params: Promise<{ id: string }> }) => {
     try {
         const { id: appointmentId } = await params
-        const supabase = createServiceRoleClient() as any
+        const access = await verifyAppointmentRoomAccess(appointmentId)
+        if ('error' in access) return access.error
+        const { supabase } = access
 
         const { data: videoRoom, error: roomError } = await supabase
             .from('video_rooms')
@@ -56,18 +84,9 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: { params:
 export const POST = withAxiom(async (request: AxiomRequest, { params }: { params: Promise<{ id: string }> }) => {
     try {
         const { id: appointmentId } = await params
-        const supabase = createServiceRoleClient() as any
-
-        // 1. Verificar se o agendamento existe
-        const { data: appointment, error: aptError } = await supabase
-            .from('appointments')
-            .select('id, clinic_id, appointment_type, status')
-            .eq('id', appointmentId)
-            .single()
-
-        if (aptError || !appointment) {
-            return NextResponse.json({ error: 'Agendamento não encontrado' }, { status: 404 })
-        }
+        const access = await verifyAppointmentRoomAccess(appointmentId)
+        if ('error' in access) return access.error
+        const { supabase } = access
 
         // 2. Verificar se já possui sala criada
         const { data: existingRoom } = await supabase
@@ -93,10 +112,10 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
             })
         }
 
-        // 3. Gerar tokens e identificador único da sala
+        // 3. Gerar tokens criptograficamente seguros e identificador único da sala
         const roomId = `room_${appointmentId.substring(0, 8)}_${Date.now()}`
-        const patientToken = `patient_${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`
-        const doctorToken = `doctor_${Math.random().toString(36).substring(2, 15)}${Math.random().toString(36).substring(2, 15)}`
+        const patientToken = `patient_${crypto.randomBytes(24).toString('hex')}`
+        const doctorToken = `doctor_${crypto.randomBytes(24).toString('hex')}`
 
         const { data: createdRoom, error: createError } = await supabase
             .from('video_rooms')

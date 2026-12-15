@@ -123,7 +123,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 request_path: '/api/super-admin/clinics/notify-feature',
             })
         } catch (_catchErr) {
-        request.log.error('super-admin/clinics/notify-feature', { error: _catchErr instanceof Error ? _catchErr.message : String(_catchErr) })
+            request.log.error('super-admin/clinics/notify-feature', { error: _catchErr instanceof Error ? _catchErr.message : String(_catchErr) })
             // Log table might not exist
         }
 

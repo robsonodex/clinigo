@@ -76,8 +76,8 @@ export function BirthdayWidget({ compact = false, clinicName = 'CliniGO' }: Birt
         tab === 'today'
             ? data?.today || []
             : tab === 'upcoming'
-            ? data?.upcoming || []
-            : data?.this_month || []
+                ? data?.upcoming || []
+                : data?.this_month || []
 
     return (
         <Card className="border border-border overflow-hidden relative">
@@ -109,22 +109,20 @@ export function BirthdayWidget({ compact = false, clinicName = 'CliniGO' }: Birt
                         <button
                             type="button"
                             onClick={() => setTab('today')}
-                            className={`px-2.5 py-1 rounded-md font-medium transition-all ${
-                                tab === 'today'
+                            className={`px-2.5 py-1 rounded-md font-medium transition-all ${tab === 'today'
                                     ? 'bg-card text-foreground shadow-xs'
                                     : 'text-muted-foreground hover:text-foreground'
-                            }`}
+                                }`}
                         >
                             Hoje ({todayCount})
                         </button>
                         <button
                             type="button"
                             onClick={() => setTab('upcoming')}
-                            className={`px-2.5 py-1 rounded-md font-medium transition-all ${
-                                tab === 'upcoming'
+                            className={`px-2.5 py-1 rounded-md font-medium transition-all ${tab === 'upcoming'
                                     ? 'bg-card text-foreground shadow-xs'
                                     : 'text-muted-foreground hover:text-foreground'
-                            }`}
+                                }`}
                         >
                             Próximos ({upcomingCount})
                         </button>
@@ -165,19 +163,17 @@ export function BirthdayWidget({ compact = false, clinicName = 'CliniGO' }: Birt
                         {currentList.map((p) => (
                             <div
                                 key={p.id}
-                                className={`p-3 rounded-lg border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                                    p.is_today
+                                className={`p-3 rounded-lg border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${p.is_today
                                         ? 'bg-accent/40 border-primary/25'
                                         : 'bg-card border-border/80 hover:border-border'
-                                }`}
+                                    }`}
                             >
                                 <div className="flex items-center gap-3">
                                     <div
-                                        className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
-                                            p.is_today
+                                        className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${p.is_today
                                                 ? 'bg-primary text-primary-foreground'
                                                 : 'bg-muted text-muted-foreground'
-                                        }`}
+                                            }`}
                                     >
                                         {p.is_today ? <Calendar className="w-4 h-4" /> : <User className="w-4 h-4" />}
                                     </div>

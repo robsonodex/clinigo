@@ -14,11 +14,18 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
 
         const { data: userData } = await supabase
             .from('users')
-            .select('clinic_id')
+            .select('clinic_id, role')
             .eq('id', user.id)
             .single()
 
-        const clinicId = (userData as any)?.clinic_id
+        const userRole = (userData as any)?.role
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')) {
+            return NextResponse.json({ error: 'Acesso negado ao módulo financeiro' }, { status: 403 })
+        }
+
+        const clinicId = userRole === 'SUPER_ADMIN'
+            ? (request.headers.get('x-clinic-id') || (userData as any)?.clinic_id)
+            : (userData as any)?.clinic_id
         if (!clinicId) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 400 })
         }
@@ -86,11 +93,18 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         const { data: userData } = await supabase
             .from('users')
-            .select('clinic_id')
+            .select('clinic_id, role')
             .eq('id', user.id)
             .single()
 
-        const clinicId = (userData as any)?.clinic_id
+        const userRole = (userData as any)?.role
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')) {
+            return NextResponse.json({ error: 'Acesso negado ao módulo financeiro' }, { status: 403 })
+        }
+
+        const clinicId = userRole === 'SUPER_ADMIN'
+            ? (request.headers.get('x-clinic-id') || (userData as any)?.clinic_id)
+            : (userData as any)?.clinic_id
         if (!clinicId) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 400 })
         }
@@ -116,11 +130,15 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             tags = []
         } = body
 
-        // Validate required fields
-        if (!entry_type || !description || !amount || !due_date) {
-            return NextResponse.json({
-                error: 'Campos obrigatórios: entry_type, description, amount, due_date'
-            }, { status: 400 })
+        // Validate required fields & positive amount
+        if (!entry_type || !description || amount === undefined || amount === null || !due_date) {
+            return NextResponse.json({ error: 'Campos obrigatórios ausentes' }, { status: 400 })
+        }
+        if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+            return NextResponse.json({ error: 'O valor do lançamento deve ser maior que zero' }, { status: 400 })
+        }
+        if (Number(discount) < 0) {
+            return NextResponse.json({ error: 'O desconto não pode ser negativo' }, { status: 400 })
         }
 
         // Create entry

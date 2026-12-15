@@ -352,11 +352,10 @@ export default function LossAnalysisPage() {
                         <span className="text-xs font-medium text-foreground">BI de Perdas</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <BarChart3 className="w-6 h-6 text-slate-700 shrink-0" />
-                        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+                        <h1 className="text-xl font-semibold tracking-tight text-foreground whitespace-nowrap">
                             Relatório de Perda Financeira e Glosas
                         </h1>
-                        <Badge variant="outline" className="font-mono text-[11px] bg-slate-50 text-slate-700 border-slate-200">
+                        <Badge variant="outline" className="text-xs font-normal tabular-nums bg-card text-muted-foreground border-border whitespace-nowrap">
                             {formatBrDate(appliedFilters.start_date)} a {formatBrDate(appliedFilters.end_date)}
                         </Badge>
                     </div>
@@ -565,103 +564,60 @@ export default function LossAnalysisPage() {
                 </Card>
             )}
 
-            {/* KPIs Executivos */}
+            {/* Faixa Compacta de Indicadores Executivos */}
             {isLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-                    {[0, 1, 2, 3, 4].map((idx) => (
-                        <Card key={idx} className="shadow-none">
-                            <CardHeader className="pb-2 space-y-2">
-                                <Skeleton className="h-3.5 w-28" />
-                                <Skeleton className="h-7 w-36" />
-                            </CardHeader>
-                            <CardContent>
-                                <Skeleton className="h-3.5 w-24" />
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
+                <Skeleton className="h-20 w-full rounded-xl" />
             ) : !isError ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-                    <Card className="border-border shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="text-xs font-medium text-muted-foreground">
-                                Total Faturado
-                            </CardDescription>
-                            <CardTitle className="text-2xl font-semibold tabular-nums text-foreground">
-                                {formatCurrency(billedValue)}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                {totalGuides} {totalGuides === 1 ? 'guia analisada' : 'guias analisadas'} no período
-                            </p>
-                        </CardContent>
-                    </Card>
+                <div className="rounded-xl border border-border bg-card grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-border">
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Total faturado</p>
+                        <p className="text-lg font-semibold tabular-nums text-foreground mt-0.5 whitespace-nowrap">
+                            {formatCurrency(billedValue)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                            {totalGuides} {totalGuides === 1 ? 'guia analisada' : 'guias analisadas'}
+                        </p>
+                    </div>
 
-                    <Card className="border-border shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="text-xs font-medium text-muted-foreground">
-                                Aprovado / Recebido
-                            </CardDescription>
-                            <CardTitle className="text-2xl font-semibold tabular-nums text-emerald-700">
-                                {formatCurrency(receivedValue)}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Taxa de aprovação: {approvalRate.toFixed(1)}%
-                            </p>
-                        </CardContent>
-                    </Card>
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Aprovado / Recebido</p>
+                        <p className="text-lg font-semibold tabular-nums text-foreground mt-0.5 whitespace-nowrap">
+                            {formatCurrency(receivedValue)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                            Aprovação: {approvalRate.toFixed(1)}%
+                        </p>
+                    </div>
 
-                    <Card className="border-rose-200/80 bg-rose-50/30 shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="text-xs font-medium text-rose-800">
-                                Perda por Glosas
-                            </CardDescription>
-                            <CardTitle className="text-2xl font-semibold tabular-nums text-rose-700">
-                                {formatCurrency(glosaValue)}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                            <p className="text-xs text-rose-800/80 tabular-nums">
-                                {glosedGuides} {glosedGuides === 1 ? 'guia impactada' : 'guias impactadas'}
-                            </p>
-                        </CardContent>
-                    </Card>
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Perda por glosas</p>
+                        <p className={`text-lg font-semibold tabular-nums mt-0.5 whitespace-nowrap ${glosaValue > 0 ? 'text-rose-600' : 'text-foreground'}`}>
+                            {formatCurrency(glosaValue)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                            {glosedGuides} {glosedGuides === 1 ? 'guia impactada' : 'guias impactadas'}
+                        </p>
+                    </div>
 
-                    <Card className="border-border shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="text-xs font-medium text-muted-foreground">
-                                Índice de Glosa
-                            </CardDescription>
-                            <CardTitle className={`text-2xl font-semibold tabular-nums ${glosaBenchmark.valueClass}`}>
-                                {glosaRate.toFixed(1)}%
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                            <Badge variant="outline" className={`gap-1 text-[11px] font-medium ${glosaBenchmark.badgeClass}`}>
-                                <BenchmarkIcon className="w-3 h-3 shrink-0" />
-                                <span>{glosaBenchmark.label}</span>
-                            </Badge>
-                        </CardContent>
-                    </Card>
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Índice de glosa</p>
+                        <p className="text-lg font-semibold tabular-nums text-primary mt-0.5 whitespace-nowrap">
+                            {glosaRate.toFixed(1)}%
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate" title={glosaBenchmark.label}>
+                            {glosaBenchmark.label}
+                        </p>
+                    </div>
 
-                    <Card className="border-border shadow-none">
-                        <CardHeader className="pb-2">
-                            <CardDescription className="text-xs font-medium text-muted-foreground">
-                                Saldo Recuperável em Recurso
-                            </CardDescription>
-                            <CardTitle className="text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                                {formatCurrency(appealableValue)}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Irrecuperável: {formatCurrency(irrecoverableValue)}
-                            </p>
-                        </CardContent>
-                    </Card>
+                    <div className="px-4 py-3 col-span-2 md:col-span-1">
+                        <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Saldo recuperável</p>
+                        <p className="text-lg font-semibold tabular-nums text-foreground mt-0.5 whitespace-nowrap">
+                            {formatCurrency(appealableValue)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                            Irrecuperável: {formatCurrency(irrecoverableValue)}
+                        </p>
+                    </div>
                 </div>
             ) : null}
 

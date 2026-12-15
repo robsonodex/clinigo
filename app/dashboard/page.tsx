@@ -218,12 +218,12 @@ export default function DashboardPage() {
     const effectiveClinicId = clinicId || profile?.clinic_id || clinic?.id
     const canViewClinicAgenda = Boolean(effectiveClinicId && (isClinicAdmin || isDoctor || isReceptionist))
 
-    // Fetch stats
+    // Fetch stats (usando fuso de Brasília America/Sao_Paulo e clinicId no queryKey para isolar cache)
     const { data: stats, isLoading: statsLoading } = useQuery({
-        queryKey: ['dashboard-stats'],
+        queryKey: ['dashboard-stats', effectiveClinicId],
         enabled: canViewClinicAgenda,
         queryFn: async () => {
-            const today = new Date().toISOString().split('T')[0]
+            const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
             const appointments = await api.get<Appointment[]>('/appointments', {
                 date_from: today,
                 date_to: today,
@@ -238,10 +238,10 @@ export default function DashboardPage() {
 
     // Fetch upcoming appointments
     const { data: upcomingAppointments, isLoading: appointmentsLoading } = useQuery({
-        queryKey: ['upcoming-appointments'],
+        queryKey: ['upcoming-appointments', effectiveClinicId],
         enabled: canViewClinicAgenda,
         queryFn: () => {
-            const today = new Date().toISOString().split('T')[0]
+            const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
             return api.get<Appointment[]>('/appointments', {
                 date_from: today,
                 status: 'CONFIRMED',
@@ -404,6 +404,11 @@ export default function DashboardPage() {
             ? `Olá ${patientName.split(' ')[0]}! Lembrete da sua consulta. Acesse o link: ${videoLink}`
             : `Olá ${patientName.split(' ')[0]}! Aqui é da clínica.`
         window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`, '_blank')
+    }
+
+    const formatDoctorDisplay = (fullName?: string | null) => {
+        if (!fullName) return ''
+        return /^(dr\.?|dra\.?)\s/i.test(fullName.trim()) ? fullName.trim() : `Dr(a). ${fullName.trim()}`
     }
 
     // Group appointments by date for organized display
@@ -761,16 +766,12 @@ export default function DashboardPage() {
                 )
             }
 
-            {/* Aniversariantes de Hoje e Próximos */}
+            {/* Radar Operacional da Clínica */}
             {(isClinicAdmin || isReceptionist) && (
                 <ClinicOperationalRadar />
             )}
 
-            {(isClinicAdmin || isDoctor || isReceptionist) && (
-                <BirthdayWidget />
-            )}
-
-            {/* Upcoming Appointments - Compact Table with Day Grouping */}
+            {/* Upcoming Appointments - Compact Table with Day Grouping (acima de Aniversariantes) */}
             {
                 (isClinicAdmin || isDoctor || isReceptionist) && (
                     <Card>
@@ -814,12 +815,12 @@ export default function DashboardPage() {
                                         <Rows3 className="w-3.5 h-3.5" />
                                     </Button>
                                 </div>
-                                <Link prefetch={false} href={isDoctor ? '/dashboard/minha-agenda' : '/dashboard/agenda'}>
-                                    <Button variant="outline" size="sm">
+                                <Button asChild variant="outline" size="sm">
+                                    <Link prefetch={false} href={isDoctor ? '/dashboard/minha-agenda' : '/dashboard/agenda'}>
                                         Ver todas
                                         <ArrowRight className="w-4 h-4 ml-2" />
-                                    </Button>
-                                </Link>
+                                    </Link>
+                                </Button>
                             </div>
                         </CardHeader>
                         <CardContent className="pt-0">
@@ -857,9 +858,9 @@ export default function DashboardPage() {
                                                                     {appointment.patient?.full_name || 'Paciente'}
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground truncate">
-                                                                    {!isDoctor && appointment.doctor?.user?.full_name && `Dr. ${appointment.doctor.user.full_name} • `}
+                                                                    {!isDoctor && appointment.doctor?.user?.full_name && `${formatDoctorDisplay(appointment.doctor.user.full_name)} · `}
                                                                     {appointment.doctor?.specialty || 'Especialidade'}
-                                                                    {appointment.patient?.phone && ` • ${appointment.patient.phone}`}
+                                                                    {appointment.patient?.phone && ` · ${appointment.patient.phone}`}
                                                                 </p>
                                                             </div>
                                                             <Badge
@@ -885,11 +886,11 @@ export default function DashboardPage() {
                                                                     </Button>
                                                                 )}
                                                                 {appointment.video_link && (
-                                                                    <Link prefetch={false} href={`/dashboard/consultas/${appointment.id}`}>
-                                                                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-primary hover:bg-accent" title="Iniciar teleconsulta">
+                                                                    <Button asChild size="sm" variant="ghost" className="h-7 w-7 p-0 text-primary hover:bg-accent" title="Iniciar teleconsulta">
+                                                                        <Link prefetch={false} href={`/dashboard/consultas/${appointment.id}`}>
                                                                             <Video className="w-3.5 h-3.5" />
-                                                                        </Button>
-                                                                    </Link>
+                                                                        </Link>
+                                                                    </Button>
                                                                 )}
                                                             </div>
                                                         </div>
@@ -918,7 +919,7 @@ export default function DashboardPage() {
                                                                     {appointment.patient?.full_name || 'Paciente'}
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground truncate">
-                                                                    {!isDoctor && appointment.doctor?.user?.full_name && `Dr. ${appointment.doctor.user.full_name} • `}
+                                                                    {!isDoctor && appointment.doctor?.user?.full_name && `${formatDoctorDisplay(appointment.doctor.user.full_name)} · `}
                                                                     {appointment.doctor?.specialty || 'Especialidade'}
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -948,12 +949,12 @@ export default function DashboardPage() {
                                                                         </Button>
                                                                     )}
                                                                     {appointment.video_link && (
-                                                                        <Link prefetch={false} href={`/dashboard/consultas/${appointment.id}`}>
-                                                                            <Button size="sm" className="h-6 px-2 text-[10px]">
+                                                                        <Button asChild size="sm" className="h-6 px-2 text-[10px]">
+                                                                            <Link prefetch={false} href={`/dashboard/consultas/${appointment.id}`}>
                                                                                 <Video className="w-3 h-3 mr-1" />
                                                                                 Iniciar
-                                                                            </Button>
-                                                                        </Link>
+                                                                            </Link>
+                                                                        </Button>
                                                                     )}
                                                                 </div>
                                                             </div>
@@ -981,7 +982,7 @@ export default function DashboardPage() {
                                                                         {appointment.patient?.full_name || 'Paciente'}
                                                                     </p>
                                                                     <p className="text-xs text-muted-foreground">
-                                                                        {!isDoctor && appointment.doctor?.user?.full_name && `Dr. ${appointment.doctor.user.full_name} • `}
+                                                                        {!isDoctor && appointment.doctor?.user?.full_name && `${formatDoctorDisplay(appointment.doctor.user.full_name)} · `}
                                                                         {appointment.doctor?.specialty || 'Especialidade'}
                                                                     </p>
                                                                     <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -1011,12 +1012,12 @@ export default function DashboardPage() {
                                                                     </Button>
                                                                 )}
                                                                 {appointment.video_link && (
-                                                                    <Link prefetch={false} href={`/dashboard/consultas/${appointment.id}`}>
-                                                                        <Button size="sm">
+                                                                    <Button asChild size="sm">
+                                                                        <Link prefetch={false} href={`/dashboard/consultas/${appointment.id}`}>
                                                                             <Video className="w-4 h-4 mr-1" />
                                                                             Iniciar
-                                                                        </Button>
-                                                                    </Link>
+                                                                        </Link>
+                                                                    </Button>
                                                                 )}
                                                             </div>
                                                         </div>
@@ -1038,139 +1039,10 @@ export default function DashboardPage() {
                 )
             }
 
-            {/* Quick Actions - Clinic Admin */}
-            {
-                (isClinicAdmin || isReceptionist) && (
-                    <div>
-                        <div className="flex items-center justify-between mb-3">
-                            <h2 className="text-base font-semibold text-foreground">
-                                Ações Rápidas
-                            </h2>
-                        </div>
-                        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-                            <Link prefetch={false} href="/dashboard/medicos">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <Users className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">{profLabel.plural}</p>
-                                            <p className="text-xs text-muted-foreground">Gerenciar equipe</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-
-                            {(isClinicAdmin || isReceptionist || isSuperAdmin) && (
-                                <Link prefetch={false} href="/dashboard/horarios">
-                                    <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                        <CardContent className="p-4 flex items-center gap-3.5">
-                                            <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                                <Clock className="w-5 h-5" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="font-semibold text-sm text-foreground truncate">Horários</p>
-                                                <p className="text-xs text-muted-foreground">Configurar agenda</p>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </Link>
-                            )}
-
-                            <Link prefetch={false} href="/dashboard/whatsapp">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <MessageCircle className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">WhatsApp</p>
-                                            <p className="text-xs text-muted-foreground">Enviar mensagens</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-
-                            {isClinicAdmin && (
-                                <Link prefetch={false} href="/dashboard/pagamentos">
-                                    <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                        <CardContent className="p-4 flex items-center gap-3.5">
-                                            <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                                <CreditCard className="w-5 h-5" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="font-semibold text-sm text-foreground truncate">Pagamentos</p>
-                                                <p className="text-xs text-muted-foreground">Ver recebimentos</p>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </Link>
-                            )}
-
-                            <Link prefetch={false} href="/dashboard/pacientes">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <UserPlus className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">Pacientes</p>
-                                            <p className="text-xs text-muted-foreground">Ver cadastros</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-
-                            {isClinicAdmin && (
-                                <Link prefetch={false} href="/dashboard/prontuarios">
-                                    <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                        <CardContent className="p-4 flex items-center gap-3.5">
-                                            <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                                <FileText className="w-5 h-5" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="font-semibold text-sm text-foreground truncate">Prontuários</p>
-                                                <p className="text-xs text-muted-foreground">Registros clínicos</p>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </Link>
-                            )}
-
-                            {isClinicAdmin && (
-                                <Link prefetch={false} href="/dashboard/relatorios">
-                                    <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                        <CardContent className="p-4 flex items-center gap-3.5">
-                                            <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                                <BarChart3 className="w-5 h-5" />
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="font-semibold text-sm text-foreground truncate">Relatórios</p>
-                                                <p className="text-xs text-muted-foreground">Ver métricas</p>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                </Link>
-                            )}
-
-                            <Link prefetch={false} href="/dashboard/configuracoes">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <Settings className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">Configurações</p>
-                                            <p className="text-xs text-muted-foreground">Personalizar clínica</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-                        </div>
-                    </div>
-                )
-            }
+            {/* Aniversariantes de Hoje e Próximos (posicionado após Próximas Consultas; Ações Rápidas removidas por redundância com o menu lateral) */}
+            {(isClinicAdmin || isDoctor || isReceptionist) && (
+                <BirthdayWidget />
+            )}
 
             {/* Quick Actions - Super Admin (only when NOT impersonating) */}
             {
@@ -1237,7 +1109,7 @@ export default function DashboardPage() {
                             </Link>
 
                             {/* Atalhos Master Hub */}
-                            <Link prefetch={false} href="/system-master-hub/clinicas">
+                            <Link prefetch={false} href="/system-master-hub/clinicas-saude">
                                 <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
                                     <CardContent className="p-4 flex items-center gap-3.5">
                                         <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -1251,7 +1123,7 @@ export default function DashboardPage() {
                                 </Card>
                             </Link>
 
-                            <Link prefetch={false} href="/system-master-hub/clinics">
+                            <Link prefetch={false} href="/system-master-hub/usuarios">
                                 <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
                                     <CardContent className="p-4 flex items-center gap-3.5">
                                         <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
@@ -1274,74 +1146,6 @@ export default function DashboardPage() {
                                         <div className="min-w-0">
                                             <p className="font-semibold text-sm text-foreground truncate">Logs do Sistema</p>
                                             <p className="text-xs text-muted-foreground">Auditoria</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-                        </div>
-                    </div>
-                )
-            }
-
-            {/* Doctor Quick Actions */}
-            {
-                isDoctor && (
-                    <div>
-                        <h2 className="text-base font-semibold text-foreground mb-3">
-                            Ações Rápidas
-                        </h2>
-                        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-                            <Link prefetch={false} href="/dashboard/minha-agenda">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <Calendar className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">Minha Agenda</p>
-                                            <p className="text-xs text-muted-foreground">Ver consultas</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-
-                            <Link prefetch={false} href="/dashboard/teleconsulta">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <Video className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">Teleconsulta</p>
-                                            <p className="text-xs text-muted-foreground">Atendimento online</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-
-                            <Link prefetch={false} href="/dashboard/prontuarios">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <FileText className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">Prontuários</p>
-                                            <p className="text-xs text-muted-foreground">Pacientes</p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-
-                            <Link prefetch={false} href="/dashboard/prescricoes">
-                                <Card className="border-border bg-card hover:border-primary/40 hover:shadow-sm transition-all cursor-pointer group h-full">
-                                    <CardContent className="p-4 flex items-center gap-3.5">
-                                        <div className="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                                            <Plus className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-sm text-foreground truncate">Prescrições</p>
-                                            <p className="text-xs text-muted-foreground">Receitas</p>
                                         </div>
                                     </CardContent>
                                 </Card>

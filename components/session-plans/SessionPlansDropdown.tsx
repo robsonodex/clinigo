@@ -1,8 +1,9 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -46,6 +47,59 @@ interface SessionPlansDropdownProps {
 
 const SESSION_PLAN_CLINICAL_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'SUPER_ADMIN'])
 
+interface ActiveSessionModules {
+    hasAccess: boolean
+    specialties: string[]
+    evolutionManualEnabled: boolean
+}
+
+interface CachedSessionModulesEntry {
+    data: ActiveSessionModules
+    updatedAt: number
+}
+
+function readCachedModules(cacheKey: string): CachedSessionModulesEntry | undefined {
+    if (typeof window === 'undefined') return undefined
+    try {
+        const raw = window.sessionStorage.getItem(`clinigo:session-plans:${cacheKey}`)
+        if (!raw) return undefined
+        const parsed = JSON.parse(raw)
+        if (parsed?.data && Array.isArray(parsed.data.specialties) && typeof parsed.updatedAt === 'number') {
+            return {
+                data: {
+                    hasAccess: Boolean(parsed.data.hasAccess),
+                    specialties: parsed.data.specialties,
+                    evolutionManualEnabled: parsed.data.evolutionManualEnabled !== false,
+                },
+                updatedAt: parsed.updatedAt,
+            }
+        }
+        if (parsed && Array.isArray(parsed.specialties)) {
+            return {
+                data: {
+                    hasAccess: Boolean(parsed.hasAccess),
+                    specialties: parsed.specialties,
+                    evolutionManualEnabled: parsed.evolutionManualEnabled !== false,
+                },
+                updatedAt: Date.now() - 4 * 60 * 1000,
+            }
+        }
+    } catch {
+        // Ignora erro de storage bloqueado
+    }
+    return undefined
+}
+
+function writeCachedModules(cacheKey: string, payload: ActiveSessionModules) {
+    if (typeof window === 'undefined') return
+    try {
+        const entry: CachedSessionModulesEntry = { data: payload, updatedAt: Date.now() }
+        window.sessionStorage.setItem(`clinigo:session-plans:${cacheKey}`, JSON.stringify(entry))
+    } catch {
+        // Ignora erro de cota/storage
+    }
+}
+
 export function SessionPlansDropdown({
     patientId,
     clinicId,
@@ -55,71 +109,64 @@ export function SessionPlansDropdown({
     align = 'start',
 }: SessionPlansDropdownProps) {
     const router = useRouter()
-    const { role, isSuperAdmin, isImpersonating, isLoading: roleLoading } = useRole()
+    const queryClient = useQueryClient()
+    const { role, clinicId: authClinicId, isSuperAdmin, isImpersonating, isLoading: roleLoading } = useRole()
     const effectiveRole = isSuperAdmin && !isImpersonating ? 'SUPER_ADMIN' : (role || '').toUpperCase()
     const canAccessSessionPlans = !roleLoading && SESSION_PLAN_CLINICAL_ROLES.has(effectiveRole)
+    const effectiveClinicKey = clinicId || authClinicId || 'default'
 
-    const [specialties, setSpecialties] = useState<string[]>([])
-    const [evolutionManualEnabled, setEvolutionManualEnabled] = useState(true)
-    const [loading, setLoading] = useState(true)
-    const [hasAccess, setHasAccess] = useState(false)
+    const cachedInitial = useMemo(
+        () => (canAccessSessionPlans ? readCachedModules(`${effectiveClinicKey}:${effectiveRole}`) : undefined),
+        [canAccessSessionPlans, effectiveClinicKey, effectiveRole]
+    )
+
+    useEffect(() => {
+        const handleModulesUpdated = () => {
+            try {
+                window.sessionStorage.removeItem(`clinigo:session-plans:${effectiveClinicKey}:${effectiveRole}`)
+            } catch {
+                // noop
+            }
+            queryClient.invalidateQueries({ queryKey: ['session-plans-active-modules'] })
+        }
+        window.addEventListener('clinic-modules-updated', handleModulesUpdated)
+        return () => window.removeEventListener('clinic-modules-updated', handleModulesUpdated)
+    }, [effectiveClinicKey, effectiveRole, queryClient])
+
+    const { data: modulesData, isLoading: queryLoading } = useQuery<ActiveSessionModules>({
+        queryKey: ['session-plans-active-modules', effectiveClinicKey, effectiveRole],
+        enabled: canAccessSessionPlans,
+        staleTime: 5 * 60 * 1000,
+        gcTime: 15 * 60 * 1000,
+        initialData: cachedInitial?.data,
+        initialDataUpdatedAt: cachedInitial?.updatedAt,
+        queryFn: async () => {
+            const res = await fetch('/api/planos-sessao/modulos-ativos')
+            if (!res.ok) {
+                return { hasAccess: false, specialties: [], evolutionManualEnabled: false }
+            }
+            const data = await res.json()
+            const specs = Array.isArray(data.specialties) ? data.specialties : []
+            const manualOn = data.evolutionManualEnabled !== false
+            const result: ActiveSessionModules = {
+                hasAccess: Boolean(data.success && (specs.length > 0 || manualOn)),
+                specialties: data.success ? specs : [],
+                evolutionManualEnabled: manualOn,
+            }
+            writeCachedModules(`${effectiveClinicKey}:${effectiveRole}`, result)
+            return result
+        },
+    })
+
+    const specialties = modulesData?.specialties || []
+    const evolutionManualEnabled = modulesData?.evolutionManualEnabled !== false
+    const hasAccess = Boolean(modulesData?.hasAccess)
+    const loading = canAccessSessionPlans && queryLoading && !modulesData
 
     // Estado do modal de seleção de paciente quando não há patientId
     const [selectedSpecialtyTarget, setSelectedSpecialtyTarget] = useState<string | null>(null)
     const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
     const [isPatientModalOpen, setIsPatientModalOpen] = useState(false)
-
-    useEffect(() => {
-        if (!canAccessSessionPlans) {
-            setHasAccess(false)
-            setSpecialties([])
-            setLoading(false)
-            return
-        }
-
-        let isMounted = true
-
-        async function fetchActiveSpecialties() {
-            try {
-                const res = await fetch('/api/planos-sessao/modulos-ativos')
-                if (!res.ok) {
-                    if (isMounted) {
-                        setHasAccess(false)
-                        setSpecialties([])
-                        setLoading(false)
-                    }
-                    return
-                }
-
-                const data = await res.json()
-                if (isMounted) {
-                    const specs = Array.isArray(data.specialties) ? data.specialties : []
-                    const manualOn = data.evolutionManualEnabled !== false
-                    setEvolutionManualEnabled(manualOn)
-                    if (data.success && (specs.length > 0 || manualOn)) {
-                        setHasAccess(true)
-                        setSpecialties(specs)
-                    } else {
-                        setHasAccess(false)
-                        setSpecialties([])
-                    }
-                    setLoading(false)
-                }
-            } catch (err) {
-                if (isMounted) {
-                    setHasAccess(false)
-                    setSpecialties([])
-                    setLoading(false)
-                }
-            }
-        }
-
-        fetchActiveSpecialties()
-
-        return () => {
-            isMounted = false
-        }
-    }, [clinicId, canAccessSessionPlans])
 
     const handleSpecialtyClick = (e: React.MouseEvent, specialtyPath: string) => {
         if (!patientId) {
@@ -141,7 +188,7 @@ export function SessionPlansDropdown({
     }
 
     // Se a clínica não tem acesso à Allowlist ou nenhuma especialidade está ativa, não renderiza absolutamente nada
-    if (loading || !hasAccess || specialties.length === 0) {
+    if (!canAccessSessionPlans || loading || !hasAccess || specialties.length === 0) {
         return null
     }
 
@@ -152,11 +199,11 @@ export function SessionPlansDropdown({
                     <Button
                         type="button"
                         variant={variant}
-                        className={`h-10 min-h-[40px] px-3.5 text-xs gap-2 font-medium border-border hover:bg-muted text-foreground rounded-md shadow-none transition-colors ${className}`}
+                        className={`h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs gap-1.5 font-medium border-border hover:bg-muted text-foreground rounded-md shadow-none transition-colors ${className}`}
                     >
-                        <ClipboardList className="h-4 w-4 text-[#155E4B] shrink-0" />
+                        <ClipboardList className="h-3.5 w-3.5 text-primary shrink-0" />
                         <span>Planos de Sessão</span>
-                        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground ml-0.5 shrink-0" />
+                        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
@@ -172,13 +219,14 @@ export function SessionPlansDropdown({
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link
                                 href={patientId ? `/dashboard/pacientes/${patientId}/psicomotricidade` : '#'}
+                                prefetch={false}
                                 onClick={(e) => handleSpecialtyClick(e, 'psicomotricidade')}
                                 className="flex items-start gap-2.5"
                             >
-                                <Brain className="w-4 h-4 text-purple-600 mt-0.5 shrink-0" />
+                                <Brain className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                                 <div>
                                     <p className="font-medium text-xs text-foreground">Psicomotricidade</p>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-[11px] text-muted-foreground">
                                         Ficha Capa e 55 Objetivos Motores
                                     </p>
                                 </div>
@@ -191,13 +239,14 @@ export function SessionPlansDropdown({
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link
                                 href={patientId ? `/dashboard/pacientes/${patientId}/planos-sessao/fisioterapia` : '#'}
+                                prefetch={false}
                                 onClick={(e) => handleSpecialtyClick(e, 'fisioterapia')}
                                 className="flex items-start gap-2.5"
                             >
-                                <Activity className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                                <Activity className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                                 <div>
                                     <p className="font-medium text-xs text-foreground">Fisioterapia</p>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-[11px] text-muted-foreground">
                                         14 Categorias Motoras (MOB, POS, EQU...)
                                     </p>
                                 </div>
@@ -210,13 +259,14 @@ export function SessionPlansDropdown({
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link
                                 href={patientId ? `/dashboard/pacientes/${patientId}/planos-sessao/fonoaudiologia` : '#'}
+                                prefetch={false}
                                 onClick={(e) => handleSpecialtyClick(e, 'fonoaudiologia')}
                                 className="flex items-start gap-2.5"
                             >
-                                <Mic className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+                                <Mic className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                                 <div>
                                     <p className="font-medium text-xs text-foreground">Fonoaudiologia</p>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-[11px] text-muted-foreground">
                                         Linguagem, Fala, MO e CAA
                                     </p>
                                 </div>
@@ -229,13 +279,14 @@ export function SessionPlansDropdown({
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link
                                 href={patientId ? `/dashboard/pacientes/${patientId}/planos-sessao/intervencao-precoce-aba` : '#'}
+                                prefetch={false}
                                 onClick={(e) => handleSpecialtyClick(e, 'intervencao-precoce-aba')}
                                 className="flex items-start gap-2.5"
                             >
-                                <Shapes className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                                <Shapes className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                                 <div>
                                     <p className="font-medium text-xs text-foreground">Intervenção Precoce (ABA)</p>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-[11px] text-muted-foreground">
                                         DTT, NET e Comunicação Funcional
                                     </p>
                                 </div>
@@ -248,13 +299,14 @@ export function SessionPlansDropdown({
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link
                                 href={patientId ? `/dashboard/pacientes/${patientId}/planos-sessao/psicologia` : '#'}
+                                prefetch={false}
                                 onClick={(e) => handleSpecialtyClick(e, 'psicologia')}
                                 className="flex items-start gap-2.5"
                             >
-                                <HeartHandshake className="w-4 h-4 text-rose-600 mt-0.5 shrink-0" />
+                                <HeartHandshake className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                                 <div>
                                     <p className="font-medium text-xs text-foreground">Psicologia</p>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-[11px] text-muted-foreground">
                                         Regulação, Emoções e Habilidades Sociais
                                     </p>
                                 </div>
@@ -267,13 +319,14 @@ export function SessionPlansDropdown({
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link
                                 href={patientId ? `/dashboard/pacientes/${patientId}/planos-sessao/psicopedagogia` : '#'}
+                                prefetch={false}
                                 onClick={(e) => handleSpecialtyClick(e, 'psicopedagogia')}
                                 className="flex items-start gap-2.5"
                             >
-                                <GraduationCap className="w-4 h-4 text-sky-600 mt-0.5 shrink-0" />
+                                <GraduationCap className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                                 <div>
                                     <p className="font-medium text-xs text-foreground">Psicopedagogia</p>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-[11px] text-muted-foreground">
                                         Leitura, Escrita, Matemática e Funções Executivas
                                     </p>
                                 </div>
@@ -286,13 +339,14 @@ export function SessionPlansDropdown({
                         <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
                             <Link
                                 href={patientId ? `/dashboard/pacientes/${patientId}/planos-sessao/terapia-ocupacional` : '#'}
+                                prefetch={false}
                                 onClick={(e) => handleSpecialtyClick(e, 'terapia-ocupacional')}
                                 className="flex items-start gap-2.5"
                             >
-                                <Hand className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                                <Hand className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                                 <div>
                                     <p className="font-medium text-xs text-foreground">Terapia Ocupacional</p>
-                                    <p className="text-[10px] text-muted-foreground">
+                                    <p className="text-[11px] text-muted-foreground">
                                         Sensorial, AVDs e Coordenação Motora
                                     </p>
                                 </div>
@@ -304,13 +358,13 @@ export function SessionPlansDropdown({
                         <>
                             <DropdownMenuSeparator className="my-1" />
 
-                            {/* 7. Manual de Evolução Terapêutica */}
+                            {/* Manual de Evolução Terapêutica */}
                             <DropdownMenuItem asChild className="cursor-pointer rounded-md p-2 hover:bg-muted">
-                                <Link href="/dashboard/manual-evolucao" className="flex items-start gap-2.5">
+                                <Link href="/dashboard/manual-evolucao" prefetch={false} className="flex items-start gap-2.5">
                                     <BookOpen className="w-4 h-4 text-primary mt-0.5 shrink-0" />
                                     <div>
                                         <p className="font-medium text-xs text-foreground">Manual de Evolução</p>
-                                        <p className="text-[10px] text-muted-foreground">
+                                        <p className="text-[11px] text-muted-foreground">
                                             Diretrizes, 5 frases e Checklist Clínico
                                         </p>
                                     </div>
@@ -323,22 +377,19 @@ export function SessionPlansDropdown({
 
             {/* Modal de Seleção de Paciente quando acionado a partir de listagens gerais */}
             <Dialog open={isPatientModalOpen} onOpenChange={setIsPatientModalOpen}>
-                <DialogContent className="max-w-md w-[95vw] sm:w-full p-6">
+                <DialogContent className="max-w-lg w-[95vw] sm:w-full p-6">
                     <DialogHeader>
-                        <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2">
-                            <ClipboardList className="w-5 h-5" />
-                        </div>
-                        <DialogTitle className="text-lg font-bold text-foreground">
+                        <DialogTitle className="text-base font-semibold text-foreground">
                             Selecionar Paciente para Plano de Sessão
                         </DialogTitle>
                         <DialogDescription className="text-xs text-muted-foreground">
-                            Selecione o paciente para abrir diretamente a Ficha Capa e os Planos de Sessão da especialidade.
+                            Busque e selecione o paciente para abrir a Ficha Capa e os Planos de Sessão da especialidade.
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="py-3">
-                        <label className="text-xs font-semibold text-foreground mb-1.5 block">
-                            Buscar Paciente
+                    <div className="py-2">
+                        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                            Paciente
                         </label>
                         <PatientSelector
                             value={selectedPatientId}
@@ -348,8 +399,9 @@ export function SessionPlansDropdown({
 
                     <DialogFooter className="flex-col sm:flex-row gap-2">
                         <Button
+                            type="button"
                             variant="outline"
-                            className="w-full sm:w-auto h-10 min-h-[44px]"
+                            className="w-full sm:w-auto h-9 min-h-[44px] sm:min-h-[36px] rounded-md"
                             onClick={() => {
                                 setIsPatientModalOpen(false)
                                 setSelectedPatientId(null)
@@ -359,8 +411,9 @@ export function SessionPlansDropdown({
                             Cancelar
                         </Button>
                         <Button
+                            type="button"
                             disabled={!selectedPatientId}
-                            className="w-full sm:w-auto h-10 min-h-[44px] bg-purple-600 hover:bg-purple-700 text-white font-medium"
+                            className="w-full sm:w-auto h-9 min-h-[44px] sm:min-h-[36px] rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
                             onClick={handleConfirmPatientSelection}
                         >
                             Acessar Especialidade

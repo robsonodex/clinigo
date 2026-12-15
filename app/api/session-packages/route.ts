@@ -43,13 +43,19 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
-        const { data: userData } = await supabase.from('users').select('clinic_id').eq('id', user.id).single()
+        const { data: userData } = await supabase.from('users').select('clinic_id, role').eq('id', user.id).single()
         if (!userData?.clinic_id) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 404 })
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes((userData as any).role)) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+        }
 
         const body = await request.json()
+        const safeInsert = { ...body }
+        delete safeInsert.id
+        delete safeInsert.created_at
         const { data, error } = await supabase
             .from('session_packages')
-            .insert({ ...body, clinic_id: userData.clinic_id })
+            .insert({ ...safeInsert, clinic_id: userData.clinic_id })
             .select()
             .single()
 
@@ -67,13 +73,28 @@ export const PUT = withAxiom(async (request: AxiomRequest) => {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
-        const body = await request.json()
-        const { id, ...updateData } = body
+        const { data: userData } = await supabase.from('users').select('clinic_id, role').eq('id', user.id).single()
+        if (!userData || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes((userData as any).role)) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+        }
 
-        const { data, error } = await supabase
+        const body = await request.json()
+        const { id, ...rawUpdate } = body
+        if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
+        delete rawUpdate.clinic_id
+        delete rawUpdate.created_at
+
+        let updateQuery = supabase
             .from('session_packages')
-            .update({ ...updateData, updated_at: new Date().toISOString() })
+            .update({ ...rawUpdate, updated_at: new Date().toISOString() })
             .eq('id', id)
+
+        if ((userData as any).role !== 'SUPER_ADMIN') {
+            if (!userData.clinic_id) return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 403 })
+            updateQuery = updateQuery.eq('clinic_id', userData.clinic_id)
+        }
+
+        const { data, error } = await updateQuery
             .select()
             .single()
 

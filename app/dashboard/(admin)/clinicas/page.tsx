@@ -613,8 +613,8 @@ export default function ClinicsPage() {
 
                     <DialogFooter>
                         {!generatedBoleto ? (
-                            <Button 
-                                onClick={() => selectedClinicForBoleto && generateBoletoMutation.mutate(selectedClinicForBoleto)} 
+                            <Button
+                                onClick={() => selectedClinicForBoleto && generateBoletoMutation.mutate(selectedClinicForBoleto)}
                                 disabled={generateBoletoMutation.isPending}
                             >
                                 {generateBoletoMutation.isPending ? 'Gerando...' : 'Gerar Boleto'}

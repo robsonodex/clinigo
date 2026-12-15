@@ -3,23 +3,23 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const premiumCardVariants = cva(
-    'rounded-brutal bg-white border-2 transition-all duration-300 ease-premium',
+    'rounded-xl bg-card text-card-foreground border border-border transition-colors duration-150',
     {
         variants: {
             variant: {
                 default:
-                    'border-medical-dark/10 shadow-premium hover:shadow-premium-lg hover:-translate-y-1',
+                    'border-border shadow-none',
                 elevated:
-                    'border-medical-dark/20 shadow-premium-lg hover:shadow-premium-xl hover:-translate-y-2',
+                    'border-border shadow-sm',
                 glow:
-                    'border-medical-teal/30 shadow-glow-teal hover:shadow-glow-emerald hover:border-medical-emerald/30',
+                    'border-primary/30 shadow-none',
             },
             padding: {
                 none: 'p-0',
                 sm: 'p-4',
-                default: 'p-6',
-                lg: 'p-8',
-                xl: 'p-10',
+                default: 'p-5',
+                lg: 'p-6',
+                xl: 'p-8',
             },
         },
         defaultVariants: {

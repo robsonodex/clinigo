@@ -241,140 +241,137 @@ export default function PayrollHistoryPage() {
     }
 
     return (
-        <div className="max-w-[1600px] mx-auto px-2 sm:px-4 py-4 space-y-6">
-            {/* Cabeçalho */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-[#E8F2EE] border border-[#155E4B]/20 flex items-center justify-center text-[#155E4B] shrink-0">
-                        <History className="w-4 h-4" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">
-                            Histórico de Repasses
-                        </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Auditoria anual de produção, retenções, margem retida e holerites por competência
-                        </p>
-                    </div>
+        <div className="max-w-[1600px] mx-auto px-1 sm:px-4 py-2 space-y-5">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-border">
+                <div>
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight whitespace-nowrap">
+                        Histórico de Repasses
+                    </h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                        Auditoria anual de produção, retenções, margem retida e holerites por competência
+                    </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
+                        type="button"
                         variant="outline"
+                        size="sm"
                         onClick={handleExportExcel}
                         disabled={exporting !== null || filteredHistory.length === 0}
-                        className="min-h-[44px] sm:min-h-[40px] text-xs gap-1.5"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none gap-1.5"
                     >
-                        {exporting === 'excel' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4 text-[#155E4B]" />}
+                        {exporting === 'excel' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5 text-muted-foreground" />}
                         Excel
                     </Button>
                     <Button
+                        type="button"
                         variant="outline"
+                        size="sm"
                         onClick={handleExportPdf}
                         disabled={exporting !== null || filteredHistory.length === 0}
-                        className="min-h-[44px] sm:min-h-[40px] text-xs gap-1.5"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none gap-1.5"
                     >
-                        {exporting === 'pdf' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4 text-[#155E4B]" />}
+                        {exporting === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5 text-muted-foreground" />}
                         PDF
                     </Button>
                 </div>
             </div>
 
-            {/* KPIs Executivos */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                            Produção Bruta ({year})
-                        </CardTitle>
-                        <TrendingUp className="w-4 h-4 text-[#155E4B]" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-foreground tabular-nums">
-                            {formatCurrency(summary.total_gross_revenue)}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            {summary.total_appointments} atendimento(s) consolidado(s)
-                        </p>
-                    </CardContent>
-                </Card>
+            {/* Faixa Compacta de Indicadores (com Skeleton enquanto carrega para nunca piscar R$ 0,00) */}
+            <div className="rounded-xl border border-border bg-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Produção bruta ({year})</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-28 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
+                                {formatCurrency(summary.total_gross_revenue)}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                                {summary.total_appointments} atendimento(s)
+                            </p>
+                        </>
+                    )}
+                </div>
 
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                            Repasse Líquido Total
-                        </CardTitle>
-                        <DollarSign className="w-4 h-4 text-[#155E4B]" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-[#155E4B] tabular-nums">
-                            {formatCurrency(summary.total_net_payroll)}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Pago: {formatCurrency(summary.total_paid)} • Pendente: {formatCurrency(summary.total_pending)}
-                        </p>
-                    </CardContent>
-                </Card>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Repasse líquido total</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-28 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-primary tabular-nums mt-0.5">
+                                {formatCurrency(summary.total_net_payroll)}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                                Pago: {formatCurrency(summary.total_paid)} · Pend.: {formatCurrency(summary.total_pending)}
+                            </p>
+                        </>
+                    )}
+                </div>
 
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                            Retenções e Deduções
-                        </CardTitle>
-                        <Percent className="w-4 h-4 text-rose-600" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-rose-600 tabular-nums">
-                            {formatCurrency(summary.total_deductions)}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            INSS, IRRF, ISS e descontos lançados
-                        </p>
-                    </CardContent>
-                </Card>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Retenções e deduções</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-24 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
+                                {formatCurrency(summary.total_deductions)}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                                INSS, IRRF, ISS e descontos
+                            </p>
+                        </>
+                    )}
+                </div>
 
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                            Margem Retida (Clínica)
-                        </CardTitle>
-                        <Users className="w-4 h-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-foreground tabular-nums">
-                            {formatCurrency(summary.total_clinic_retained)}
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Retenção média de {(summary.clinic_margin_pct || 0).toFixed(1)}% sobre a produção
-                        </p>
-                    </CardContent>
-                </Card>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Margem retida (clínica)</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-28 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">
+                                {formatCurrency(summary.total_clinic_retained)}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                                Retenção média de {(summary.clinic_margin_pct || 0).toFixed(1)}%
+                            </p>
+                        </>
+                    )}
+                </div>
             </div>
 
             {/* Tabela de Fechamentos + Filtros */}
-            <Card className="border-border shadow-xs">
-                <CardHeader className="pb-4 border-b border-border/70 space-y-3">
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 border-b border-border bg-muted/20">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div>
-                            <CardTitle className="text-base font-semibold">Folhas e Fechamentos Registrados</CardTitle>
+                            <CardTitle className="text-sm font-semibold">Folhas e Fechamentos Registrados</CardTitle>
                             <CardDescription className="text-xs mt-0.5">
-                                {filteredHistory.length} {filteredHistory.length === 1 ? 'folha encontrada' : 'folhas encontradas'} em {year}
+                                {isLoading
+                                    ? `Carregando fechamentos de ${year}...`
+                                    : `${filteredHistory.length} ${filteredHistory.length === 1 ? 'folha encontrada' : 'folhas encontradas'} em ${year}`}
                             </CardDescription>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="relative flex-1 sm:flex-initial sm:w-56">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                                 <Input
                                     placeholder={`Buscar ${profLabel.singular.toLowerCase()} ou mês...`}
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-9 min-h-[44px] sm:min-h-[38px] text-xs"
+                                    className="pl-8 h-9 min-h-[44px] sm:min-h-[36px] text-xs bg-card"
                                 />
                             </div>
 
                             <Select value={doctorId} onValueChange={setDoctorId}>
-                                <SelectTrigger className="w-[190px] min-h-[44px] sm:min-h-[38px] text-xs">
+                                <SelectTrigger className="w-[185px] h-9 min-h-[44px] sm:min-h-[36px] text-xs bg-card">
                                     <SelectValue placeholder={`Todos os ${profLabel.plural.toLowerCase()}`} />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -388,7 +385,7 @@ export default function PayrollHistoryPage() {
                             </Select>
 
                             <Select value={statusFilter} onValueChange={setStatusFilter}>
-                                <SelectTrigger className="w-[175px] min-h-[44px] sm:min-h-[38px] text-xs">
+                                <SelectTrigger className="w-[175px] h-9 min-h-[44px] sm:min-h-[36px] text-xs bg-card">
                                     <SelectValue placeholder="Situação" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -402,7 +399,7 @@ export default function PayrollHistoryPage() {
                             </Select>
 
                             <Select value={year} onValueChange={setYear}>
-                                <SelectTrigger className="w-[100px] min-h-[44px] sm:min-h-[38px] text-xs font-medium">
+                                <SelectTrigger className="w-[96px] h-9 min-h-[44px] sm:min-h-[36px] text-xs font-medium bg-card tabular-nums">
                                     <SelectValue placeholder="Ano" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -477,7 +474,7 @@ export default function PayrollHistoryPage() {
                                                         </div>
                                                     )}
                                                 </TableCell>
-                                                <TableCell className="text-center font-mono">
+                                                <TableCell className="text-center tabular-nums">
                                                     <div>{item.total_appointments || 0}</div>
                                                     {(item.total_private_appointments > 0 || item.total_insurance_appointments > 0) && (
                                                         <div className="text-[10px] text-muted-foreground">

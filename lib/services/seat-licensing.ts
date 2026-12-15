@@ -191,6 +191,9 @@ export function computeMonthlyTotalCents(
             unitPriceCents: 0,
             extraMonthlyCents: 0,
             totalMonthlyCents: baseMonthlyCents,
+            baseCents: baseMonthlyCents,
+            extraCents: 0,
+            totalCents: baseMonthlyCents,
             isWaived: false,
         }
     }

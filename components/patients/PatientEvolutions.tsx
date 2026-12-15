@@ -3,7 +3,17 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { History, FileText, Loader2, Activity, User, CalendarDays, TrendingUp } from 'lucide-react'
+import {
+    History,
+    FileText,
+    Loader2,
+    Activity,
+    User,
+    CalendarDays,
+    TrendingUp,
+    Plus,
+    ExternalLink,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useRouter } from 'next/navigation'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -12,6 +22,37 @@ import { Badge } from '@/components/ui/badge'
 
 interface PatientEvolutionsProps {
     patientId: string
+}
+
+const SPECIALTY_URL_MAP: Record<string, { label: string; route: (patientId: string, sessionId: string) => string }> = {
+    psicomotricidade: {
+        label: 'Psicomotricidade',
+        route: (pid) => `/dashboard/pacientes/${pid}/psicomotricidade`,
+    },
+    fisioterapia: {
+        label: 'Fisioterapia',
+        route: (pid, sid) => `/dashboard/pacientes/${pid}/planos-sessao/fisioterapia/sessao/${sid}`,
+    },
+    fonoaudiologia: {
+        label: 'Fonoaudiologia',
+        route: (pid, sid) => `/dashboard/pacientes/${pid}/planos-sessao/fonoaudiologia/sessao/${sid}`,
+    },
+    intervencao_precoce_aba: {
+        label: 'Intervenção Precoce (ABA)',
+        route: (pid, sid) => `/dashboard/pacientes/${pid}/planos-sessao/intervencao-precoce-aba/sessao/${sid}`,
+    },
+    psicologia: {
+        label: 'Psicologia',
+        route: (pid, sid) => `/dashboard/pacientes/${pid}/planos-sessao/psicologia/sessao/${sid}`,
+    },
+    psicopedagogia: {
+        label: 'Psicopedagogia',
+        route: (pid, sid) => `/dashboard/pacientes/${pid}/planos-sessao/psicopedagogia/sessao/${sid}`,
+    },
+    terapia_ocupacional: {
+        label: 'Terapia Ocupacional',
+        route: (pid, sid) => `/dashboard/pacientes/${pid}/planos-sessao/terapia-ocupacional/sessao/${sid}`,
+    },
 }
 
 export function PatientEvolutions({ patientId }: PatientEvolutionsProps) {
@@ -23,49 +64,87 @@ export function PatientEvolutions({ patientId }: PatientEvolutionsProps) {
     useEffect(() => {
         const loadRecords = async () => {
             setIsLoading(true)
-            
-            // 1. Fetch Medical Records (Doctors)
-            const { data: medicalData, error: medicalError } = await supabase
-                .from('medical_records')
-                .select(`
-                    *,
-                    appointment:appointments(appointment_date, status),
-                    doctor:doctors(users(full_name), specialty)
-                `)
-                .eq('patient_id', patientId)
-                
-            // 2. Fetch Session Evolutions (Therapists)
-            const { data: sessionData, error: sessionError } = await supabase
-                .from('session_evolutions')
-                .select(`
-                    *,
-                    appointment:appointments(appointment_date, status),
-                    doctor:doctors(users(full_name), specialty)
-                `)
-                .eq('patient_id', patientId)
+
+            const [
+                { data: medicalData, error: medicalError },
+                { data: sessionData, error: sessionError },
+                { data: planosData, error: planosError },
+            ] = await Promise.all([
+                supabase
+                    .from('medical_records')
+                    .select(`
+                        *,
+                        appointment:appointments(appointment_date, status),
+                        doctor:doctors(users(full_name), specialty)
+                    `)
+                    .eq('patient_id', patientId),
+                supabase
+                    .from('session_evolutions')
+                    .select(`
+                        *,
+                        appointment:appointments(appointment_date, status),
+                        doctor:doctors(users(full_name), specialty)
+                    `)
+                    .eq('patient_id', patientId),
+                supabase
+                    .from('planos_sessao')
+                    .select(`
+                        id,
+                        especialidade,
+                        data_sessao,
+                        duracao_minutos,
+                        status,
+                        contexto,
+                        created_at,
+                        users:profissional_id(full_name)
+                    `)
+                    .eq('paciente_id', patientId),
+            ])
 
             let combinedRecords: any[] = []
             const sessionAppointmentIds = new Set<string>()
 
             if (!sessionError && sessionData) {
-                const mappedSessions = sessionData.map(r => {
+                const mappedSessions = sessionData.map((r: any) => {
                     if (r.appointment_id) sessionAppointmentIds.add(r.appointment_id)
-                    return { ...r, _type: 'session_evolution' }
+                    return {
+                        ...r,
+                        _type: 'session_evolution',
+                        _sortDate: r.evolution_date
+                            ? `${r.evolution_date}T12:00:00`
+                            : r.appointment?.appointment_date
+                              ? `${r.appointment.appointment_date}T12:00:00`
+                              : r.created_at,
+                    }
                 })
                 combinedRecords = [...combinedRecords, ...mappedSessions]
             }
 
             if (!medicalError && medicalData) {
                 const mappedMedical = medicalData
-                    .filter(r => !r.appointment_id || !sessionAppointmentIds.has(r.appointment_id))
-                    .map(r => ({ ...r, _type: 'medical_record' }))
+                    .filter((r: any) => !r.appointment_id || !sessionAppointmentIds.has(r.appointment_id))
+                    .map((r: any) => ({
+                        ...r,
+                        _type: 'medical_record',
+                        _sortDate: r.appointment?.appointment_date
+                            ? `${r.appointment.appointment_date}T12:00:00`
+                            : r.created_at,
+                    }))
                 combinedRecords = [...combinedRecords, ...mappedMedical]
             }
-            
-            // Sort combined records by date descending
+
+            if (!planosError && planosData) {
+                const mappedPlanos = planosData.map((p: any) => ({
+                    ...p,
+                    _type: 'plano_sessao',
+                    _sortDate: p.data_sessao ? `${p.data_sessao}T12:00:00` : p.created_at,
+                }))
+                combinedRecords = [...combinedRecords, ...mappedPlanos]
+            }
+
             combinedRecords.sort((a, b) => {
-                const dateA = new Date(a.created_at).getTime()
-                const dateB = new Date(b.created_at).getTime()
+                const dateA = new Date(a._sortDate || a.created_at).getTime()
+                const dateB = new Date(b._sortDate || b.created_at).getTime()
                 return dateB - dateA
             })
 
@@ -75,12 +154,16 @@ export function PatientEvolutions({ patientId }: PatientEvolutionsProps) {
         if (patientId) loadRecords()
     }, [patientId])
 
+    const handleNewEvolution = () => {
+        router.push(`/dashboard/evolucoes?patient_id=${patientId}&action=new`)
+    }
+
     if (isLoading) {
         return (
-            <Card className="border-0 shadow-none bg-transparent">
-                <CardContent className="flex flex-col items-center justify-center p-12">
-                    <Loader2 className="w-8 h-8 animate-spin text-primary mb-4" />
-                    <p className="text-muted-foreground animate-pulse">Carregando jornada do paciente...</p>
+            <Card className="rounded-xl border border-border shadow-none bg-card">
+                <CardContent className="flex flex-col items-center justify-center py-12">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary mb-3" />
+                    <p className="text-xs text-muted-foreground">Carregando histórico de evoluções...</p>
                 </CardContent>
             </Card>
         )
@@ -88,154 +171,205 @@ export function PatientEvolutions({ patientId }: PatientEvolutionsProps) {
 
     if (records.length === 0) {
         return (
-            <Card className="border-dashed">
-                <CardContent className="flex flex-col items-center justify-center p-12 text-center">
-                    <div className="w-14 h-14 bg-accent text-accent-foreground rounded-xl flex items-center justify-center mb-4">
-                        <FileText className="w-7 h-7" />
+            <Card className="rounded-xl border border-dashed border-border shadow-none bg-card">
+                <CardContent className="flex flex-col items-center justify-center py-12 px-4 text-center space-y-3">
+                    <div className="w-11 h-11 bg-muted text-muted-foreground rounded-lg flex items-center justify-center">
+                        <FileText className="w-5 h-5" />
                     </div>
-                    <h3 className="text-lg font-semibold mb-2">Jornada em Branco</h3>
-                    <p className="text-muted-foreground max-w-md">
-                        Este paciente ainda não possui evoluções registradas. A linha do tempo começará a ser construída após a primeira sessão.
-                    </p>
+                    <div className="space-y-1">
+                        <h3 className="text-sm font-semibold text-foreground">
+                            Nenhuma evolução registrada
+                        </h3>
+                        <p className="text-xs text-muted-foreground max-w-md">
+                            Registre a primeira evolução clínica deste paciente para construir a linha do tempo de acompanhamento.
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        onClick={handleNewEvolution}
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-4 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium gap-1.5 shadow-none"
+                    >
+                        <Plus className="w-3.5 h-3.5" />
+                        Nova Evolução
+                    </Button>
                 </CardContent>
             </Card>
         )
     }
 
-    const lastSessionDate = records[0]?.created_at ? new Date(records[0].created_at) : null
+    const lastSessionDate = records[0]?._sortDate ? new Date(records[0]._sortDate) : null
+    const firstSessionDate = records[records.length - 1]?._sortDate
+        ? new Date(records[records.length - 1]._sortDate)
+        : null
 
     return (
-        <div className="space-y-6">
-            {/* Dashboard Resumo da Jornada */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Card className="bg-card border-border">
-                    <CardContent className="p-4 flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center text-primary">
-                            <Activity className="w-5 h-5" />
-                        </div>
+        <div className="space-y-4">
+            {/* Resumo Sobrio */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Card className="rounded-xl bg-card border border-border shadow-none">
+                    <CardContent className="p-4 flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-sm text-muted-foreground">Total de Sessões</p>
-                            <h4 className="text-2xl font-bold tabular-nums">{records.length}</h4>
-                        </div>
-                    </CardContent>
-                </Card>
-                <Card className="bg-card border-border">
-                    <CardContent className="p-4 flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center text-primary">
-                            <TrendingUp className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <p className="text-sm text-muted-foreground">Início do Tratamento</p>
-                            <h4 className="text-lg font-bold">
-                                {format(new Date(records[records.length - 1].created_at), 'MMM yyyy', { locale: ptBR })}
+                            <p className="text-xs text-muted-foreground font-medium">Registros Clínicos</p>
+                            <h4 className="text-2xl font-semibold text-foreground tabular-nums mt-1">
+                                {records.length}
                             </h4>
                         </div>
+                        <Activity className="w-4 h-4 text-primary shrink-0" />
                     </CardContent>
                 </Card>
-                <Card className="bg-card border-border">
-                    <CardContent className="p-4 flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center text-primary">
-                            <CalendarDays className="w-5 h-5" />
-                        </div>
+                <Card className="rounded-xl bg-card border border-border shadow-none">
+                    <CardContent className="p-4 flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-sm text-muted-foreground">Última Sessão</p>
-                            <h4 className="text-lg font-bold">
-                                {lastSessionDate ? formatDistanceToNow(lastSessionDate, { addSuffix: true, locale: ptBR }) : 'Desconhecida'}
+                            <p className="text-xs text-muted-foreground font-medium">Início do Acompanhamento</p>
+                            <h4 className="text-base font-semibold text-foreground mt-1 capitalize">
+                                {firstSessionDate && !isNaN(firstSessionDate.getTime())
+                                    ? format(firstSessionDate, 'MMM yyyy', { locale: ptBR })
+                                    : '—'}
                             </h4>
                         </div>
+                        <TrendingUp className="w-4 h-4 text-muted-foreground shrink-0" />
+                    </CardContent>
+                </Card>
+                <Card className="rounded-xl bg-card border border-border shadow-none">
+                    <CardContent className="p-4 flex items-center justify-between gap-3">
+                        <div>
+                            <p className="text-xs text-muted-foreground font-medium">Último Registro</p>
+                            <h4 className="text-base font-semibold text-foreground mt-1">
+                                {lastSessionDate && !isNaN(lastSessionDate.getTime())
+                                    ? formatDistanceToNow(lastSessionDate, { addSuffix: true, locale: ptBR })
+                                    : '—'}
+                            </h4>
+                        </div>
+                        <CalendarDays className="w-4 h-4 text-muted-foreground shrink-0" />
                     </CardContent>
                 </Card>
             </div>
 
-            {/* Linha do Tempo (Timeline) */}
-            <Card className="border-0 shadow-sm ring-1 ring-border/50">
-                <CardHeader className="pb-4">
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                        <History className="w-5 h-5 text-primary" />
-                        Linha do Tempo Clínica
+            {/* Linha do Tempo Clínica */}
+            <Card className="rounded-xl border border-border shadow-none bg-card">
+                <CardHeader className="pb-3 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <History className="w-4 h-4 text-primary" />
+                        Linha do Tempo de Evoluções
                     </CardTitle>
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleNewEvolution}
+                        className="h-9 min-h-[44px] sm:min-h-[34px] px-3.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium gap-1.5 shadow-none self-start sm:self-auto"
+                    >
+                        <Plus className="w-3.5 h-3.5" />
+                        Nova Evolução
+                    </Button>
                 </CardHeader>
-                <CardContent className="px-2 sm:px-6">
-                    <div className="relative border-l-2 border-primary/20 ml-3 md:ml-4 space-y-8 pb-4">
+                <CardContent className="pt-5 px-4 sm:px-6">
+                    <div className="relative border-l border-border ml-2.5 space-y-4 pb-2">
                         {records.map((record, index) => {
+                            const isPlanoSessao = record._type === 'plano_sessao'
                             let customData: any = {}
                             try {
                                 if (record.follow_up_instructions) {
                                     customData = JSON.parse(record.follow_up_instructions)
                                 }
-                            } catch(e) {}
+                            } catch { }
 
-                            const recordDate = record.appointment?.appointment_date 
-                                ? new Date(record.appointment.appointment_date + 'T00:00:00') 
-                                : new Date(record.created_at)
+                            const rawDate = record._sortDate || record.created_at
+                            const recordDate = new Date(rawDate)
+                            const validDate = !isNaN(recordDate.getTime()) ? recordDate : new Date()
 
-                            const doctorName = record.doctor?.users?.full_name || 'Profissional'
-                            const specialty = record.doctor?.specialty || 'Atendimento'
+                            const specInfo = isPlanoSessao
+                                ? SPECIALTY_URL_MAP[record.especialidade] || {
+                                      label: String(record.especialidade || 'Sessão'),
+                                      route: (pid: string, sid: string) =>
+                                          `/dashboard/pacientes/${pid}/planos-sessao/${String(record.especialidade || '').replace(/_/g, '-')}/sessao/${sid}`,
+                                  }
+                                : null
 
-                            // Determine main content snippet
-                            const contentSnippet = record.history_present_illness 
-                                || customData.evolucao_psicologica 
-                                || customData.evolucao_funcional 
-                                || record.chief_complaint 
-                                || record.content
-                                || record.subjective
-                                || record.data_description
-                                || record.patient_response
-                                || "Sessão realizada sem detalhes descritivos longos."
+                            const doctorName = isPlanoSessao
+                                ? record.users?.full_name || 'Equipe Clínica'
+                                : record.doctor?.users?.full_name || 'Profissional'
+                            const specialty = isPlanoSessao
+                                ? specInfo?.label || 'Plano de Sessão'
+                                : record.doctor?.specialty || 'Evolução Clínica'
+
+                            const contentSnippet = isPlanoSessao
+                                ? record.contexto ||
+                                  `Sessão estruturada de ${specInfo?.label || 'terapia'}${record.duracao_minutos ? ` (${record.duracao_minutos} min)` : ''}.`
+                                : record.history_present_illness ||
+                                  customData.evolucao_psicologica ||
+                                  customData.evolucao_funcional ||
+                                  record.subjective ||
+                                  record.objective ||
+                                  record.content ||
+                                  record.data_description ||
+                                  record.patient_response ||
+                                  record.chief_complaint ||
+                                  'Evolução registrada no prontuário.'
+
+                            const targetHref = isPlanoSessao
+                                ? specInfo!.route(patientId, record.id)
+                                : record.appointment_id
+                                  ? `/dashboard/prontuarios/${record.appointment_id}`
+                                  : `/dashboard/evolucoes?patient_id=${patientId}`
 
                             return (
-                                <div key={record.id} className="relative pl-6 md:pl-8 group">
-                                    {/* Timeline Dot */}
-                                    <div className="absolute w-4 h-4 bg-primary rounded-full left-[-9px] top-1.5 ring-4 ring-background group-hover:scale-125 group-hover:bg-primary transition-all duration-300 shadow-sm" />
-                                    
-                                    <Card className="border border-border/50 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden group-hover:border-primary/30">
-                                        {/* Color accent bar on top */}
-                                        <div className="h-1 w-full bg-primary/25" />
-                                        
-                                        <CardContent className="p-4 sm:p-5">
-                                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
-                                                <div>
-                                                    <div className="flex items-center gap-2 mb-1.5">
-                                                        <Badge variant="secondary" className="bg-primary/10 text-primary hover:bg-primary/20 border-0 font-medium">
-                                                            {format(recordDate, "dd 'de' MMMM, yyyy", { locale: ptBR })}
-                                                        </Badge>
-                                                        {index === 0 && (
-                                                            <Badge variant="outline" className="text-emerald-600 border-emerald-200 bg-emerald-50">
-                                                                Mais Recente
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
-                                                        <User className="w-3.5 h-3.5" />
-                                                        <span className="font-medium text-foreground">{doctorName}</span>
-                                                        <span className="text-xs opacity-60">•</span>
-                                                        <span className="text-xs uppercase tracking-wider">{specialty}</span>
-                                                    </div>
-                                                </div>
-                                                <Button 
-                                                    variant="ghost" 
-                                                    size="sm" 
-                                                    className="shrink-0 text-primary hover:bg-primary/10 w-full sm:w-auto"
-                                                    onClick={() => router.push(`/dashboard/prontuarios/${record.appointment_id}`)}
-                                                >
-                                                    <FileText className="w-4 h-4 mr-2" />
-                                                    Ver Prontuário
-                                                </Button>
-                                            </div>
+                                <div key={`${record._type}-${record.id}`} className="relative pl-6">
+                                    <div className="absolute w-2.5 h-2.5 bg-primary rounded-full left-[-5.5px] top-4 ring-4 ring-card" />
 
-                                            <div className="bg-muted/30 rounded-lg p-4 text-sm leading-relaxed text-foreground/80 border border-border/40">
-                                                {record.chief_complaint && (
-                                                    <div className="mb-2">
-                                                        <strong className="text-foreground/90 block mb-0.5 text-xs uppercase tracking-wider">Queixa Principal</strong>
-                                                        <p className="italic">{record.chief_complaint}</p>
-                                                    </div>
-                                                )}
-                                                <div>
-                                                    <p className="whitespace-pre-wrap">{contentSnippet}</p>
+                                    <div className="rounded-xl border border-border bg-card p-4 space-y-3 hover:border-primary/30 transition-colors">
+                                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                            <div className="space-y-1 min-w-0">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <Badge variant="outline" className="bg-muted/60 text-foreground border-border font-medium tabular-nums">
+                                                        {format(validDate, 'dd/MM/yyyy', { locale: ptBR })}
+                                                    </Badge>
+                                                    <Badge variant="outline" className="bg-accent/70 text-accent-foreground border-primary/20 font-medium">
+                                                        {isPlanoSessao ? `Plano de Sessão · ${specialty}` : specialty}
+                                                    </Badge>
+                                                    {index === 0 && (
+                                                        <Badge variant="outline" className="text-[#114D3E] border-[#C4E1D7] bg-[#E6F2EE] font-medium">
+                                                            Mais recente
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-0.5">
+                                                    <User className="w-3.5 h-3.5 shrink-0" />
+                                                    <span className="font-medium text-foreground">{doctorName}</span>
                                                 </div>
                                             </div>
-                                        </CardContent>
-                                    </Card>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-8 px-3 text-xs font-medium border-border shrink-0 gap-1.5 w-full sm:w-auto shadow-none"
+                                                onClick={() => router.push(targetHref)}
+                                            >
+                                                {isPlanoSessao ? (
+                                                    <>
+                                                        <ExternalLink className="w-3.5 h-3.5 text-primary" />
+                                                        Abrir Sessão
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <FileText className="w-3.5 h-3.5 text-primary" />
+                                                        Abrir Prontuário
+                                                    </>
+                                                )}
+                                            </Button>
+                                        </div>
+
+                                        <div className="bg-muted/35 rounded-lg p-3.5 text-sm leading-relaxed text-foreground/90 border border-border/60">
+                                            {!isPlanoSessao && record.chief_complaint && record.chief_complaint !== contentSnippet && (
+                                                <div className="mb-2 pb-2 border-b border-border/60">
+                                                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground block mb-0.5">
+                                                        Queixa Principal
+                                                    </span>
+                                                    <p className="text-xs text-foreground">{record.chief_complaint}</p>
+                                                </div>
+                                            )}
+                                            <p className="whitespace-pre-wrap text-xs sm:text-sm">{contentSnippet}</p>
+                                        </div>
+                                    </div>
                                 </div>
                             )
                         })}

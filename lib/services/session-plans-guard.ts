@@ -165,6 +165,55 @@ export async function verifySessionPlanAccess(params: {
     }
 
     const supabase = createServiceRoleClient() as any
+
+    // Sigilo clínico CFM/CFP e isolamento multi-tenant: validar papel e clínica do usuário no banco
+    if (userId) {
+        const { data: userProfile } = await supabase
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', userId)
+            .maybeSingle()
+
+        const role = (userProfile?.role || '').toUpperCase()
+        if (!['CLINIC_ADMIN', 'DOCTOR', 'SUPER_ADMIN'].includes(role)) {
+            await logSessionPlanAudit({
+                clinicId,
+                userId,
+                route,
+                specialty,
+                action: 'bloqueio_role_nao_clinica',
+                resultado: 'NEGADO',
+            })
+            return {
+                isAllowed: false,
+                reason: 'Acesso restrito ao corpo clínico e administração',
+                enabledSpecialties: [],
+                evolutionManualEnabled: false,
+                clinicId,
+                userId,
+            }
+        }
+
+        if (role !== 'SUPER_ADMIN' && (!userProfile?.clinic_id || userProfile.clinic_id !== clinicId)) {
+            await logSessionPlanAudit({
+                clinicId,
+                userId,
+                route,
+                specialty,
+                action: 'bloqueio_cross_tenant',
+                resultado: 'NEGADO',
+            })
+            return {
+                isAllowed: false,
+                reason: 'Acesso negado: clínica não corresponde ao perfil autenticado',
+                enabledSpecialties: [],
+                evolutionManualEnabled: false,
+                clinicId,
+                userId,
+            }
+        }
+    }
+
     const { data: clinic } = await supabase
         .from('clinics')
         .select('theme')
@@ -276,8 +325,6 @@ export async function enforceSessionPlanRouteGuard(
 
     if (impersonationActive && impersonationClinicId && typedDbUser?.role === 'SUPER_ADMIN') {
         clinicId = impersonationClinicId
-    } else if (!clinicId && fallbackClinicId) {
-        clinicId = fallbackClinicId
     } else if (fallbackClinicId && typedDbUser?.role === 'SUPER_ADMIN') {
         clinicId = fallbackClinicId
     }

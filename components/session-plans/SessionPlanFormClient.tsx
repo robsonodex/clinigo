@@ -56,6 +56,7 @@ interface SessionPlanFormClientProps {
     }
     especialidade: string
     template: SpecialtyTemplateConfig
+    clinicName?: string
     initialSessao: any
 }
 
@@ -63,9 +64,30 @@ export function SessionPlanFormClient({
     patient,
     especialidade,
     template,
+    clinicName = 'CliniGo',
     initialSessao,
 }: SessionPlanFormClientProps) {
     const router = useRouter()
+    const normalizedSpec = especialidade.toLowerCase()
+    const isMotorSpecialty =
+        normalizedSpec === 'fisioterapia' ||
+        normalizedSpec === 'terapia-ocupacional' ||
+        normalizedSpec === 'terapia_ocupacional'
+    const isAbaSpecialty =
+        normalizedSpec === 'intervencao-precoce-aba' ||
+        normalizedSpec === 'intervencao_precoce_aba'
+    const isFonoSpecialty = normalizedSpec === 'fonoaudiologia'
+    const qualitySectionTitle = isMotorSpecialty
+        ? 'Qualidade do Movimento e Execução'
+        : isFonoSpecialty
+            ? 'Qualidade da Produção e Execução'
+            : 'Qualidade da Resposta e Engajamento'
+    const qualityFieldLabel = isMotorSpecialty
+        ? 'Qualidade do Movimento'
+        : isFonoSpecialty
+            ? 'Qualidade da Produção'
+            : 'Qualidade da Execução'
+    const quickCollectorLabel = isAbaSpecialty ? 'Modo Tatame' : 'Coleta Rápida'
 
     // Form State
     const [sessao, setSessao] = useState(initialSessao)
@@ -120,11 +142,11 @@ export function SessionPlanFormClient({
         initialSessao.planejamento_etapas?.length > 0
             ? initialSessao.planejamento_etapas
             : template.sessionStages.map((st) => ({
-                  id: st.id,
-                  nome: st.name,
-                  minutos: st.defaultMinutes || 10,
-                  dose: '',
-              }))
+                id: st.id,
+                nome: st.name,
+                minutos: st.defaultMinutes || 10,
+                dose: '',
+            }))
     )
 
     // Seção 22: Qualidade do Movimento
@@ -165,14 +187,16 @@ export function SessionPlanFormClient({
         }
     )
 
-    // Status e Salvamento
+    // Status e Salvamento (inicializado com null para evitar Hydration Mismatch SSR/CSR)
     const [isSaving, setIsSaving] = useState(false)
     const [isCloningLast, setIsCloningLast] = useState(false)
-    const [lastSaved, setLastSaved] = useState<Date | null>(new Date())
+    const [lastSaved, setLastSaved] = useState<Date | null>(null)
     const [activeTab, setActiveTab] = useState<string>(
         template.categories?.[0]?.id || 'MOB'
     )
     const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
+    const isAutoSaveMountedRef = useRef(false)
+    const isSavingRef = useRef(false)
 
     // Sincroniza aba ativa caso template mude ou a aba atual não exista no template
     useEffect(() => {
@@ -368,19 +392,30 @@ export function SessionPlanFormClient({
         }
     }
 
-    // Autosave com debounce a cada 30 segundos se houver alterações
+    // Autosave com debounce a cada 30 segundos apenas quando houver alterações e a sessão NÃO estiver assinada
     useEffect(() => {
+        if (!isAutoSaveMountedRef.current) {
+            isAutoSaveMountedRef.current = true
+            return
+        }
+        if (sessao?.status === 'assinado' || isSavingRef.current) {
+            return
+        }
         if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
 
         autoSaveTimerRef.current = setTimeout(() => {
-            // Executa salvamento de fundo silencioso
-            handleSaveSession()
+            if (sessao?.status === 'assinado' || isSavingRef.current) return
+            isSavingRef.current = true
+            Promise.resolve(handleSaveSession()).finally(() => {
+                isSavingRef.current = false
+            })
         }, 30000)
 
         return () => {
             if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
         }
     }, [
+        sessao?.status,
         dataSessao,
         duracao,
         contexto,
@@ -407,11 +442,10 @@ export function SessionPlanFormClient({
         return (
             <div
                 key={obj.code}
-                className={`p-3.5 rounded-lg border transition-all space-y-2.5 ${
-                    isChecked
-                        ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs'
-                        : 'border-border/70 hover:border-border bg-card'
-                }`}
+                className={`p-3.5 rounded-lg border transition-colors space-y-2.5 ${isChecked
+                    ? 'border-primary/40 border-l-2 border-l-primary bg-accent/30'
+                    : 'border-border hover:border-border/80 bg-card'
+                    }`}
             >
                 <div className="flex items-start gap-2.5">
                     <Checkbox
@@ -420,29 +454,29 @@ export function SessionPlanFormClient({
                         onCheckedChange={() => handleToggleObjective(obj)}
                         className="mt-0.5"
                     />
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                         <Label
                             htmlFor={`obj_${obj.code}`}
-                            className="font-bold text-xs cursor-pointer text-foreground flex items-center gap-1.5"
+                            className="font-medium text-xs cursor-pointer text-foreground flex items-baseline gap-1.5 leading-snug"
                         >
-                            <span className="text-emerald-700 dark:text-emerald-400 font-mono">
+                            <span className="text-primary font-semibold tabular-nums shrink-0">
                                 {obj.code}
                             </span>
-                            <span>– {obj.title}</span>
+                            <span>— {obj.title}</span>
                         </Label>
                     </div>
                 </div>
 
                 {/* Subcampos Interativos Reais */}
                 {isChecked && (
-                    <div className="pl-6 pt-1 space-y-3 border-t border-emerald-200/60 dark:border-emerald-900/40 mt-2">
-                        <p className="text-[10px] text-muted-foreground uppercase font-semibold">
-                            Parâmetros Clínicos da Sessão:
+                    <div className="pl-6 pt-2.5 space-y-2.5 border-t border-border/70 mt-2">
+                        <p className="text-[11px] text-muted-foreground font-medium">
+                            Parâmetros clínicos da sessão
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                             {obj.fields.map((field) => (
                                 <div key={field.id} className="space-y-1">
-                                    <Label className="text-[11px] text-muted-foreground">
+                                    <Label className="text-[11px] font-medium text-muted-foreground">
                                         {field.label}
                                     </Label>
                                     {field.type === 'radio' && field.options ? (
@@ -461,7 +495,7 @@ export function SessionPlanFormClient({
                                                     />
                                                     <Label
                                                         htmlFor={`${obj.code}_${field.id}_${opt.value}`}
-                                                        className="text-xs cursor-pointer"
+                                                        className="text-xs font-normal cursor-pointer"
                                                     >
                                                         {opt.label}
                                                     </Label>
@@ -476,7 +510,7 @@ export function SessionPlanFormClient({
                                             onChange={(e) =>
                                                 handleObjectiveParamChange(obj.code, field.id, e.target.value)
                                             }
-                                            className="h-8 text-xs bg-background"
+                                            className="h-9 text-xs bg-card rounded-md shadow-none"
                                         />
                                     )}
                                 </div>
@@ -489,87 +523,100 @@ export function SessionPlanFormClient({
     }
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto px-2 sm:px-6 py-4 pb-20">
-            {/* Header com Navegação e Ações Rápidas */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border sticky top-0 bg-background/95 backdrop-blur-sm z-30 pt-2">
-                <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" asChild className="h-9 w-9">
-                        <Link href={`/dashboard/pacientes/${patient.id}/planos-sessao/${especialidade}`}>
-                            <ArrowLeft className="h-5 w-5" />
+        <div className="space-y-5 max-w-[1400px] mx-auto px-1 sm:px-4 py-2 pb-16">
+            {/* Cabeçalho Editorial Padronizado — Título em 1 linha, botões na mesma altura (36px) e cantos (8px) */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-border sticky top-0 bg-background/95 backdrop-blur-sm z-30 pt-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border bg-card shadow-none shrink-0"
+                    >
+                        <Link href={`/dashboard/pacientes/${patient.id}/planos-sessao/${especialidade}`} prefetch={false}>
+                            <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                            Voltar
                         </Link>
                     </Button>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-lg sm:text-xl font-bold text-foreground">
-                                Plano de Sessão — {template.name}
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight whitespace-nowrap truncate leading-tight">
+                                Plano de Sessão · {template.name}
                             </h1>
                             {sessao.status === 'assinado' && (
-                                <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] uppercase font-semibold">
+                                <Badge variant="outline" className="border-primary/30 bg-accent text-primary text-[11px] font-medium shrink-0">
                                     Assinado
                                 </Badge>
                             )}
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                            Paciente: <strong className="text-foreground">{patient.full_name}</strong> • CliniGo Terapias
+                        <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap mt-0.5 leading-tight">
+                            <span className="font-medium text-foreground">{patient.full_name}</span>
+                            <span>·</span>
+                            <span>{clinicName}</span>
+                            {lastSaved && (
+                                <>
+                                    <span>·</span>
+                                    <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums whitespace-nowrap">
+                                        <Check className="w-3 h-3 text-primary shrink-0" />
+                                        Salvo às {lastSaved.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                </>
+                            )}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    {lastSaved && (
-                        <span className="text-[11px] text-muted-foreground hidden sm:inline flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            Salvo às {lastSaved.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                    )}
-
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={handleCloneLastSession}
                         disabled={isCloningLast}
-                        className="h-9 text-xs gap-1.5 border-[#155E4B]/40 text-[#114D3E] hover:bg-[#E6F2EE]"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap gap-1.5"
                         title="Copiar objetivos, parâmetros e estratégias da última sessão deste paciente"
                     >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{isCloningLast ? 'Importando...' : 'Clonar Última Sessão'}</span>
+                        <Copy className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span>{isCloningLast ? 'Importando...' : 'Clonar Anterior'}</span>
                     </Button>
 
                     <Button
                         type="button"
-                        variant={showTatameMode ? 'default' : 'outline'}
+                        variant="outline"
                         size="sm"
                         onClick={() => setShowTatameMode((v) => !v)}
-                        className={`h-9 text-xs gap-1.5 ${
+                        className={`h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium shadow-none whitespace-nowrap gap-1.5 ${
                             showTatameMode
-                                ? 'bg-[#155E4B] hover:bg-[#0F493A] text-white'
-                                : 'border-[#155E4B]/40 text-[#114D3E] hover:bg-[#E6F2EE]'
+                                ? 'bg-accent text-accent-foreground border-primary/40 hover:bg-accent/80'
+                                : 'border-border bg-card text-foreground hover:bg-muted'
                         }`}
                     >
-                        <Target className="w-3.5 h-3.5" />
-                        <span>{showTatameMode ? 'Ocultar Modo Tatame' : 'Modo Tatame (1 Toque)'}</span>
+                        <Target className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span>{showTatameMode ? `Ocultar ${quickCollectorLabel}` : quickCollectorLabel}</span>
                     </Button>
 
                     <Button
+                        type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => handleSaveSession('rascunho')}
                         disabled={isSaving}
-                        className="h-9 text-xs"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap gap-1.5"
                     >
-                        <Save className="w-3.5 h-3.5 mr-1.5" />
-                        {isSaving ? 'Salvando...' : 'Salvar Rascunho'}
+                        <Save className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span>{isSaving ? 'Salvando...' : 'Salvar Rascunho'}</span>
                     </Button>
 
                     <Button
+                        type="button"
                         size="sm"
                         onClick={() => handleSaveSession('assinado')}
                         disabled={isSaving}
-                        className="h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap gap-1.5"
                     >
-                        <FileCheck className="w-4 h-4 mr-1.5" />
-                        Finalizar e Assinar
+                        <FileCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>Finalizar e Assinar</span>
                     </Button>
                 </div>
             </div>
@@ -590,36 +637,36 @@ export function SessionPlanFormClient({
                 />
             )}
 
-            {/* Cabeçalho da Folha: Data, Duração, Contexto e Mobilidade */}
-            <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                    <CardTitle className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            {/* Cabeçalho da Folha: Data, Duração, Contexto (e Mobilidade apenas para especialidades motoras) */}
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                    <CardTitle className="text-sm font-semibold text-foreground">
                         Identificação da Sessão
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+                <CardContent className={`pt-4 px-5 grid grid-cols-1 sm:grid-cols-2 ${isMotorSpecialty ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-4 text-xs`}>
                     <div className="space-y-1.5">
-                        <Label htmlFor="dt_sessao">Data da Sessão *</Label>
+                        <Label htmlFor="dt_sessao" className="text-xs font-medium text-foreground">Data da Sessão *</Label>
                         <Input
                             id="dt_sessao"
                             type="date"
                             value={dataSessao}
                             onChange={(e) => setDataSessao(e.target.value)}
-                            className="h-9 text-xs"
+                            className="h-9 text-xs tabular-nums"
                         />
                     </div>
                     <div className="space-y-1.5">
-                        <Label htmlFor="dur_sessao">Duração (minutos) *</Label>
+                        <Label htmlFor="dur_sessao" className="text-xs font-medium text-foreground">Duração (minutos) *</Label>
                         <Input
                             id="dur_sessao"
                             type="number"
                             value={duracao}
                             onChange={(e) => setDuracao(Number(e.target.value))}
-                            className="h-9 text-xs"
+                            className="h-9 text-xs tabular-nums"
                         />
                     </div>
                     <div className="space-y-1.5">
-                        <Label htmlFor="contexto_sessao">Contexto *</Label>
+                        <Label htmlFor="contexto_sessao" className="text-xs font-medium text-foreground">Contexto *</Label>
                         <Select value={contexto} onValueChange={setContexto}>
                             <SelectTrigger id="contexto_sessao" className="h-9 text-xs">
                                 <SelectValue placeholder="Selecione o contexto" />
@@ -633,41 +680,43 @@ export function SessionPlanFormClient({
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor="forma_mob">Forma Predominante de Mobilidade</Label>
-                        <Select value={formaMobilidade} onValueChange={setFormaMobilidade}>
-                            <SelectTrigger id="forma_mob" className="h-9 text-xs">
-                                <SelectValue placeholder="Selecione a mobilidade" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Marcha independente">Marcha independente</SelectItem>
-                                <SelectItem value="Marcha com supervisão">Marcha com supervisão</SelectItem>
-                                <SelectItem value="Marcha com dispositivo auxiliar">Marcha com disp. auxiliar</SelectItem>
-                                <SelectItem value="Mobilidade no solo">Mobilidade no solo</SelectItem>
-                                <SelectItem value="Cadeira de rodas manual">Cadeira de rodas manual</SelectItem>
-                                <SelectItem value="Cadeira de rodas motorizada">Cadeira de rodas motorizada</SelectItem>
-                                <SelectItem value="Mobilidade dependente">Mobilidade dependente</SelectItem>
-                                <SelectItem value="Outro">Outro</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                    {isMotorSpecialty && (
+                        <div className="space-y-1.5">
+                            <Label htmlFor="forma_mob" className="text-xs font-medium text-foreground">Forma Predominante de Mobilidade</Label>
+                            <Select value={formaMobilidade} onValueChange={setFormaMobilidade}>
+                                <SelectTrigger id="forma_mob" className="h-9 text-xs">
+                                    <SelectValue placeholder="Selecione a mobilidade" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Marcha independente">Marcha independente</SelectItem>
+                                    <SelectItem value="Marcha com supervisão">Marcha com supervisão</SelectItem>
+                                    <SelectItem value="Marcha com dispositivo auxiliar">Marcha com disp. auxiliar</SelectItem>
+                                    <SelectItem value="Mobilidade no solo">Mobilidade no solo</SelectItem>
+                                    <SelectItem value="Cadeira de rodas manual">Cadeira de rodas manual</SelectItem>
+                                    <SelectItem value="Cadeira de rodas motorizada">Cadeira de rodas motorizada</SelectItem>
+                                    <SelectItem value="Mobilidade dependente">Mobilidade dependente</SelectItem>
+                                    <SelectItem value="Outro">Outro</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 
             {/* SEÇÃO 1: CONDIÇÃO INICIAL */}
-            <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                    <CardTitle className="text-sm font-bold flex items-center gap-2">
-                        <Activity className="w-4 h-4 text-emerald-600" />
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                        <Activity className="w-4 h-4 text-primary" />
                         1. Condição Inicial do Paciente
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-4 space-y-4 text-xs">
+                <CardContent className="pt-4 px-5 space-y-4 text-xs">
                     <div>
-                        <Label className="font-semibold text-foreground mb-1.5 block">
-                            Estado Geral:
+                        <Label className="font-medium text-foreground mb-1.5 block">
+                            Estado Geral
                         </Label>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                             {template.initialConditions.generalStates.map((st) => {
                                 const active = condicaoInicial.estados_gerais?.includes(st)
                                 return (
@@ -681,11 +730,10 @@ export function SessionPlanFormClient({
                                                 : [...current, st]
                                             setCondicaoInicial({ ...condicaoInicial, estados_gerais: next })
                                         }}
-                                        className={`cursor-pointer px-2.5 py-1 text-xs select-none transition-colors ${
-                                            active
-                                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                                : 'hover:bg-muted text-muted-foreground'
-                                        }`}
+                                        className={`cursor-pointer px-2.5 py-1 text-xs font-medium select-none transition-colors rounded-md ${active
+                                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-primary'
+                                            : 'hover:bg-muted text-muted-foreground border-border bg-card'
+                                            }`}
                                     >
                                         {st}
                                     </Badge>
@@ -695,10 +743,10 @@ export function SessionPlanFormClient({
                     </div>
 
                     <div>
-                        <Label className="font-semibold text-foreground mb-1.5 block">
-                            Alterações desde a última sessão:
+                        <Label className="font-medium text-foreground mb-1.5 block">
+                            Alterações desde a última sessão
                         </Label>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                             {template.initialConditions.recentChanges.map((ch) => {
                                 const active = condicaoInicial.alteracoes_recentes?.includes(ch)
                                 return (
@@ -712,11 +760,10 @@ export function SessionPlanFormClient({
                                                 : [...current, ch]
                                             setCondicaoInicial({ ...condicaoInicial, alteracoes_recentes: next })
                                         }}
-                                        className={`cursor-pointer px-2.5 py-1 text-xs select-none transition-colors ${
-                                            active
-                                                ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                                                : 'hover:bg-muted text-muted-foreground'
-                                        }`}
+                                        className={`cursor-pointer px-2.5 py-1 text-xs font-medium select-none transition-colors rounded-md ${active
+                                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-primary'
+                                            : 'hover:bg-muted text-muted-foreground border-border bg-card'
+                                            }`}
                                     >
                                         {ch}
                                     </Badge>
@@ -725,8 +772,8 @@ export function SessionPlanFormClient({
                         </div>
                     </div>
 
-                    <div className="space-y-1">
-                        <Label htmlFor="obs_condicao">Observações Clínicas Iniciais</Label>
+                    <div className="space-y-1.5">
+                        <Label htmlFor="obs_condicao" className="font-medium text-foreground">Observações Clínicas Iniciais</Label>
                         <Textarea
                             id="obs_condicao"
                             rows={2}
@@ -742,39 +789,34 @@ export function SessionPlanFormClient({
             </Card>
 
             {/* SEÇÃO 2: SELEÇÃO DOS OBJETIVOS DA SESSÃO */}
-            <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <div>
-                            <CardTitle className="text-sm font-bold flex items-center gap-2">
-                                <Target className="w-4 h-4 text-emerald-600" />
+                            <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                                <Target className="w-4 h-4 text-primary" />
                                 2. Seleção dos Objetivos da Sessão
                             </CardTitle>
-                            <CardDescription className="text-xs">
-                                Selecione preferencialmente de 2 a 4 objetivos prioritários. Preencha todos os parâmetros interativos.
+                            <CardDescription className="text-xs mt-0.5">
+                                Selecione preferencialmente de 2 a {template.maxObjectives} objetivos prioritários e preencha os parâmetros da sessão.
                             </CardDescription>
                         </div>
                         <Badge
-                            variant={
-                                objetivosSelecionados.length >= 2 && objetivosSelecionados.length <= 4
-                                    ? 'default'
-                                    : 'secondary'
-                            }
-                            className={`font-semibold text-xs ${
-                                objetivosSelecionados.length >= 2 && objetivosSelecionados.length <= 4
-                                    ? 'bg-emerald-600'
-                                    : ''
-                            }`}
+                            variant="outline"
+                            className={`font-medium text-xs tabular-nums shrink-0 ${objetivosSelecionados.length >= 2 && objetivosSelecionados.length <= 4
+                                ? 'bg-accent text-primary border-primary/30'
+                                : 'bg-muted/40 text-muted-foreground border-border'
+                                }`}
                         >
                             {objetivosSelecionados.length} de {template.maxObjectives} selecionados
                         </Badge>
                     </div>
                 </CardHeader>
-                <CardContent className="pt-4 space-y-4">
-                    {/* Abas por Categoria Oficial (MOB, POS, EQU, MAR, etc.) */}
+                <CardContent className="pt-4 px-5 space-y-4">
+                    {/* Abas por Categoria Oficial */}
                     <Tabs value={activeTab} onValueChange={setActiveTab}>
                         <div className="overflow-x-auto pb-2">
-                            <TabsList className="h-9 inline-flex w-max p-1 bg-muted/50 border border-border">
+                            <TabsList className="h-9 inline-flex w-max p-1 bg-muted/50 border border-border rounded-md">
                                 {template.categories.map((cat) => {
                                     const count = objetivosSelecionados.filter(
                                         (o) => o.category === cat.id
@@ -783,11 +825,11 @@ export function SessionPlanFormClient({
                                         <TabsTrigger
                                             key={cat.id}
                                             value={cat.id}
-                                            className="text-xs px-3 py-1 gap-1.5 data-[state=active]:bg-background"
+                                            className="text-xs font-medium px-3 py-1 gap-1.5 rounded-sm data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-none"
                                         >
                                             <span>{cat.id}</span>
                                             {count > 0 && (
-                                                <span className="bg-emerald-600 text-white text-[10px] w-4 h-4 rounded-full inline-flex items-center justify-center font-bold">
+                                                <span className="bg-primary text-primary-foreground text-[10px] w-4 h-4 rounded-full inline-flex items-center justify-center font-semibold tabular-nums">
                                                     {count}
                                                 </span>
                                             )}
@@ -800,11 +842,11 @@ export function SessionPlanFormClient({
                         {template.categories.map((cat) => (
                             <TabsContent key={cat.id} value={cat.id} className="space-y-3 pt-2">
                                 <div className="border-b border-border pb-2 mb-3">
-                                    <h3 className="font-bold text-xs uppercase tracking-wide text-foreground">
+                                    <h3 className="font-semibold text-xs uppercase tracking-wide text-muted-foreground">
                                         {cat.label}
                                     </h3>
                                 </div>
-                                <div className="space-y-3">
+                                <div className="space-y-2.5">
                                     {cat.objectives.map((obj) => renderObjectiveInteractiveForm(obj))}
                                 </div>
                             </TabsContent>
@@ -813,20 +855,19 @@ export function SessionPlanFormClient({
                 </CardContent>
             </Card>
 
-            {/* SEÇÃO 18 & 19: NÍVEL DE ASSISTÊNCIA E ESTRATÉGIAS */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* 18. Padronização do Nível de Assistência */}
-                <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                            18. Padronização do Nível de Assistência
+            {/* SEÇÕES 3 e 4: NÍVEL DE ASSISTÊNCIA E ESTRATÉGIAS */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Card className="rounded-xl border border-border shadow-none">
+                    <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                            3. Padronização do Nível de Assistência
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-3 space-y-2 text-xs">
+                    <CardContent className="pt-3 px-5 space-y-1.5 text-xs">
                         <RadioGroup
                             value={nivelAssistencia}
                             onValueChange={setNivelAssistencia}
-                            className="space-y-2"
+                            className="space-y-1.5"
                         >
                             {template.assistanceLevels.map((lvl) => (
                                 <div
@@ -835,7 +876,7 @@ export function SessionPlanFormClient({
                                 >
                                     <RadioGroupItem value={lvl.id} id={`lvl_${lvl.id}`} className="mt-0.5" />
                                     <div className="flex-1 cursor-pointer">
-                                        <Label htmlFor={`lvl_${lvl.id}`} className="font-semibold text-xs cursor-pointer">
+                                        <Label htmlFor={`lvl_${lvl.id}`} className="font-medium text-xs text-foreground cursor-pointer">
                                             {lvl.label}
                                         </Label>
                                         <p className="text-[11px] text-muted-foreground">{lvl.description}</p>
@@ -846,17 +887,16 @@ export function SessionPlanFormClient({
                     </CardContent>
                 </Card>
 
-                {/* 19. Estratégias de Intervenção */}
-                <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                            19. Estratégias de Intervenção
+                <Card className="rounded-xl border border-border shadow-none">
+                    <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                            4. Estratégias de Intervenção
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-3 space-y-3 text-xs">
+                    <CardContent className="pt-3.5 px-5 space-y-3.5 text-xs">
                         {template.strategies.map((group) => (
                             <div key={group.category} className="space-y-1.5">
-                                <p className="font-bold text-[11px] text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                                <p className="font-semibold text-[11px] text-muted-foreground uppercase tracking-wide">
                                     {group.category}
                                 </p>
                                 <div className="flex flex-wrap gap-1.5">
@@ -872,11 +912,10 @@ export function SessionPlanFormClient({
                                                         : [...estrategias, item]
                                                     setEstrategias(next)
                                                 }}
-                                                className={`cursor-pointer px-2 py-0.5 text-[11px] select-none transition-colors ${
-                                                    active
-                                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                                        : 'hover:bg-muted text-muted-foreground'
-                                                }`}
+                                                className={`cursor-pointer px-2.5 py-1 text-xs font-medium select-none transition-colors rounded-md ${active
+                                                    ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-primary'
+                                                    : 'hover:bg-muted text-muted-foreground border-border bg-card'
+                                                    }`}
                                             >
                                                 {item}
                                             </Badge>
@@ -889,21 +928,21 @@ export function SessionPlanFormClient({
                 </Card>
             </div>
 
-            {/* SEÇÃO 20: PLANEJAMENTO DA SESSÃO (ETAPAS E DOSES) */}
-            <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                    <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                        20. Planejamento da Sessão (Etapas e Doses)
+            {/* SEÇÃO 5: PLANEJAMENTO DA SESSÃO (ETAPAS E DOSES) */}
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                    <CardTitle className="text-sm font-semibold text-foreground">
+                        5. Planejamento da Sessão (Etapas e Doses)
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-3">
-                    <div className="space-y-3 text-xs">
-                        {planejamentoEtapas.map((etapa, idx) => (
+                <CardContent className="pt-4 px-5">
+                    <div className="space-y-2.5 text-xs">
+                        {planejamentoEtapas.map((etapa) => (
                             <div
                                 key={etapa.id}
-                                className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-2.5 rounded-md bg-muted/20 border border-border/50"
+                                className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-3 rounded-lg bg-muted/20 border border-border/70"
                             >
-                                <div className="sm:col-span-5 font-semibold text-foreground">
+                                <div className="sm:col-span-5 font-medium text-foreground">
                                     {etapa.id} · {etapa.nome}
                                 </div>
                                 <div className="sm:col-span-2 flex items-center gap-1.5">
@@ -916,13 +955,13 @@ export function SessionPlanFormClient({
                                                 prev.map((it) => (it.id === etapa.id ? { ...it, minutos: val } : it))
                                             )
                                         }}
-                                        className="h-8 text-xs"
+                                        className="h-9 text-xs tabular-nums bg-card"
                                     />
-                                    <span className="text-muted-foreground text-[11px]">min</span>
+                                    <span className="text-muted-foreground text-xs shrink-0">min</span>
                                 </div>
                                 <div className="sm:col-span-5">
                                     <Input
-                                        placeholder="Dose planejada / observações..."
+                                        placeholder="Dose planejada ou observações..."
                                         value={etapa.dose || ''}
                                         onChange={(e) => {
                                             const val = e.target.value
@@ -930,7 +969,7 @@ export function SessionPlanFormClient({
                                                 prev.map((it) => (it.id === etapa.id ? { ...it, dose: val } : it))
                                             )
                                         }}
-                                        className="h-8 text-xs"
+                                        className="h-9 text-xs bg-card"
                                     />
                                 </div>
                             </div>
@@ -939,36 +978,37 @@ export function SessionPlanFormClient({
                 </CardContent>
             </Card>
 
-            {/* SEÇÃO 21: REGISTRO DE RESULTADO COM CÁLCULOS AUTOMÁTICOS */}
-            <Card className="border border-border/80 shadow-xs">
-                <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                    <div className="flex items-center justify-between">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                            21. Registro Objetivo de Resultado
+            {/* SEÇÃO 6: REGISTRO OBJETIVO DE RESULTADO */}
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                            6. Registro Objetivo de Resultado
                         </CardTitle>
-                        <span className="text-[11px] text-muted-foreground italic">
-                            * Cálculo derivado automático
+                        <span className="text-xs text-muted-foreground">
+                            Cálculo de evolução automático
                         </span>
                     </div>
                 </CardHeader>
-                <CardContent className="pt-3">
+                <CardContent className="pt-4 px-5">
                     {registroDesempenho.length === 0 ? (
-                        <p className="text-xs text-muted-foreground italic py-3">
-                            Selecione pelo menos 2 objetivos na Seção 2 acima para registrar os resultados.
+                        <p className="text-xs text-muted-foreground py-3">
+                            Selecione pelo menos 2 objetivos na Seção 2 acima para registrar os resultados da sessão.
                         </p>
                     ) : (
-                        <div className="space-y-4 text-xs">
+                        <div className="space-y-3.5 text-xs">
                             {registroDesempenho.map((reg, idx) => (
                                 <div
                                     key={reg.code}
-                                    className="p-3.5 rounded-lg border border-border/70 bg-card space-y-3"
+                                    className="p-4 rounded-lg border border-border bg-card space-y-3"
                                 >
-                                    <div className="flex items-center justify-between border-b border-border/50 pb-2">
-                                        <span className="font-bold text-foreground">
-                                            #{idx + 1} {reg.code} – {reg.title}
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+                                        <span className="font-semibold text-foreground leading-snug">
+                                            <span className="text-primary tabular-nums mr-1.5">#{idx + 1} {reg.code}</span>
+                                            — {reg.title}
                                         </span>
-                                        <div className="flex items-center gap-2">
-                                            <Label className="text-[11px] text-muted-foreground">Meta Atingida?</Label>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <Label className="text-xs font-medium text-muted-foreground whitespace-nowrap">Meta atingida</Label>
                                             <Select
                                                 value={reg.atingida || 'sim'}
                                                 onValueChange={(val) => {
@@ -977,7 +1017,7 @@ export function SessionPlanFormClient({
                                                     )
                                                 }}
                                             >
-                                                <SelectTrigger className="h-7 text-xs w-28">
+                                                <SelectTrigger className="h-9 text-xs w-28">
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -989,11 +1029,11 @@ export function SessionPlanFormClient({
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                         <div className="space-y-1">
-                                            <Label className="text-[11px]">Baseline Atual</Label>
+                                            <Label className="text-xs font-medium text-muted-foreground">Baseline Atual</Label>
                                             <Input
-                                                placeholder="Ex: 5 rep / 2 min"
+                                                placeholder="Ex: 5/10 ou 2 min"
                                                 value={reg.baseline || ''}
                                                 onChange={(e) => {
                                                     const val = e.target.value
@@ -1001,13 +1041,13 @@ export function SessionPlanFormClient({
                                                         prev.map((r) => (r.code === reg.code ? { ...r, baseline: val } : r))
                                                     )
                                                 }}
-                                                className="h-8 text-xs"
+                                                className="h-9 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[11px]">Meta da Sessão</Label>
+                                            <Label className="text-xs font-medium text-muted-foreground">Meta da Sessão</Label>
                                             <Input
-                                                placeholder="Ex: 8 rep / 4 min"
+                                                placeholder="Ex: 8/10 ou 4 min"
                                                 value={reg.meta || ''}
                                                 onChange={(e) => {
                                                     const val = e.target.value
@@ -1015,13 +1055,13 @@ export function SessionPlanFormClient({
                                                         prev.map((r) => (r.code === reg.code ? { ...r, meta: val } : r))
                                                     )
                                                 }}
-                                                className="h-8 text-xs"
+                                                className="h-9 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[11px]">Resultado Observado</Label>
+                                            <Label className="text-xs font-medium text-muted-foreground">Resultado Observado</Label>
                                             <Input
-                                                placeholder="Ex: 7 rep / 3.5 min"
+                                                placeholder="Ex: 7/10 ou 3,5 min"
                                                 value={reg.resultado || ''}
                                                 onChange={(e) => {
                                                     const val = e.target.value
@@ -1029,11 +1069,11 @@ export function SessionPlanFormClient({
                                                         prev.map((r) => (r.code === reg.code ? { ...r, resultado: val } : r))
                                                     )
                                                 }}
-                                                className="h-8 text-xs"
+                                                className="h-9 text-xs"
                                             />
                                         </div>
                                         <div className="space-y-1">
-                                            <Label className="text-[11px]">Qualidade do Movimento</Label>
+                                            <Label className="text-xs font-medium text-muted-foreground">{qualityFieldLabel}</Label>
                                             <Select
                                                 value={reg.qualidade || 'Adequada'}
                                                 onValueChange={(val) => {
@@ -1042,7 +1082,7 @@ export function SessionPlanFormClient({
                                                     )
                                                 }}
                                             >
-                                                <SelectTrigger className="h-8 text-xs">
+                                                <SelectTrigger className="h-9 text-xs">
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1061,15 +1101,15 @@ export function SessionPlanFormClient({
                 </CardContent>
             </Card>
 
-            {/* SEÇÃO 22 & 23: QUALIDADE E ANÁLISE CLÍNICA */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                            22. {especialidade === 'psicologia' || especialidade === 'intervencao-precoce-aba' || especialidade === 'intervencao_precoce_aba' ? 'Qualidade da Resposta e Engajamento' : 'Qualidade do Movimento e Execução'}
+            {/* SEÇÕES 7 e 8: QUALIDADE E ANÁLISE CLÍNICA */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Card className="rounded-xl border border-border shadow-none">
+                    <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                            7. {qualitySectionTitle}
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-3 space-y-3 text-xs">
+                    <CardContent className="pt-3.5 px-5 space-y-3 text-xs">
                         <div className="flex flex-wrap gap-1.5">
                             {((template.movementQualityOptions && template.movementQualityOptions.length > 0)
                                 ? template.movementQualityOptions
@@ -1094,11 +1134,10 @@ export function SessionPlanFormClient({
                                                 : [...current, item]
                                             setQualidadeMovimento({ ...qualidadeMovimento, itens: next })
                                         }}
-                                        className={`cursor-pointer px-2 py-0.5 text-[11px] select-none transition-colors ${
-                                            active
-                                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                                : 'hover:bg-muted text-muted-foreground'
-                                        }`}
+                                        className={`cursor-pointer px-2.5 py-1 text-xs font-medium select-none transition-colors rounded-md ${active
+                                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-primary'
+                                            : 'hover:bg-muted text-muted-foreground border-border bg-card'
+                                            }`}
                                     >
                                         {item}
                                     </Badge>
@@ -1106,7 +1145,7 @@ export function SessionPlanFormClient({
                             })}
                         </div>
                         <Textarea
-                            placeholder="Descrição complementar da qualidade do movimento..."
+                            placeholder="Descrição complementar do desempenho observado na sessão..."
                             rows={2}
                             value={qualidadeMovimento.descricao || ''}
                             onChange={(e) =>
@@ -1117,22 +1156,22 @@ export function SessionPlanFormClient({
                     </CardContent>
                 </Card>
 
-                <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                            23. Análise Clínica
+                <Card className="rounded-xl border border-border shadow-none">
+                    <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                            8. Análise Clínica
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-3 space-y-3 text-xs">
-                        <div className="space-y-1">
-                            <Label className="text-[11px]">Principal Limitador do Desempenho</Label>
+                    <CardContent className="pt-3.5 px-5 space-y-3 text-xs">
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">Principal Limitador do Desempenho</Label>
                             <Select
                                 value={analiseClinica.limitador_principal || ''}
                                 onValueChange={(val) =>
                                     setAnaliseClinica({ ...analiseClinica, limitador_principal: val })
                                 }
                             >
-                                <SelectTrigger className="h-8 text-xs">
+                                <SelectTrigger className="h-9 text-xs">
                                     <SelectValue placeholder="Selecione o limitador" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1161,15 +1200,15 @@ export function SessionPlanFormClient({
                             </Select>
                         </div>
 
-                        <div className="space-y-1">
-                            <Label className="text-[11px]">Transferência para Atividade Funcional</Label>
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">Transferência para Atividade Funcional</Label>
                             <Select
                                 value={analiseClinica.transferencia_funcional || 'emergente'}
                                 onValueChange={(val) =>
                                     setAnaliseClinica({ ...analiseClinica, transferencia_funcional: val })
                                 }
                             >
-                                <SelectTrigger className="h-8 text-xs">
+                                <SelectTrigger className="h-9 text-xs">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1184,15 +1223,15 @@ export function SessionPlanFormClient({
                 </Card>
             </div>
 
-            {/* SEÇÃO 24 & 25: DECISÃO PRÓXIMA SESSÃO E ORIENTAÇÃO */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                            24. Decisão para a Próxima Sessão
+            {/* SEÇÕES 9 e 10: DECISÃO PRÓXIMA SESSÃO E ORIENTAÇÃO */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <Card className="rounded-xl border border-border shadow-none">
+                    <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                            9. Decisão para a Próxima Sessão
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-3 space-y-3 text-xs">
+                    <CardContent className="pt-3.5 px-5 space-y-3 text-xs">
                         <div className="flex flex-wrap gap-1.5">
                             {template.nextSessionDecisions.map((dec) => {
                                 const active = decisaoProximaSessao.decisoes?.includes(dec)
@@ -1207,11 +1246,10 @@ export function SessionPlanFormClient({
                                                 : [...current, dec]
                                             setDecisaoProximaSessao({ ...decisaoProximaSessao, decisoes: next })
                                         }}
-                                        className={`cursor-pointer px-2 py-0.5 text-[11px] select-none transition-colors ${
-                                            active
-                                                ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                                                : 'hover:bg-muted text-muted-foreground'
-                                        }`}
+                                        className={`cursor-pointer px-2.5 py-1 text-xs font-medium select-none transition-colors rounded-md ${active
+                                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-primary'
+                                            : 'hover:bg-muted text-muted-foreground border-border bg-card'
+                                            }`}
                                     >
                                         {dec}
                                     </Badge>
@@ -1227,18 +1265,18 @@ export function SessionPlanFormClient({
                                     proxima_meta: e.target.value,
                                 })
                             }
-                            className="h-8 text-xs"
+                            className="h-9 text-xs"
                         />
                     </CardContent>
                 </Card>
 
-                <Card className="border border-border/80 shadow-xs">
-                    <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                        <CardTitle className="text-xs font-bold uppercase tracking-wide text-foreground">
-                            25. Orientação à Família / Escola
+                <Card className="rounded-xl border border-border shadow-none">
+                    <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                            10. Orientação à Família e Escola
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="pt-3 space-y-3 text-xs">
+                    <CardContent className="pt-3.5 px-5 space-y-3 text-xs">
                         <div className="flex flex-wrap gap-1.5">
                             {template.generalizationContexts.map((ctx) => {
                                 const active = orientacaoFamilia.contextos?.includes(ctx)
@@ -1253,11 +1291,10 @@ export function SessionPlanFormClient({
                                                 : [...current, ctx]
                                             setOrientacaoFamilia({ ...orientacaoFamilia, contextos: next })
                                         }}
-                                        className={`cursor-pointer px-2 py-0.5 text-[11px] select-none transition-colors ${
-                                            active
-                                                ? 'bg-teal-600 hover:bg-teal-700 text-white'
-                                                : 'hover:bg-muted text-muted-foreground'
-                                        }`}
+                                        className={`cursor-pointer px-2.5 py-1 text-xs font-medium select-none transition-colors rounded-md ${active
+                                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground border-primary'
+                                            : 'hover:bg-muted text-muted-foreground border-border bg-card'
+                                            }`}
                                     >
                                         {ctx}
                                     </Badge>
@@ -1304,14 +1341,16 @@ export function SessionPlanFormClient({
                 }}
             />
 
-            {/* SEÇÃO 27: ASSINATURA DO PROFISSIONAL */}
-            <Card className="border border-emerald-500/40 bg-emerald-50/20 dark:bg-emerald-950/10 shadow-xs">
-                <CardContent className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            {/* SEÇÃO 11: ASSINATURA DO PROFISSIONAL */}
+            <Card className="rounded-xl border border-border border-l-2 border-l-primary bg-card shadow-none">
+                <CardContent className="py-4 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                        <Shield className="w-8 h-8 text-emerald-600 shrink-0" />
+                        <div className="w-9 h-9 rounded-lg bg-accent text-primary flex items-center justify-center shrink-0">
+                            <Shield className="w-4 h-4" />
+                        </div>
                         <div>
-                            <p className="font-bold text-sm text-foreground">
-                                27. Responsabilidade e Autoria Clínica ({template.councilName})
+                            <p className="font-semibold text-sm text-foreground">
+                                11. Responsabilidade e Autoria Clínica ({template.councilName})
                             </p>
                             <p className="text-xs text-muted-foreground">
                                 Registro eletrônico em conformidade com as diretrizes clínicas do CliniGo e LGPD.
@@ -1319,21 +1358,23 @@ export function SessionPlanFormClient({
                         </div>
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                         <Button
+                            type="button"
                             variant="outline"
                             onClick={() => handleSaveSession('rascunho')}
                             disabled={isSaving}
-                            className="text-xs h-9"
+                            className="text-xs font-medium h-9 min-h-[44px] sm:min-h-[36px] border-border bg-card shadow-none"
                         >
                             Salvar Rascunho
                         </Button>
                         <Button
+                            type="button"
                             onClick={() => handleSaveSession('assinado')}
                             disabled={isSaving}
-                            className="text-xs h-9 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                            className="text-xs font-medium h-9 min-h-[44px] sm:min-h-[36px] bg-primary hover:bg-primary/90 text-primary-foreground shadow-none gap-1.5"
                         >
-                            <FileCheck className="w-4 h-4 mr-1.5" />
+                            <FileCheck className="w-3.5 h-3.5" />
                             Finalizar e Assinar
                         </Button>
                     </div>

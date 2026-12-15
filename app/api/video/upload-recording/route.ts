@@ -77,8 +77,8 @@ export const POST = withAxiom(async (req: AxiomRequest) => {
         // Use service role client for storage operations
         const serviceClient = createServiceRoleClient()
 
-        // Generate file path if not provided
-        const finalPath = filePath || `teleconsultas/${clinicId}/${appointmentId}_${Date.now()}.webm`
+        // SEGURANÇA: sempre gerar path no servidor usando appointment.clinic_id verificado (ignora path/clinicId do cliente)
+        const finalPath = `teleconsultas/${appointment.clinic_id}/${appointmentId}_${Date.now()}.webm`
 
         // Convert Blob to Buffer for upload
         const arrayBuffer = await file.arrayBuffer()
@@ -170,6 +170,16 @@ export const GET = withAxiom(async (req: AxiomRequest) => {
                 { error: 'Não autorizado' },
                 { status: 401 }
             )
+        }
+
+        // Validar isolamento multi-tenant antes de consultar gravação
+        const [{ data: profile }, { data: appt }] = await Promise.all([
+            supabase.from('users').select('role, clinic_id').eq('id', user.id).single(),
+            supabase.from('appointments').select('id, clinic_id').eq('id', appointmentId).maybeSingle(),
+        ])
+
+        if (!appt || (profile?.role !== 'SUPER_ADMIN' && (!profile?.clinic_id || appt.clinic_id !== profile.clinic_id))) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
         }
 
         // Get consultation with recording info

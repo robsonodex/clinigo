@@ -154,3 +154,4 @@ export function buildTasksCsv(
 
     return '\uFEFF' + [header.map(escapeCell).join(';'), ...lines].join('\r\n')
 }
+

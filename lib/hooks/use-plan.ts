@@ -91,13 +91,20 @@ export function usePlan(): UsePlanResult {
     const { clinic, isLoading: authLoading } = useAuth()
     const clinicId = clinic?.id || null
 
+    const hasFreshMemoryCache = Boolean(
+        clinicId &&
+        _permissionsMemoryCache &&
+        _permissionsMemoryCache.clinicId === clinicId &&
+        Date.now() - _permissionsMemoryCache.timestamp < PERMISSIONS_STALE_TIME
+    )
     const [permissions, setPermissions] = useState<PermissionsMap>(() => {
         if (clinicId && _permissionsMemoryCache?.clinicId === clinicId) {
             return _permissionsMemoryCache.permissions
         }
         return {}
     })
-    const [isPermsLoading, setIsPermsLoading] = useState(false)
+    // Inicializar como true quando há clinicId sem cache quente, evitando flicker false -> true -> false (desmontava ChatLayout!)
+    const [isPermsLoading, setIsPermsLoading] = useState<boolean>(() => Boolean(clinicId && !hasFreshMemoryCache))
 
     const rawPlan = clinic?.plan_type || 'BASICO'
     const planType = migrateLegacyPlan(rawPlan)

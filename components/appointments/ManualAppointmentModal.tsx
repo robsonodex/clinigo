@@ -793,7 +793,14 @@ export function ManualAppointmentModal({
 
     return (
         <>
-            <Dialog open={open} onOpenChange={handleClose}>
+            <Dialog
+                open={open && !showSuccessModal}
+                onOpenChange={(isOpen) => {
+                    if (!isOpen && !showSuccessModal) {
+                        handleClose()
+                    }
+                }}
+            >
                 <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">

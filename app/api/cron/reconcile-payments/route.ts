@@ -16,9 +16,10 @@ import { addMonths, subDays } from 'date-fns'
 
 export const GET = withAxiom(async (req: AxiomRequest) => {
     try {
-        // Verify cron secret
+        // Verify cron secret (fail-closed: rejeita se CRON_SECRET não estiver configurado)
+        const cronSecret = process.env.CRON_SECRET
         const authHeader = req.headers.get('authorization')
-        if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+        if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 

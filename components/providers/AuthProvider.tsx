@@ -31,6 +31,7 @@ export interface ClinicData {
     trial_ends_at?: string
     council_label?: string
     professional_label?: string
+    theme?: Record<string, any> | null
 }
 
 export interface AuthContextType {
@@ -175,7 +176,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                             approval_status,
                             trial_ends_at,
                             council_label,
-                            professional_label
+                            professional_label,
+                            theme
                         )
                     `)
                     .eq('id', authUser.id)
@@ -315,7 +317,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                                     approval_status,
                                     trial_ends_at,
                                     council_label,
-                                    professional_label
+                                    professional_label,
+                                    theme
                                 `)
                                 .eq('id', impersonationClinicId)
                                 .maybeSingle()

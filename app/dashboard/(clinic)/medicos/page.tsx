@@ -32,6 +32,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -60,6 +61,7 @@ import {
     Loader2,
     Eye,
     ChevronRight,
+    MoreHorizontal,
 } from 'lucide-react'
 import { DoctorFormDialog } from '@/components/forms/doctor-form-dialog'
 import { type Doctor, api } from '@/lib/api-client'
@@ -133,6 +135,9 @@ export default function DoctorsPage() {
                 search: search || undefined,
                 is_accepting: statusFilter !== 'all' ? statusFilter : undefined,
             }),
+        enabled: Boolean(clinicId) || role === 'SUPER_ADMIN',
+        staleTime: 60_000,
+        placeholderData: (prev) => prev,
     })
 
     const doctors = response?.data || []
@@ -335,27 +340,25 @@ export default function DoctorsPage() {
                 </Select>
             </div>
 
-            {/* Tabela Enterprise com Ações Rápidas Visíveis (mesma lógica de /dashboard/pacientes) */}
-            <Card className="rounded-md border border-border shadow-xs overflow-hidden bg-card">
+            {/* Tabela Editorial — Enquadramento único sem rolagem horizontal no desktop */}
+            <Card className="rounded-xl border border-border shadow-none overflow-hidden bg-card">
                 <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                        <Table>
+                    <div className="overflow-x-auto lg:overflow-x-visible">
+                        <Table className="w-full">
                             <TableHeader className="bg-muted/40 border-b border-border">
                                 <TableRow className="hover:bg-transparent border-none">
-                                    <TableHead className="w-[40px] py-2.5 px-3">
+                                    <TableHead className="w-9 py-2.5 px-3">
                                         <Checkbox
                                             checked={doctors.length > 0 && selectedIds.length === doctors.length}
                                             onCheckedChange={toggleSelectAll}
                                             aria-label="Selecionar todos os profissionais"
                                         />
                                     </TableHead>
-                                    <TableHead className="py-2.5 px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Nome</TableHead>
-                                    <TableHead className="py-2.5 px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Especialidade</TableHead>
-                                    <TableHead className="py-2.5 px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Registro</TableHead>
-                                    <TableHead className="py-2.5 px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider hidden xl:table-cell">Valor Consulta</TableHead>
-                                    <TableHead className="py-2.5 px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Status</TableHead>
-                                    <TableHead className="py-2.5 px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider hidden 2xl:table-cell">Conexão</TableHead>
-                                    <TableHead className="py-2.5 px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider text-right">Ações Rápidas</TableHead>
+                                    <TableHead className="py-2.5 px-3 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Nome</TableHead>
+                                    <TableHead className="py-2.5 px-3 text-[11px] font-medium text-muted-foreground uppercase tracking-wider hidden md:table-cell">Especialidade e Registro</TableHead>
+                                    <TableHead className="py-2.5 px-3 text-[11px] font-medium text-muted-foreground uppercase tracking-wider hidden lg:table-cell whitespace-nowrap">Valor Sessão</TableHead>
+                                    <TableHead className="py-2.5 px-3 text-[11px] font-medium text-muted-foreground uppercase tracking-wider whitespace-nowrap">Status</TableHead>
+                                    <TableHead className="py-2.5 px-3 text-[11px] font-medium text-muted-foreground uppercase tracking-wider text-right whitespace-nowrap">Ações</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -363,26 +366,29 @@ export default function DoctorsPage() {
                                     Array.from({ length: 5 }).map((_, i) => (
                                         <TableRow key={i}>
                                             <TableCell className="py-3 px-3"><Skeleton className="h-4 w-4" /></TableCell>
-                                            <TableCell className="py-3 px-4">
-                                                <div className="flex items-center gap-3">
+                                            <TableCell className="py-3 px-3">
+                                                <div className="flex items-center gap-2.5">
                                                     <Skeleton className="h-8 w-8 rounded-md" />
                                                     <div className="space-y-1">
                                                         <Skeleton className="h-3.5 w-[140px]" />
-                                                        <Skeleton className="h-3 w-[90px]" />
+                                                        <Skeleton className="h-3 w-[95px]" />
                                                     </div>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-[80px]" /></TableCell>
-                                            <TableCell className="hidden lg:table-cell"><Skeleton className="h-4 w-[70px]" /></TableCell>
-                                            <TableCell className="hidden xl:table-cell"><Skeleton className="h-4 w-[70px]" /></TableCell>
-                                            <TableCell><Skeleton className="h-5 w-[60px]" /></TableCell>
-                                            <TableCell className="hidden 2xl:table-cell"><Skeleton className="h-4 w-[50px]" /></TableCell>
-                                            <TableCell className="text-right"><Skeleton className="h-8 w-[240px] ml-auto" /></TableCell>
+                                            <TableCell className="hidden md:table-cell py-3 px-3">
+                                                <div className="space-y-1">
+                                                    <Skeleton className="h-3.5 w-[120px]" />
+                                                    <Skeleton className="h-3 w-[80px]" />
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="hidden lg:table-cell py-3 px-3"><Skeleton className="h-4 w-[70px]" /></TableCell>
+                                            <TableCell className="py-3 px-3"><Skeleton className="h-5 w-[60px]" /></TableCell>
+                                            <TableCell className="py-3 px-3 text-right"><Skeleton className="h-8 w-[195px] ml-auto" /></TableCell>
                                         </TableRow>
                                     ))
                                 ) : doctors.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="h-32 text-center">
+                                        <TableCell colSpan={6} className="h-32 text-center">
                                             <div className="flex flex-col items-center gap-1.5">
                                                 <div className="w-10 h-10 rounded-md bg-muted/60 flex items-center justify-center">
                                                     <Users className="h-5 w-5 text-muted-foreground" />
@@ -395,6 +401,13 @@ export default function DoctorsPage() {
                                 ) : (
                                     doctors.map((doctor: Doctor) => {
                                         const name = doctor.user?.full_name || ''
+                                        const councilDisplay = (() => {
+                                            if (!doctor.crm) return null
+                                            const councilPrefix = (doctor as any).council_name ? `${(doctor as any).council_name} ` : ''
+                                            const hasPrefix = /^[a-zA-Z]{3,7}/.test(doctor.crm.trim())
+                                            const displayStr = hasPrefix ? doctor.crm : `${councilPrefix}${doctor.crm}`
+                                            return `${displayStr}${doctor.crm_state ? `/${doctor.crm_state}` : ''}`
+                                        })()
                                         return (
                                             <TableRow
                                                 key={doctor.id}
@@ -411,87 +424,73 @@ export default function DoctorsPage() {
                                                         aria-label={`Selecionar ${name}`}
                                                     />
                                                 </TableCell>
-                                                <TableCell className="py-2.5 px-4 font-normal">
-                                                    <div className="flex items-center gap-3">
+                                                <TableCell className="py-2.5 px-3 font-normal max-w-[240px]">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
                                                         <div className="relative shrink-0">
-                                                            <div className="w-8 h-8 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-xs font-medium group-hover:border-[#155E4B]/40 group-hover:bg-[#E6F2EE] group-hover:text-[#114D3E] transition-colors">
+                                                            <div className="w-8 h-8 rounded-md bg-muted text-foreground/80 border border-border flex items-center justify-center text-xs font-medium group-hover:border-primary/40 group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
                                                                 {getInitials(name)}
                                                             </div>
-                                                            {doctor.is_online && (
-                                                                <span className="absolute -bottom-0.5 -right-0.5 block h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-background" title="Online" />
-                                                            )}
+                                                            <span
+                                                                className={`absolute -bottom-0.5 -right-0.5 block h-2 w-2 rounded-full ring-2 ring-background ${doctor.is_online ? 'bg-emerald-500' : 'bg-muted-foreground/35'}`}
+                                                                title={doctor.is_online ? 'Online' : 'Offline'}
+                                                            />
                                                         </div>
                                                         <div className="flex flex-col min-w-0">
-                                                            <div className="flex items-center gap-1">
-                                                                <Link
-                                                                    href={`/dashboard/medicos/${doctor.id}`}
-                                                                    onClick={(e) => e.stopPropagation()}
-                                                                    className="font-semibold text-foreground text-xs sm:text-sm group-hover:text-[#155E4B] dark:group-hover:text-emerald-400 group-hover:underline underline-offset-2 transition-colors truncate"
-                                                                >
-                                                                    {doctor.user?.full_name}
-                                                                </Link>
-                                                                <ChevronRight className="w-3.5 h-3.5 text-[#155E4B] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-                                                            </div>
-                                                            <span className="text-[11px] text-muted-foreground truncate">
+                                                            <Link
+                                                                href={`/dashboard/medicos/${doctor.id}`}
+                                                                prefetch={false}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="font-medium text-foreground text-sm group-hover:text-primary transition-colors truncate"
+                                                                title={doctor.user?.full_name || ''}
+                                                            >
+                                                                {doctor.user?.full_name}
+                                                            </Link>
+                                                            <span className="text-xs text-muted-foreground truncate" title={doctor.user?.email || ''}>
                                                                 {doctor.user?.email}
                                                             </span>
                                                         </div>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="py-2.5 px-4 text-xs text-muted-foreground hidden md:table-cell">
-                                                    {doctor.specialty || '—'}
+                                                <TableCell className="py-2.5 px-3 hidden md:table-cell max-w-[220px]">
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className="text-xs font-medium text-foreground/90 truncate" title={doctor.specialty || ''}>
+                                                            {doctor.specialty || '—'}
+                                                        </span>
+                                                        {councilDisplay && (
+                                                            <span className="text-[11px] text-muted-foreground tabular-nums truncate">
+                                                                {councilDisplay}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                 </TableCell>
-                                                <TableCell className="py-2.5 px-4 hidden lg:table-cell">
-                                                    <code className="text-[11px] bg-muted/60 px-1.5 py-0.5 rounded-xs text-muted-foreground font-mono">
-                                                        {(() => {
-                                                            if (!doctor.crm) return '—'
-                                                            const councilPrefix = (doctor as any).council_name ? `${(doctor as any).council_name} ` : ''
-                                                            const hasPrefix = /^[a-zA-Z]{3,7}/.test(doctor.crm.trim())
-                                                            const displayStr = hasPrefix ? doctor.crm : `${councilPrefix}${doctor.crm}`
-                                                            return `${displayStr}${doctor.crm_state ? `/${doctor.crm_state}` : ''}`
-                                                        })()}
-                                                    </code>
-                                                </TableCell>
-                                                <TableCell className="py-2.5 px-4 text-xs font-medium text-foreground hidden xl:table-cell">
+                                                <TableCell className="py-2.5 px-3 text-xs font-medium text-foreground tabular-nums whitespace-nowrap hidden lg:table-cell">
                                                     {formatCurrency(doctor.consultation_price)}
                                                 </TableCell>
-                                                <TableCell className="py-2.5 px-4">
+                                                <TableCell className="py-2.5 px-3 whitespace-nowrap">
                                                     <Badge
                                                         variant={doctor.is_accepting_appointments ? 'outline' : 'secondary'}
                                                         className={doctor.is_accepting_appointments
-                                                            ? 'rounded-xs text-[10px] font-medium px-2 py-0.5 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300/60'
-                                                            : 'rounded-xs text-[10px] font-medium px-2 py-0.5'
+                                                            ? 'rounded-md text-[11px] font-medium px-2 py-0.5 bg-[#E6F2EE] text-[#114D3E] border-[#C4E1D7]'
+                                                            : 'rounded-md text-[11px] font-medium px-2 py-0.5'
                                                         }
                                                     >
                                                         {doctor.is_accepting_appointments ? 'Ativo' : 'Indisponível'}
                                                     </Badge>
                                                 </TableCell>
-                                                <TableCell className="py-2.5 px-4 hidden 2xl:table-cell">
-                                                    {doctor.is_online ? (
-                                                        <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-normal">
-                                                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                            <span>Online</span>
-                                                        </span>
-                                                    ) : (
-                                                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground font-normal">
-                                                            <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/40" />
-                                                            <span>Offline</span>
-                                                        </span>
-                                                    )}
-                                                </TableCell>
                                                 <TableCell
-                                                    className="py-2.5 px-4 text-right"
+                                                    className="py-2.5 px-3 text-right whitespace-nowrap"
                                                     onClick={(e) => e.stopPropagation()}
                                                 >
-                                                    <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                                                    <div className="inline-flex items-center justify-end gap-1.5">
                                                         <Button
                                                             type="button"
                                                             size="sm"
+                                                            variant="outline"
                                                             onClick={() => router.push(`/dashboard/medicos/${doctor.id}`)}
-                                                            className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md bg-[#E6F2EE] hover:bg-[#155E4B] text-[#114D3E] hover:text-white border border-[#C4E1D7] text-xs font-semibold gap-1.5 shadow-none transition-colors whitespace-nowrap"
+                                                            className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-border bg-card hover:bg-accent hover:text-accent-foreground hover:border-primary/30 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
                                                             title={`Abrir ficha e valores de ${name}`}
                                                         >
-                                                            <Eye className="w-3.5 h-3.5 shrink-0" />
+                                                            <Eye className="w-3.5 h-3.5 text-primary shrink-0" />
                                                             <span>Abrir Ficha</span>
                                                         </Button>
 
@@ -499,98 +498,92 @@ export default function DoctorsPage() {
                                                             type="button"
                                                             variant="outline"
                                                             size="sm"
-                                                            onClick={() => router.push(`/dashboard/medicos/${doctor.id}?tab=contratos-termos`)}
-                                                            className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
-                                                            title="Contratos e Termos do profissional"
-                                                        >
-                                                            <ShieldCheck className="w-3.5 h-3.5 text-[#155E4B] shrink-0" />
-                                                            <span className="hidden sm:inline">Contratos</span>
-                                                        </Button>
-
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={() => router.push(`/dashboard/medicos/${doctor.id}`)}
-                                                            className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
-                                                            title="Configurar valores e repasses por paciente"
-                                                        >
-                                                            <DollarSign className="w-3.5 h-3.5 shrink-0" />
-                                                            <span className="hidden sm:inline">Valores</span>
-                                                        </Button>
-
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
                                                             onClick={() => router.push(`/dashboard/horarios?doctor_id=${doctor.id}`)}
-                                                            className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
+                                                            className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-border bg-card hover:bg-muted text-foreground text-xs font-medium gap-1.5 shadow-none whitespace-nowrap hidden sm:inline-flex"
                                                             title="Gerenciar grade de horários"
                                                         >
-                                                            <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                                            <span className="hidden sm:inline">Horários</span>
+                                                            <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                                            <span>Horários</span>
                                                         </Button>
 
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={() => handleEdit(doctor)}
-                                                            className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
-                                                            title={`Editar cadastro de ${name}`}
-                                                        >
-                                                            <Pencil className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                                            <span className="hidden sm:inline">Editar</span>
-                                                        </Button>
-
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            disabled={updateStatusMutation.isPending}
-                                                            onClick={() =>
-                                                                updateStatusMutation.mutate({
-                                                                    id: doctor.id,
-                                                                    is_accepting_appointments: !doctor.is_accepting_appointments,
-                                                                })
-                                                            }
-                                                            className={
-                                                                doctor.is_accepting_appointments
-                                                                    ? 'h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap'
-                                                                    : 'h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap'
-                                                            }
-                                                            title={
-                                                                doctor.is_accepting_appointments
-                                                                    ? 'Indisponibilizar para novos agendamentos'
-                                                                    : 'Tornar disponível para agendamentos'
-                                                            }
-                                                        >
-                                                            {doctor.is_accepting_appointments ? (
-                                                                <>
-                                                                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                                                                    <span className="hidden xl:inline">Indisponibilizar</span>
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                                                                    <span className="hidden xl:inline">Ativar</span>
-                                                                </>
-                                                            )}
-                                                        </Button>
-
-                                                        {isAdmin && (
-                                                            <Button
-                                                                type="button"
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() => setDoctorToDelete(doctor)}
-                                                                className="h-8 min-h-[36px] sm:min-h-[32px] px-2 rounded-md border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-medium gap-1 shadow-none whitespace-nowrap"
-                                                                title={`Excluir ${name}`}
-                                                                aria-label={`Excluir ${name}`}
-                                                            >
-                                                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                                                            </Button>
-                                                        )}
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className="h-8 w-8 min-h-[36px] sm:min-h-[32px] p-0 rounded-md border border-border hover:bg-muted shrink-0"
+                                                                    title="Mais ações"
+                                                                    aria-label={`Mais ações para ${name}`}
+                                                                >
+                                                                    <MoreHorizontal className="w-4 h-4 text-muted-foreground" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end" className="w-52 rounded-lg p-1.5 border-border shadow-md">
+                                                                <DropdownMenuItem
+                                                                    onClick={() => router.push(`/dashboard/horarios?doctor_id=${doctor.id}`)}
+                                                                    className="rounded-md py-1.5 text-xs cursor-pointer sm:hidden"
+                                                                >
+                                                                    <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
+                                                                    Grade de Horários
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    onClick={() => handleEdit(doctor)}
+                                                                    className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                >
+                                                                    <Pencil className="w-4 h-4 mr-2 text-muted-foreground" />
+                                                                    Editar Cadastro
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    onClick={() => router.push(`/dashboard/medicos/${doctor.id}`)}
+                                                                    className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                >
+                                                                    <DollarSign className="w-4 h-4 mr-2 text-muted-foreground" />
+                                                                    Valores e Repasses
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    onClick={() => router.push(`/dashboard/medicos/${doctor.id}?tab=contratos-termos`)}
+                                                                    className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                >
+                                                                    <ShieldCheck className="w-4 h-4 mr-2 text-primary" />
+                                                                    Contratos e Termos
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    disabled={updateStatusMutation.isPending}
+                                                                    onClick={() =>
+                                                                        updateStatusMutation.mutate({
+                                                                            id: doctor.id,
+                                                                            is_accepting_appointments: !doctor.is_accepting_appointments,
+                                                                        })
+                                                                    }
+                                                                    className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                >
+                                                                    {doctor.is_accepting_appointments ? (
+                                                                        <>
+                                                                            <ShieldAlert className="w-4 h-4 mr-2 text-amber-700" />
+                                                                            Indisponibilizar
+                                                                        </>
+                                                                    ) : (
+                                                                        <>
+                                                                            <ShieldCheck className="w-4 h-4 mr-2 text-primary" />
+                                                                            Ativar Agenda
+                                                                        </>
+                                                                    )}
+                                                                </DropdownMenuItem>
+                                                                {isAdmin && (
+                                                                    <>
+                                                                        <DropdownMenuSeparator className="my-1" />
+                                                                        <DropdownMenuItem
+                                                                            onClick={() => setDoctorToDelete(doctor)}
+                                                                            className="rounded-md py-1.5 text-xs cursor-pointer text-destructive focus:text-destructive"
+                                                                        >
+                                                                            <Trash2 className="w-4 h-4 mr-2" />
+                                                                            Excluir {profLabel.singular}
+                                                                        </DropdownMenuItem>
+                                                                    </>
+                                                                )}
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
                                                     </div>
                                                 </TableCell>
                                             </TableRow>

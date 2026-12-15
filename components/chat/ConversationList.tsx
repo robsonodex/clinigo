@@ -1,12 +1,16 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { MessageCircle, Plus, Search, Users, Headphones, Building2 } from 'lucide-react'
+import { MessageSquare, Plus, Search, Users, Headphones, Building2, X, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { format, isToday, isYesterday } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import type { ChatConversation } from './ChatLayout'
 import { createClient } from '@/lib/supabase/client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 
 interface ConversationListProps {
     conversations: ChatConversation[]
@@ -17,25 +21,44 @@ interface ConversationListProps {
     isSuperAdmin?: boolean
     currentUserId: string
     onlineUsers?: Set<string>
+    externalOpenNewChatSignal?: number
+}
+
+const ROLE_LABELS: Record<string, string> = {
+    CLINIC_ADMIN: 'Administrador',
+    DOCTOR: 'Profissional',
+    RECEPTIONIST: 'Recepção',
+    STAFF: 'Equipe',
+    SUPER_ADMIN: 'Suporte',
+}
+
+function formatRoleLabel(role?: string | null): string {
+    if (!role) return 'Equipe'
+    return ROLE_LABELS[role.toUpperCase()] || role.replace(/_/g, ' ').toLowerCase()
+}
+
+function getInitials(name: string): string {
+    const cleaned = name
+        .replace(/^Chat com\s+/i, '')
+        .replace(/^(Dra?\.?|Prof\.?)\s+/i, '')
+        .trim()
+    const parts = cleaned.split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return 'CH'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
 function formatMessageTime(dateStr: string): string {
+    if (!dateStr) return ''
     const date = new Date(dateStr)
+    if (Number.isNaN(date.getTime())) return ''
     if (isToday(date)) return format(date, 'HH:mm')
     if (isYesterday(date)) return 'Ontem'
     return format(date, 'dd/MM', { locale: ptBR })
 }
 
-function getConversationIcon(type: string) {
-    switch (type) {
-        case 'support': return Headphones
-        case 'admin_to_clinic': return Building2
-        default: return Users
-    }
-}
-
 function getConversationTitle(conv: ChatConversation, currentUserId: string): string {
-    if (conv.title) return conv.title
+    if (conv.title) return conv.title.replace(/^Chat com\s+/i, '').trim() || conv.title
     if (conv.type === 'support') return 'Suporte CliniGo'
     const others = conv.participants
         .filter(p => p.user_id !== currentUserId)
@@ -52,13 +75,14 @@ export function ConversationList({
     isSuperAdmin = false,
     currentUserId,
     onlineUsers = new Set(),
+    externalOpenNewChatSignal = 0,
 }: ConversationListProps) {
     const [search, setSearch] = useState('')
     const [showNewChat, setShowNewChat] = useState(false)
     const [clinicUsers, setClinicUsers] = useState<Array<{ id: string; full_name: string; role: string }>>([])
     const [clinics, setClinics] = useState<Array<{ id: string; name: string }>>([])
     const [loadingUsers, setLoadingUsers] = useState(false)
-    
+
     // Group creation state
     const [showNewGroupModal, setShowNewGroupModal] = useState(false)
     const [groupName, setGroupName] = useState('')
@@ -66,9 +90,11 @@ export function ConversationList({
     const [selectedGroupUsers, setSelectedGroupUsers] = useState<Set<string>>(new Set())
 
     const filtered = conversations.filter(c => {
-        if (!search) return true
+        if (!search.trim()) return true
         const title = getConversationTitle(c, currentUserId).toLowerCase()
-        return title.includes(search.toLowerCase())
+        const preview = (c.last_message_preview || '').toLowerCase()
+        const q = search.trim().toLowerCase()
+        return title.includes(q) || preview.includes(q)
     })
 
     const loadClinicUsers = async () => {
@@ -92,7 +118,6 @@ export function ConversationList({
                 setClinicUsers(users || [])
             }
 
-            // If super admin, load clinics
             if (isSuperAdmin) {
                 const { data: allClinics } = await supabase
                     .from('clinics')
@@ -109,22 +134,34 @@ export function ConversationList({
         }
     }
 
+    useEffect(() => {
+        if (externalOpenNewChatSignal > 0) {
+            setShowNewChat(true)
+            loadClinicUsers()
+        }
+    }, [externalOpenNewChatSignal])
+
+    const handleToggleNewChat = () => {
+        const next = !showNewChat
+        setShowNewChat(next)
+        if (next) loadClinicUsers()
+    }
+
     const handleNewInternal = (userId: string, userName: string) => {
-        // Check if conversation already exists with this user
         const existing = conversations.find(c =>
             c.type === 'internal' &&
+            c.participants.length <= 2 &&
             c.participants.some(p => p.user_id === userId)
         )
         if (existing) {
             onSelect(existing.id)
         } else {
-            onNewConversation('internal', [userId], `Chat com ${userName}`)
+            onNewConversation('internal', [userId], userName)
         }
         setShowNewChat(false)
     }
 
     const handleNewSupport = () => {
-        // Check if support conversation already exists
         const existing = conversations.find(c => c.type === 'support')
         if (existing) {
             onSelect(existing.id)
@@ -136,7 +173,7 @@ export function ConversationList({
 
     const handleCreateGroup = () => {
         if (selectedGroupUsers.size === 0) return
-        onNewConversation('internal', Array.from(selectedGroupUsers), groupName || 'Novo Grupo')
+        onNewConversation('internal', Array.from(selectedGroupUsers), groupName.trim() || 'Novo Grupo')
         setShowNewGroupModal(false)
         setShowNewChat(false)
         setSelectedGroupUsers(new Set())
@@ -145,7 +182,6 @@ export function ConversationList({
     }
 
     const handleAdminToClinic = async (clinicId: string, clinicName: string) => {
-        // Get clinic admin users
         const supabase = createClient()
         const { data: clinicAdmins } = await supabase
             .from('users')
@@ -156,230 +192,250 @@ export function ConversationList({
 
         const participantIds = clinicAdmins?.map(u => u.id) || []
 
-        // Check if conversation already exists
         const existing = conversations.find(c =>
             c.type === 'admin_to_clinic' && c.clinic_id === clinicId
         )
         if (existing) {
             onSelect(existing.id)
         } else {
-            onNewConversation('admin_to_clinic', participantIds, `Chat com ${clinicName}`, clinicId)
+            onNewConversation('admin_to_clinic', participantIds, clinicName, clinicId)
         }
         setShowNewChat(false)
     }
 
+    const filteredGroupUsers = clinicUsers.filter(user =>
+        user.full_name.toLowerCase().includes(groupSearch.toLowerCase())
+    )
+
     return (
         <>
-            {/* Header */}
-            <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-800/80 bg-white/40 dark:bg-slate-900/40 backdrop-blur-md sticky top-0 z-10">
-                <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5">
-                        <MessageCircle className="w-5.5 h-5.5 text-emerald-600 dark:text-emerald-500 animate-pulse" />
-                        Chat Interno
-                    </h2>
-                    <button
-                        onClick={() => {
-                            setShowNewChat(!showNewChat)
-                            if (!showNewChat) loadClinicUsers()
-                        }}
+            {/* Barra superior da lista (sem título duplicado) */}
+            <div className="p-3 border-b border-border bg-card space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                        Conversas
+                    </span>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant={showNewChat ? 'outline' : 'default'}
+                        onClick={handleToggleNewChat}
                         className={cn(
-                            "w-11 h-11 flex items-center justify-center rounded-md transition-all duration-300 shadow-md active:scale-95 cursor-pointer",
-                            showNewChat 
-                                ? "bg-slate-200 text-slate-700 hover:bg-slate-350 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 shadow-slate-200/20" 
-                                : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 shadow-emerald-500/10"
+                            'h-8 px-2.5 text-xs font-medium rounded-md gap-1 shadow-none',
+                            !showNewChat && 'bg-primary hover:bg-primary/90 text-primary-foreground'
                         )}
-                        title="Nova conversa"
                     >
-                        <Plus className={cn("w-5 h-5 transition-transform duration-300", showNewChat && "rotate-45")} />
-                    </button>
+                        {showNewChat ? (
+                            <>
+                                <X className="w-3.5 h-3.5" />
+                                Fechar
+                            </>
+                        ) : (
+                            <>
+                                <Plus className="w-3.5 h-3.5" />
+                                Nova
+                            </>
+                        )}
+                    </Button>
                 </div>
 
-                {/* Search */}
+                {/* Busca */}
                 <div className="relative">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-                    <input
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                    <Input
                         type="text"
                         placeholder="Buscar conversa..."
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 dark:bg-slate-950/60 border border-slate-200/50 dark:border-slate-850 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 dark:focus:border-emerald-500/80 transition-all text-slate-850 dark:text-slate-100 placeholder:text-slate-400"
+                        className="h-9 pl-8 pr-3 text-xs rounded-md bg-background border-border"
                     />
                 </div>
             </div>
 
-            {/* New Chat Panel */}
+            {/* Painel de Nova Conversa */}
             {showNewChat && (
-                <div className="border-b border-slate-150 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-950/30 p-4 space-y-3 max-h-64 overflow-y-auto animate-in slide-in-from-top duration-300">
-                    <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Nova Conversa</p>
+                <div className="border-b border-border bg-muted/30 p-3 space-y-2 max-h-72 overflow-y-auto shrink-0">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-1">
+                        Iniciar conversa
+                    </p>
 
-                    {/* Support button (for non-super-admins) */}
                     {!isSuperAdmin && (
                         <button
+                            type="button"
                             onClick={handleNewSupport}
-                            className="w-full flex items-center gap-3 px-3.5 py-3 rounded-md bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/10 hover:border-emerald-500/20 active:scale-[0.99] transition-all text-left shadow-sm shadow-slate-100/40 dark:shadow-none"
+                            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md bg-card border border-border hover:bg-muted/50 transition-colors text-left"
                         >
-                            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                                <Headphones className="w-5 h-5" />
+                            <div className="w-8 h-8 rounded-md bg-muted border border-border text-foreground/80 flex items-center justify-center shrink-0">
+                                <Headphones className="w-4 h-4" />
                             </div>
-                            <div>
-                                <p className="text-sm font-semibold text-slate-850 dark:text-slate-100">Falar com Suporte</p>
-                                <p className="text-xs text-slate-400 dark:text-slate-500">Contato com a equipe CliniGo</p>
+                            <div className="min-w-0">
+                                <p className="text-xs font-medium text-foreground truncate">Suporte CliniGo</p>
+                                <p className="text-[11px] text-muted-foreground truncate">Atendimento técnico</p>
                             </div>
                         </button>
                     )}
 
-                    {/* New Group Button */}
                     {!isSuperAdmin && clinicUsers.length > 0 && (
                         <button
+                            type="button"
                             onClick={() => setShowNewGroupModal(true)}
-                            className="w-full flex items-center gap-3 px-3.5 py-3 rounded-md bg-white dark:bg-slate-900 border border-slate-200/40 dark:border-slate-800 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/10 hover:border-emerald-500/20 active:scale-[0.99] transition-all text-left shadow-sm shadow-slate-100/40 dark:shadow-none"
+                            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md bg-card border border-border hover:bg-muted/50 transition-colors text-left"
                         >
-                            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-450 flex items-center justify-center shrink-0">
-                                <Users className="w-5 h-5" />
+                            <div className="w-8 h-8 rounded-md bg-muted border border-border text-foreground/80 flex items-center justify-center shrink-0">
+                                <Users className="w-4 h-4" />
                             </div>
-                            <div>
-                                <p className="text-sm font-semibold text-slate-850 dark:text-slate-100">Criar Grupo</p>
-                                <p className="text-xs text-slate-400 dark:text-slate-500">Conversa com múltiplos membros</p>
+                            <div className="min-w-0">
+                                <p className="text-xs font-medium text-foreground truncate">Criar grupo</p>
+                                <p className="text-[11px] text-muted-foreground truncate">Conversa com vários membros</p>
                             </div>
                         </button>
                     )}
 
-                    {/* Clinic users for internal chat */}
                     {clinicUsers.length > 0 && (
-                        <>
-                            <p className="text-[10px] font-bold text-slate-450 dark:text-slate-500 uppercase tracking-widest mt-3 mb-1">Membros da Clínica</p>
-                            <div className="space-y-1.5">
-                                {clinicUsers.map(u => (
-                                    <button
-                                        key={u.id}
-                                        onClick={() => handleNewInternal(u.id, u.full_name)}
-                                        className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200/30 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 active:scale-[0.99] transition-all text-left shadow-sm shadow-slate-100/30 dark:shadow-none"
-                                    >
-                                        <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-500 flex items-center justify-center text-white text-xs font-bold shadow-md shadow-emerald-500/10 uppercase">
-                                            {u.full_name.charAt(0)}
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{u.full_name}</p>
-                                            <p className="text-xs text-slate-400 dark:text-slate-500 capitalize">
-                                                {(u.role || '').replace('_', ' ').toLowerCase()}
-                                            </p>
-                                        </div>
-                                    </button>
-                                ))}
-                            </div>
-                        </>
+                        <div className="pt-1 space-y-1">
+                            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-1">
+                                Equipe da clínica
+                            </p>
+                            {clinicUsers.map(u => (
+                                <button
+                                    key={u.id}
+                                    type="button"
+                                    onClick={() => handleNewInternal(u.id, u.full_name)}
+                                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md bg-card border border-border/70 hover:bg-muted/50 transition-colors text-left"
+                                >
+                                    <div className="w-8 h-8 rounded-md bg-muted border border-border text-foreground/80 flex items-center justify-center text-xs font-medium shrink-0">
+                                        {getInitials(u.full_name)}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-xs font-medium text-foreground truncate">{u.full_name}</p>
+                                        <p className="text-[11px] text-muted-foreground truncate">
+                                            {formatRoleLabel(u.role)}
+                                        </p>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
                     )}
 
-                    {/* Super admin: choose clinic */}
                     {isSuperAdmin && clinics.length > 0 && (
-                        <>
-                            <p className="text-[10px] font-bold text-slate-450 dark:text-slate-500 uppercase tracking-widest mt-3 mb-1">Enviar para Clínica</p>
-                            <div className="space-y-1.5">
-                                {clinics.map(c => (
-                                    <button
-                                        key={c.id}
-                                        onClick={() => handleAdminToClinic(c.id, c.name)}
-                                        className="w-full flex items-center gap-3 px-3.5 py-3 rounded-md bg-white dark:bg-slate-900 border border-slate-200/30 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-850 active:scale-[0.99] transition-all text-left shadow-sm shadow-slate-100/30 dark:shadow-none"
-                                    >
-                                        <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                                            <Building2 className="w-5 h-5" />
-                                        </div>
-                                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{c.name}</p>
-                                    </button>
-                                ))}
-                            </div>
-                        </>
+                        <div className="pt-1 space-y-1">
+                            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-1">
+                                Clínicas
+                            </p>
+                            {clinics.map(c => (
+                                <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => handleAdminToClinic(c.id, c.name)}
+                                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md bg-card border border-border/70 hover:bg-muted/50 transition-colors text-left"
+                                >
+                                    <div className="w-8 h-8 rounded-md bg-muted border border-border text-foreground/80 flex items-center justify-center shrink-0">
+                                        <Building2 className="w-4 h-4" />
+                                    </div>
+                                    <p className="text-xs font-medium text-foreground truncate">{c.name}</p>
+                                </button>
+                            ))}
+                        </div>
                     )}
 
                     {loadingUsers && (
-                        <div className="flex items-center justify-center py-4">
-                            <span className="w-5 h-5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+                        <div className="flex items-center justify-center py-3">
+                            <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
                         </div>
                     )}
                 </div>
             )}
 
-            {/* Conversations */}
-            <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-800">
+            {/* Lista de conversas */}
+            <div className="flex-1 overflow-y-auto divide-y divide-border/60">
                 {isLoading ? (
-                    <div className="p-4 space-y-4">
+                    <div className="p-3 space-y-2">
                         {[1, 2, 3].map(i => (
-                            <div key={i} className="animate-pulse flex items-center gap-3.5 p-3.5 rounded-xl border border-slate-100 dark:border-slate-800/40">
-                                <div className="w-11 h-11 rounded-full bg-slate-200 dark:bg-slate-800 shrink-0" />
-                                <div className="flex-1 space-y-2.5">
-                                    <div className="h-3.5 bg-slate-200 dark:bg-slate-800 rounded w-2/3" />
-                                    <div className="h-2.5 bg-slate-100 dark:bg-slate-900/60 rounded w-full" />
+                            <div key={i} className="animate-pulse flex items-center gap-2.5 p-2 rounded-md">
+                                <div className="w-9 h-9 rounded-md bg-muted shrink-0" />
+                                <div className="flex-1 space-y-1.5 min-w-0">
+                                    <div className="h-3.5 bg-muted rounded w-2/3" />
+                                    <div className="h-3 bg-muted/70 rounded w-full" />
                                 </div>
                             </div>
                         ))}
                     </div>
                 ) : filtered.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-slate-400 dark:text-slate-500 p-6">
-                        <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800/50 flex items-center justify-center mb-3">
-                            <MessageCircle className="w-6 h-6 text-slate-400 opacity-60" />
+                    <div className="flex flex-col items-center justify-center h-full text-center p-6">
+                        <div className="w-10 h-10 rounded-lg bg-muted border border-border flex items-center justify-center mb-2.5 text-muted-foreground">
+                            <MessageSquare className="w-4 h-4" />
                         </div>
-                        <p className="text-sm font-medium">Nenhuma conversa encontrada</p>
-                        <p className="text-xs text-slate-400/80 dark:text-slate-500/80 mt-1">Clique em + para iniciar um chat</p>
+                        <p className="text-xs font-medium text-foreground">Nenhuma conversa encontrada</p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                            Clique em Nova para iniciar um atendimento interno.
+                        </p>
                     </div>
                 ) : (
                     filtered.map(conv => {
-                        const Icon = getConversationIcon(conv.type)
                         const title = getConversationTitle(conv, currentUserId)
                         const isSelected = conv.id === selectedId
+                        const isOtherOnline = conv.participants.some(
+                            p => p.user_id !== currentUserId && onlineUsers.has(p.user_id)
+                        )
+                        const isGroup = conv.participants.length > 2
 
                         return (
                             <button
                                 key={conv.id}
+                                type="button"
                                 onClick={() => onSelect(conv.id)}
                                 className={cn(
-                                    "w-full flex items-center gap-3.5 px-4.5 py-4 text-left transition-all border-b border-slate-100/50 dark:border-slate-800/40 relative active:bg-slate-100/50 dark:active:bg-slate-800/40",
-                                    isSelected 
-                                        ? "bg-emerald-500/10 dark:bg-emerald-500/10 border-l-4 border-emerald-500 shadow-inner" 
-                                        : "hover:bg-slate-50/50 dark:hover:bg-slate-800/30"
+                                    'w-full flex items-center gap-3 px-3.5 py-3 text-left transition-colors relative',
+                                    isSelected
+                                        ? 'bg-accent/60 border-l-2 border-l-primary'
+                                        : 'hover:bg-muted/40 border-l-2 border-l-transparent'
                                 )}
                             >
                                 <div className="relative shrink-0">
-                                    <div className={cn(
-                                        "w-11 h-11 rounded-full flex items-center justify-center shadow-inner",
-                                        conv.type === 'support' ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/10" :
-                                        conv.type === 'admin_to_clinic' ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-450 border border-emerald-500/10" :
-                                        "bg-emerald-500/10 text-emerald-600 dark:text-emerald-450 border border-emerald-500/10"
-                                    )}>
-                                        <Icon className="w-5.5 h-5.5" />
+                                    <div className="w-9 h-9 rounded-md bg-muted border border-border text-foreground/80 flex items-center justify-center text-xs font-medium">
+                                        {conv.type === 'support' ? (
+                                            <Headphones className="w-4 h-4 text-muted-foreground" />
+                                        ) : conv.type === 'admin_to_clinic' ? (
+                                            <Building2 className="w-4 h-4 text-muted-foreground" />
+                                        ) : isGroup ? (
+                                            <Users className="w-4 h-4 text-muted-foreground" />
+                                        ) : (
+                                            getInitials(title)
+                                        )}
                                     </div>
-                                    
-                                    {/* Indicador de presença online com halo pulsante */}
-                                    {conv.participants.some(p => p.user_id !== currentUserId && onlineUsers.has(p.user_id)) && (
-                                        <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white dark:border-slate-900 shadow-sm flex items-center justify-center">
-                                            <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping duration-1000 opacity-75" />
-                                        </span>
+                                    {isOtherOnline && (
+                                        <span
+                                            className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 rounded-full ring-2 ring-card"
+                                            title="Online"
+                                        />
                                     )}
                                 </div>
+
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-baseline justify-between gap-2">
                                         <p className={cn(
-                                            "text-sm truncate",
-                                            conv.unread_count > 0 
-                                                ? "font-bold text-slate-900 dark:text-slate-100" 
-                                                : "font-semibold text-slate-700 dark:text-slate-350"
+                                            'text-sm truncate',
+                                            conv.unread_count > 0
+                                                ? 'font-semibold text-foreground'
+                                                : 'font-medium text-foreground/90'
                                         )}>
                                             {title}
                                         </p>
-                                        <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0 ml-2">
+                                        <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
                                             {formatMessageTime(conv.last_message_at)}
                                         </span>
                                     </div>
-                                    <div className="flex items-center justify-between mt-1">
+                                    <div className="flex items-center justify-between gap-2 mt-0.5">
                                         <p className={cn(
-                                            "text-xs truncate max-w-[85%]",
-                                            conv.unread_count > 0 
-                                                ? "text-slate-800 dark:text-slate-200 font-bold" 
-                                                : "text-slate-450 dark:text-slate-500"
+                                            'text-xs truncate',
+                                            conv.unread_count > 0
+                                                ? 'text-foreground font-medium'
+                                                : 'text-muted-foreground'
                                         )}>
                                             {conv.last_message_preview || 'Nova conversa'}
                                         </p>
                                         {conv.unread_count > 0 && (
-                                            <span className="shrink-0 ml-2 inline-flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-bold bg-emerald-600 text-white rounded-full shadow-md shadow-emerald-500/20 animate-bounce">
+                                            <span className="shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-semibold bg-primary text-primary-foreground rounded-full tabular-nums">
                                                 {conv.unread_count > 9 ? '9+' : conv.unread_count}
                                             </span>
                                         )}
@@ -391,92 +447,93 @@ export function ConversationList({
                 )}
             </div>
 
-            {/* New Group Modal */}
-            {showNewGroupModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-                    <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/50 dark:border-slate-800/80 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
-                        <div className="px-5 py-4.5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/20">
-                            <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">Novo Grupo</h3>
-                            <button 
-                                onClick={() => setShowNewGroupModal(false)} 
-                                className="w-8 h-8 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-105 dark:hover:bg-slate-800 active:scale-90 transition-all cursor-pointer"
-                            >
-                                <Plus className="w-5 h-5 rotate-45" />
-                            </button>
+            {/* Modal de Novo Grupo */}
+            <Dialog open={showNewGroupModal} onOpenChange={setShowNewGroupModal}>
+                <DialogContent className="max-w-md w-[95vw] sm:w-full">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-semibold">Novo Grupo</DialogTitle>
+                        <DialogDescription className="text-xs">
+                            Crie um canal interno com vários membros da clínica.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-4 py-2">
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">Nome do grupo</Label>
+                            <Input
+                                type="text"
+                                value={groupName}
+                                onChange={(e) => setGroupName(e.target.value)}
+                                placeholder="Ex: Equipe Recepção"
+                                className="h-9 rounded-md text-sm"
+                            />
                         </div>
-                        <div className="p-5 space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-550 dark:text-slate-400 uppercase tracking-wider mb-1.5">Nome do Grupo</label>
-                                <input
+
+                        <div className="space-y-1.5">
+                            <Label className="text-xs font-medium text-muted-foreground">Participantes</Label>
+                            <div className="relative">
+                                <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                                <Input
                                     type="text"
-                                    value={groupName}
-                                    onChange={(e) => setGroupName(e.target.value)}
-                                    placeholder="Ex: Equipe Recepção"
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950/50 border border-slate-250 dark:border-slate-800 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                                    value={groupSearch}
+                                    onChange={(e) => setGroupSearch(e.target.value)}
+                                    placeholder="Buscar por nome..."
+                                    className="h-9 pl-8 rounded-md text-xs"
                                 />
                             </div>
-                            <div>
-                                <label className="block text-xs font-bold text-slate-550 dark:text-slate-400 uppercase tracking-wider mb-2">Selecione os Participantes</label>
-                                <div className="relative mb-2.5">
-                                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-                                    <input
-                                        type="text"
-                                        value={groupSearch}
-                                        onChange={(e) => setGroupSearch(e.target.value)}
-                                        placeholder="Buscar por nome..."
-                                        className="w-full pl-10 pr-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-950/50 border border-slate-250 dark:border-slate-800 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                                    />
-                                </div>
-                                <div className="max-h-48 overflow-y-auto space-y-1.5 border border-slate-200 dark:border-slate-800 rounded-xl p-2 bg-slate-50/30 dark:bg-slate-950/10">
-                                    {clinicUsers.length === 0 ? (
-                                        <p className="text-sm text-slate-400 text-center py-6">Nenhum usuário disponível.</p>
-                                    ) : (
-                                        clinicUsers
-                                            .filter(user => user.full_name.toLowerCase().includes(groupSearch.toLowerCase()))
-                                            .map(user => (
-                                                <label key={user.id} className="flex items-center gap-3 p-2.5 hover:bg-emerald-500/10 dark:hover:bg-emerald-500/5 rounded-xl cursor-pointer transition-colors active:scale-[0.99]">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={selectedGroupUsers.has(user.id)}
-                                                        onChange={(e) => {
-                                                            const next = new Set(selectedGroupUsers)
-                                                            if (e.target.checked) next.add(user.id)
-                                                            else next.delete(user.id)
-                                                            setSelectedGroupUsers(next)
-                                                        }}
-                                                        className="w-4.5 h-4.5 text-emerald-600 focus:ring-emerald-500/30 dark:bg-slate-900 border-slate-300 dark:border-slate-700 rounded"
-                                                    />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{user.full_name}</p>
-                                                        <p className="text-xs text-slate-400 dark:text-slate-500 capitalize">{(user.role || '').replace('_', ' ').toLowerCase()}</p>
-                                                    </div>
-                                                </label>
-                                            ))
-                                    )}
-                                    {clinicUsers.length > 0 && clinicUsers.filter(user => user.full_name.toLowerCase().includes(groupSearch.toLowerCase())).length === 0 && (
-                                        <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-6">Nenhum usuário encontrado.</p>
-                                    )}
-                                </div>
+                            <div className="max-h-48 overflow-y-auto divide-y divide-border/60 border border-border rounded-md bg-card mt-2">
+                                {filteredGroupUsers.length === 0 ? (
+                                    <p className="text-xs text-muted-foreground text-center py-6">
+                                        Nenhum usuário encontrado.
+                                    </p>
+                                ) : (
+                                    filteredGroupUsers.map(user => (
+                                        <label
+                                            key={user.id}
+                                            className="flex items-center gap-2.5 px-3 py-2.5 hover:bg-muted/40 cursor-pointer transition-colors"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedGroupUsers.has(user.id)}
+                                                onChange={(e) => {
+                                                    const next = new Set(selectedGroupUsers)
+                                                    if (e.target.checked) next.add(user.id)
+                                                    else next.delete(user.id)
+                                                    setSelectedGroupUsers(next)
+                                                }}
+                                                className="h-4 w-4 rounded border-input accent-primary"
+                                            />
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-medium text-foreground truncate">{user.full_name}</p>
+                                                <p className="text-[11px] text-muted-foreground">{formatRoleLabel(user.role)}</p>
+                                            </div>
+                                        </label>
+                                    ))
+                                )}
                             </div>
                         </div>
-                        <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 flex justify-end gap-3">
-                            <button
-                                onClick={() => setShowNewGroupModal(false)}
-                                className="px-4.5 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-750 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-md transition-all duration-200 active:scale-95 min-h-[44px]"
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                onClick={handleCreateGroup}
-                                disabled={selectedGroupUsers.size === 0}
-                                className="px-4.5 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-650 rounded-md disabled:opacity-40 transition-all duration-200 active:scale-95 min-h-[44px] shadow-md shadow-emerald-650/10"
-                            >
-                                Criar Grupo
-                            </button>
-                        </div>
                     </div>
-                </div>
-            )}
+
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowNewGroupModal(false)}
+                            className="h-9 rounded-md text-xs"
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleCreateGroup}
+                            disabled={selectedGroupUsers.size === 0}
+                            className="h-9 rounded-md text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
+                        >
+                            Criar Grupo
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     )
 }

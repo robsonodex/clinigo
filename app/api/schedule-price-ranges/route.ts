@@ -25,6 +25,9 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .single()
 
         if (!profile) return NextResponse.json({ error: 'Perfil não encontrado' }, { status: 404 })
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes((profile as any).role)) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+        }
 
         let query = (supabase as any)
             .from('schedule_price_ranges')
@@ -60,6 +63,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             .single()
 
         if (!profile) return NextResponse.json({ error: 'Perfil não encontrado' }, { status: 404 })
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes((profile as any).role)) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+        }
 
         const body = await request.json()
         const { schedule_id, doctor_id, start_time, end_time, price, label } = body
@@ -102,10 +108,29 @@ export const DELETE = withAxiom(async (request: AxiomRequest) => {
         const id = searchParams.get('id')
         if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
 
-        const { error } = await (supabase as any)
+        const { data: profile } = await supabase
+            .from('users')
+            .select('clinic_id, role')
+            .eq('id', user.id)
+            .single()
+
+        if (!profile || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL'].includes((profile as any).role)) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+        }
+
+        let deleteQuery = (supabase as any)
             .from('schedule_price_ranges')
             .delete()
             .eq('id', id)
+
+        if ((profile as any).role !== 'SUPER_ADMIN') {
+            if (!(profile as any).clinic_id) {
+                return NextResponse.json({ error: 'Clínica não identificada' }, { status: 403 })
+            }
+            deleteQuery = deleteQuery.eq('clinic_id', (profile as any).clinic_id)
+        }
+
+        const { error } = await deleteQuery
 
         if (error) throw error
 

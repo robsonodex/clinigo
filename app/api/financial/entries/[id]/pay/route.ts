@@ -13,21 +13,41 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
             return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
         }
 
+        const { data: profile } = await supabase
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', user.id)
+            .single()
+
+        const userRole = (profile as any)?.role
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')) {
+            return NextResponse.json({ error: 'Acesso negado para registrar pagamentos' }, { status: 403 })
+        }
+
         const body = await request.json()
         const { amount, payment_method, account_id, notes, paid_at } = body
 
-        if (!amount || !payment_method) {
+        const numericAmount = Number(amount)
+        if (!Number.isFinite(numericAmount) || numericAmount <= 0 || !payment_method) {
             return NextResponse.json({
-                error: 'Campos obrigatórios: amount, payment_method'
+                error: 'Informe um valor positivo (amount > 0) e o método de pagamento (payment_method)'
             }, { status: 400 })
         }
 
-        // Check entry exists and get details
-        const { data: entry, error: entryError } = await supabase
+        // Check entry exists, belongs to user's clinic, and get details
+        let entryQuery = supabase
             .from('financial_entries')
-            .select('id, amount, amount_paid, discount, interest, status')
+            .select('id, clinic_id, amount, amount_paid, discount, interest, status')
             .eq('id', entryId)
-            .single()
+
+        if (userRole !== 'SUPER_ADMIN') {
+            if (!(profile as any)?.clinic_id) {
+                return NextResponse.json({ error: 'Clínica não identificada' }, { status: 403 })
+            }
+            entryQuery = entryQuery.eq('clinic_id', (profile as any).clinic_id)
+        }
+
+        const { data: entry, error: entryError } = await entryQuery.single()
 
         if (entryError || !entry) {
             return NextResponse.json({ error: 'Lançamento não encontrado' }, { status: 404 })

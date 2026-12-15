@@ -5,7 +5,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  */
 import { type NextRequest } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, NotFoundError, ForbiddenError, BadRequestError } from '@/lib/utils/errors'
+import { handleApiError, NotFoundError, ForbiddenError, BadRequestError, UnauthorizedError } from '@/lib/utils/errors'
 import { successResponse } from '@/lib/utils/responses'
 import { cancelAppointmentSchema } from '@/lib/validations/appointment'
 import { createRefund } from '@/lib/services/mercadopago'
@@ -28,14 +28,33 @@ interface RouteParams {
 export const POST = withAxiom(async (request: AxiomRequest, { params }: RouteParams) => {
     try {
         const { id: appointmentId } = await params
-        const userId = request.headers.get('x-user-id')
-        const userRole = request.headers.get('x-user-role')
+
+        const supabase = await createClient() as any
+        const { data: { user: authUser }, error: authError } = await supabase.auth.getUser()
+        if (authError || !authUser) {
+            throw new UnauthorizedError('Autenticação obrigatória para cancelar agendamento')
+        }
+
+        const adminClient = createServiceRoleClient() as any
+        const { data: currentUser } = await adminClient
+            .from('users')
+            .select('id, role, clinic_id, is_coordinator')
+            .eq('id', authUser.id)
+            .single()
+
+        if (!currentUser) {
+            throw new ForbiddenError('Perfil não encontrado')
+        }
+
+        const userId = currentUser.id
+        const userRole = currentUser.role
+
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST', 'DOCTOR'].includes(userRole)) {
+            throw new ForbiddenError('Acesso negado')
+        }
 
         const body = await request.json()
         const { cancellation_reason } = cancelAppointmentSchema.parse(body)
-
-        const supabase = await createClient() as any
-        const adminClient = createServiceRoleClient() as any
 
         // Get appointment with related data
         const { data: appointment, error: fetchError } = await adminClient
@@ -62,20 +81,14 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: RoutePar
             throw new BadRequestError(`Agendamento já está ${appointment.status.toLowerCase()}`)
         }
 
-        // Check authorization
-        if (userRole && userRole !== 'SUPER_ADMIN') {
-            const { data: currentUser } = await supabase
-                .from('users')
-                .select('clinic_id')
-                .eq('id', userId)
-                .single()
-
-            if (currentUser?.clinic_id !== appointment.clinic_id) {
+        // Check authorization (fail-closed: nunca pula se userRole estiver ausente)
+        if (userRole !== 'SUPER_ADMIN') {
+            if (!currentUser.clinic_id || currentUser.clinic_id !== appointment.clinic_id) {
                 throw new ForbiddenError('Acesso negado')
             }
 
-            // Doctors can only cancel their own appointments
-            if (userRole === 'DOCTOR') {
+            // Doctors não-coordenadores só podem cancelar seus próprios agendamentos
+            if (userRole === 'DOCTOR' && !currentUser.is_coordinator) {
                 const doctor = appointment.doctor as { user: { id: string } }
                 if (doctor?.user?.id !== userId) {
                     throw new ForbiddenError('Acesso negado')

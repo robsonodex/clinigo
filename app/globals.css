@@ -51,8 +51,10 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Números tabulares para KPIs, valores monetários, horários e códigos */
-  .tabular-nums {
+  /* Números tabulares para KPIs, valores monetários, horários, códigos e tabelas clínicas */
+  .tabular-nums,
+  table td,
+  table th {
     font-variant-numeric: tabular-nums;
   }
 
@@ -63,10 +65,11 @@
 
   /* ========================================================================
      PADRAO GLOBAL DE ARREDONDAMENTO ARQUITETONICO CLINIGO (8px / rounded-md)
-     Unifica botões, controles, inputs, selects, modais, drawers e sub-janelas
+     Unifica botões, controles, inputs, selects, comboboxes, modais e sub-janelas
      ======================================================================== */
-  button:not([role="switch"]):not([role="checkbox"]):not([role="radio"]):not([role="combobox"]):not(.rounded-full):not(.ec-pill),
-  [role="button"]:not([role="switch"]):not([role="checkbox"]):not([role="radio"]):not([role="combobox"]):not(.rounded-full):not(.ec-pill),
+  button:not([role="switch"]):not([role="checkbox"]):not([role="radio"]):not(.rounded-full):not(.ec-pill),
+  [role="button"]:not([role="switch"]):not([role="checkbox"]):not([role="radio"]):not(.rounded-full):not(.ec-pill),
+  [role="combobox"]:not(.rounded-full),
   .btn:not(.rounded-full) {
     border-radius: 8px !important;
   }

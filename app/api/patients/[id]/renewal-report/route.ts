@@ -237,3 +237,4 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: 'Erro ao consolidar dados para renovação de convênio' }, { status: 500 })
     }
 }
+

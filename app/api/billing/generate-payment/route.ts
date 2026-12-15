@@ -428,12 +428,17 @@ export const POST = withAxiom(async (req: AxiomRequest) => {
             }
 
             // Calcular valor total incluindo licenças de assento adicionais (fonte da verdade única)
+            // custom_price é armazenado em Reais na tabela clinics -> converter para centavos (* 100)
             const seatStatus = await getSeatStatus(clinic.id)
-            const finalPriceCents = (targetPlan && targetPlan !== clinic.plan_type)
-                ? computeMonthlyTotalCents(targetPlan, clinic.custom_price, seatStatus.active_seats, {
+            const customPriceCents = clinic.custom_price != null ? Math.round(Number(clinic.custom_price) * 100) : null
+            const computedPlan = (targetPlan && targetPlan !== clinic.plan_type)
+                ? computeMonthlyTotalCents(targetPlan, customPriceCents, seatStatus.active_seats, {
                     seatPriceOverrideCents: clinic.seat_price_override_cents,
                     seatOverageWaived: clinic.seat_overage_waived,
-                }).totalCents
+                })
+                : null
+            const finalPriceCents = computedPlan
+                ? (computedPlan.totalCents ?? computedPlan.totalMonthlyCents)
                 : seatStatus.total_monthly_cents
             const finalPriceReais = finalPriceCents / 100
 

@@ -507,18 +507,18 @@ export function WorldSensoryEvolutionForm({
                                     disabled={isLocked || isSigned}
                                     onClick={() => onSessionStatusChange && onSessionStatusChange(item.value)}
                                     className={cn(
-                                        "p-2.5 rounded-md border text-left flex flex-col justify-between transition-all min-h-[44px]",
-                                        isSelected 
+                                        "p-2.5 rounded-md border text-left flex flex-col justify-between transition-colors min-h-[44px]",
+                                        isSelected
                                             ? isFaturavelItem
-                                                ? "bg-emerald-600 text-white border-emerald-600 font-semibold shadow-xs"
-                                                : "bg-amber-600 text-white border-amber-600 font-semibold shadow-xs"
-                                            : "bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900"
+                                                ? "bg-primary text-primary-foreground border-primary font-medium"
+                                                : "bg-amber-700 text-white border-amber-700 font-medium"
+                                            : "bg-card text-foreground border-border hover:bg-muted/50"
                                     )}
                                 >
-                                    <span className="text-xs font-bold leading-tight">{item.label}</span>
+                                    <span className="text-xs font-medium leading-tight">{item.label}</span>
                                     <span className={cn(
-                                        "text-[10px] mt-1",
-                                        isSelected ? "text-white/80" : "text-muted-foreground"
+                                        "text-[11px] mt-1",
+                                        isSelected ? "text-white/85" : "text-muted-foreground"
                                     )}>
                                         {item.desc}
                                     </span>
@@ -550,10 +550,10 @@ export function WorldSensoryEvolutionForm({
                 </div>
 
                 {/* 1. OBJETIVO DA SESSÃO */}
-                <div className="space-y-1.5">
-                    <div className="bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800">
-                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                            1. OBJETIVO DA SESSÃO
+                <div className="space-y-2">
+                    <div className="bg-muted/50 px-3 py-2 rounded-md border border-border">
+                        <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                            1. Objetivo da Sessão
                         </Label>
                     </div>
                     <Textarea
@@ -562,15 +562,15 @@ export function WorldSensoryEvolutionForm({
                         placeholder="Sessão direcionada a..."
                         rows={3}
                         disabled={isLocked || isSigned}
-                        className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                        className="text-sm resize-y rounded-md border-input bg-card"
                     />
                 </div>
 
                 {/* 2. PROCEDIMENTOS REALIZADOS */}
-                <div className="space-y-1.5">
-                    <div className="bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800">
-                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                            2. PROCEDIMENTOS REALIZADOS
+                <div className="space-y-2">
+                    <div className="bg-muted/50 px-3 py-2 rounded-md border border-border">
+                        <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                            2. Procedimentos Realizados
                         </Label>
                     </div>
                     <Textarea
@@ -579,25 +579,25 @@ export function WorldSensoryEvolutionForm({
                         placeholder="Foram utilizados..."
                         rows={3}
                         disabled={isLocked || isSigned}
-                        className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                        className="text-sm resize-y rounded-md border-input bg-card"
                     />
                 </div>
 
                 {/* 3. RESPOSTA DO PACIENTE (COM SUB-CAMPOS) */}
                 <div className="space-y-2">
-                    <div className="bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800">
-                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                            3. RESPOSTA DO PACIENTE
+                    <div className="bg-muted/50 px-3 py-2 rounded-md border border-border">
+                        <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                            3. Resposta do Paciente
                         </Label>
                     </div>
-                    <div className="space-y-2 pt-1">
+                    <div className="space-y-2">
                         <Textarea
                             value={data.resposta_paciente_geral}
                             onChange={(e) => onChange('resposta_paciente_geral', e.target.value)}
                             placeholder="O paciente realizou/apresentou..."
                             rows={2}
                             disabled={isLocked || isSigned}
-                            className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                            className="text-sm resize-y rounded-md border-input bg-card"
                         />
                         <Textarea
                             value={data.desempenho_observado}
@@ -605,7 +605,7 @@ export function WorldSensoryEvolutionForm({
                             placeholder="O desempenho observado foi..."
                             rows={2}
                             disabled={isLocked || isSigned}
-                            className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                            className="text-sm resize-y rounded-md border-input bg-card"
                         />
                         <Textarea
                             value={data.nivel_ajuda_necessario}
@@ -613,26 +613,26 @@ export function WorldSensoryEvolutionForm({
                             placeholder="O nível de ajuda necessário foi..."
                             rows={2}
                             disabled={isLocked || isSigned}
-                            className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                            className="text-sm resize-y rounded-md border-input bg-card"
                         />
                     </div>
                 </div>
 
                 {/* 4. INTERPRETAÇÃO CLÍNICA (COM SUB-CAMPOS) */}
                 <div className="space-y-2">
-                    <div className="bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800">
-                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                            4. INTERPRETAÇÃO CLÍNICA
+                    <div className="bg-muted/50 px-3 py-2 rounded-md border border-border">
+                        <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                            4. Interpretação Clínica
                         </Label>
                     </div>
-                    <div className="space-y-2 pt-1">
+                    <div className="space-y-2">
                         <Textarea
                             value={data.interpretacao_dados_indicam}
                             onChange={(e) => onChange('interpretacao_dados_indicam', e.target.value)}
                             placeholder="Os dados indicam que..."
                             rows={2}
                             disabled={isLocked || isSigned}
-                            className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                            className="text-sm resize-y rounded-md border-input bg-card"
                         />
                         <Textarea
                             value={data.interpretacao_comparacao_anteriores}
@@ -640,16 +640,16 @@ export function WorldSensoryEvolutionForm({
                             placeholder="Em comparação às sessões anteriores, observa-se..."
                             rows={2}
                             disabled={isLocked || isSigned}
-                            className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                            className="text-sm resize-y rounded-md border-input bg-card"
                         />
                     </div>
                 </div>
 
                 {/* 5. CONDUTA */}
-                <div className="space-y-1.5">
-                    <div className="bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800">
-                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                            5. CONDUTA
+                <div className="space-y-2">
+                    <div className="bg-muted/50 px-3 py-2 rounded-md border border-border">
+                        <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                            5. Conduta
                         </Label>
                     </div>
                     <Textarea
@@ -658,7 +658,7 @@ export function WorldSensoryEvolutionForm({
                         placeholder="Diante do desempenho observado, será..."
                         rows={3}
                         disabled={isLocked || isSigned}
-                        className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                        className="text-sm resize-y rounded-md border-input bg-card"
                     />
                 </div>
 
@@ -677,13 +677,13 @@ export function WorldSensoryEvolutionForm({
                 </div>
 
                 {/* 6. INTERCORRÊNCIAS */}
-                <div className="space-y-1.5 pt-2">
-                    <div className="bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800">
-                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                            6. INTERCORRÊNCIAS
+                <div className="space-y-2 pt-2">
+                    <div className="bg-muted/50 px-3 py-2 rounded-md border border-border">
+                        <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                            6. Intercorrências
                         </Label>
                     </div>
-                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 pt-1">
+                    <p className="text-xs font-medium text-muted-foreground">
                         Descrição da intercorrência, manejo realizado e repercussão clínica:
                     </p>
                     <Textarea
@@ -692,18 +692,18 @@ export function WorldSensoryEvolutionForm({
                         placeholder="Descreva eventuais intercorrências, manejo adotado e repercussão clínica..."
                         rows={3}
                         disabled={isLocked || isSigned}
-                        className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                        className="text-sm resize-y rounded-md border-input bg-card"
                     />
                 </div>
 
                 {/* 7. ORIENTAÇÕES OU CONTATO COM FAMÍLIA/EQUIPE */}
-                <div className="space-y-1.5">
-                    <div className="bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-sm border border-slate-200 dark:border-slate-800">
-                        <Label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wide">
-                            7. ORIENTAÇÕES OU CONTATO COM FAMÍLIA/EQUIPE
+                <div className="space-y-2">
+                    <div className="bg-muted/50 px-3 py-2 rounded-md border border-border">
+                        <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                            7. Orientações ou Contato com Família e Equipe
                         </Label>
                     </div>
-                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 pt-1">
+                    <p className="text-xs font-medium text-muted-foreground">
                         Orientações, comunicação realizada ou encaminhamentos:
                     </p>
                     <Textarea
@@ -712,7 +712,7 @@ export function WorldSensoryEvolutionForm({
                         placeholder="Orientações aos responsáveis, comunicação com equipe multidisciplinar ou encaminhamentos..."
                         rows={3}
                         disabled={isLocked || isSigned}
-                        className="text-base sm:text-sm resize-y rounded-sm border-slate-300 dark:border-slate-700 focus-visible:ring-emerald-500 bg-white dark:bg-slate-950"
+                        className="text-sm resize-y rounded-md border-input bg-card"
                     />
                 </div>
 

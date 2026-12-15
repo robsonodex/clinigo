@@ -14,6 +14,7 @@ export function useDoctors(clinicSlug?: string, specialty?: string | null) {
         queryKey: ['doctors', clinicSlug, specialty],
         queryFn: () => fetchDoctors(clinicSlug || '', specialty),
         enabled: !!clinicSlug || role === 'SUPER_ADMIN',
+        staleTime: 60_000,
     })
 }
 
@@ -25,6 +26,7 @@ export function useDoctor(doctorId: string) {
         queryKey: ['doctor', doctorId],
         queryFn: () => fetchDoctor(doctorId),
         enabled: !!doctorId,
+        staleTime: 60_000,
     })
 }
 
@@ -108,6 +110,7 @@ export function useUpdateSchedules() {
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: ['doctor', variables.doctorId] })
             queryClient.invalidateQueries({ queryKey: ['schedules', variables.doctorId] })
+            queryClient.invalidateQueries({ queryKey: ['schedules-saved', variables.doctorId] })
 
             // ✅ Show detailed success message with days configured
             const days = variables.schedules.map(s => {
@@ -117,7 +120,7 @@ export function useUpdateSchedules() {
 
             if (variables.schedules.length > 0) {
                 toast.success(
-                    `✅ Horários salvos com sucesso!\n\n📅 Dias configurados: ${days}\n\nOs horários já estão disponíveis para agendamento.`,
+                    `Horários salvos com sucesso. Dias configurados: ${days}.`,
                     { duration: 5000 }
                 )
             } else {

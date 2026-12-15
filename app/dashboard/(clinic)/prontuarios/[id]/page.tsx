@@ -168,7 +168,7 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
             // 1. Fetch Appointment Context
             const { data: appt, error: apptError } = await supabase
                 .from('appointments')
-                .select(`id, appointment_date, appointment_time, checked_in_at, checkin_confirmed_at, checkin_method, manual_checkin_unlocked_at, clinic_id, doctor_id, patient_id, session_status, session_status_notes, digital_signature_url, digital_signature_date, digital_signature_hash, digital_signature_signer, digital_signature_at, digital_signature_by, doctor_checkin_method, verification_level`)
+                .select(`id, status, appointment_date, appointment_time, checked_in_at, checkin_confirmed_at, checkin_method, manual_checkin_unlocked_at, clinic_id, doctor_id, patient_id, session_status, session_status_notes, digital_signature_url, digital_signature_date, digital_signature_hash, digital_signature_signer, digital_signature_at, digital_signature_by, doctor_checkin_method, verification_level`)
                 .eq('id', appointmentId)
                 .single()
 
@@ -451,12 +451,12 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
         }
     }
 
-    const handleSave = async () => {
+    const handleSave = async (): Promise<boolean> => {
         if (isLocked) {
             toast({ title: 'Bloqueado', description: 'O prazo de 48h para evolução expirou. Não é mais possível alterar este registro.', variant: 'destructive' })
-            return
+            return false
         }
-        if (!appointment || !patient) return
+        if (!appointment || !patient) return false
 
         // Validação de Biometria Facial: profissional só evolui atendimento presencial/reposição com biometria confirmada ou desbloqueio autorizado pela gestão (Home Care)
         const isBiometricsValidated = Boolean(
@@ -476,7 +476,7 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
                 description: 'A evolução clínica só pode ser salva após a confirmação da biometria facial do paciente na recepção/totem (ou desbloqueio autorizado pela administração para atendimentos Home Care).',
                 variant: 'destructive'
             })
-            return
+            return false
         }
 
         setIsSaving(true)
@@ -569,9 +569,11 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
             await supabase.from('appointments').update(appointmentUpdatePayload).eq('id', appointment.id);
 
             toast({ title: 'Sucesso', description: 'Prontuário estruturado com sucesso!' })
+            return true
         } catch (error: any) {
             console.error('Error saving record:', error)
             toast({ title: 'Erro ao salvar', description: error.message, variant: 'destructive'})
+            return false
         } finally {
             setIsSaving(false)
         }
@@ -580,7 +582,10 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
     const handleSaveDigitalSignature = async (dataUrl: string, meta: { signerName: string; councilNumber: string; signedAt: string; hash: string }) => {
         try {
             setIsSaving(true)
-            await handleSave()
+            const savedOk = await handleSave()
+            if (!savedOk) {
+                return
+            }
 
             const { error } = await supabase.from('appointments').update({
                 digital_signature_url: dataUrl,
@@ -663,24 +668,47 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
     }
 
     return (
-        <div className="space-y-6 max-w-5xl mx-auto pb-12">
-            
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                    <Button variant="ghost" onClick={() => router.back()} className="px-2">
-                        <ArrowLeft className="w-5 h-5 mr-1" />
+        <div className="space-y-5 max-w-[1400px] mx-auto px-1 sm:px-4 py-2 pb-12">
+
+            {/* Cabeçalho Editorial — Mesma altura (36px), mesmos cantos (8px), título em 1 linha */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-border">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => router.back()}
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border bg-card shadow-none shrink-0"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                         Voltar
                     </Button>
-                    <h1 className="text-2xl font-bold tracking-tight">Prontuário Clínico</h1>
+                    <div className="min-w-0">
+                        <h1 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight whitespace-nowrap leading-tight">
+                            Prontuário Clínico
+                        </h1>
+                        {patient?.full_name && (
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                {patient.full_name}
+                                {doctor?.specialty ? ` · ${doctor.specialty}` : ''}
+                            </p>
+                        )}
+                    </div>
                 </div>
-                
-                <div className="flex items-center gap-3">
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {/* Botão de Histórico */}
                     {lastRecord && (
                         <Sheet>
                             <SheetTrigger asChild>
-                                <Button variant="secondary" className="mr-2">
-                                    <History className="w-4 h-4 mr-2" /> Histórico Rápido
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
+                                >
+                                    <History className="w-3.5 h-3.5 mr-1.5 text-muted-foreground shrink-0" />
+                                    Histórico Rápido
                                 </Button>
                             </SheetTrigger>
                             <SheetContent className="sm:max-w-[450px] overflow-y-auto w-full">
@@ -690,7 +718,7 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
                                         Criado em {format(new Date(lastRecord.created_at), 'dd/MM/yyyy HH:mm')}
                                     </SheetDescription>
                                 </SheetHeader>
-                                <div className="mt-6 space-y-4 text-sm text-slate-700">
+                                <div className="mt-6 space-y-4 text-sm text-foreground/85">
                                     {lastRecord.chief_complaint && (
                                         <div><StrongLabel>Queixa:</StrongLabel> {lastRecord.chief_complaint}</div>
                                     )}
@@ -700,7 +728,7 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
                                     {lastRecord.treatment_plan && (
                                         <div><StrongLabel>Conduta:</StrongLabel> {lastRecord.treatment_plan}</div>
                                     )}
-                                    <Button variant="outline" className="w-full mt-4" onClick={() => router.push(`/dashboard/prontuarios/${lastRecord.appointment_id || lastRecord.id}`)}>
+                                    <Button variant="outline" className="w-full mt-4 h-9 text-xs font-medium" onClick={() => router.push(`/dashboard/prontuarios/${lastRecord.appointment_id || lastRecord.id}`)}>
                                         Visualizar Prontuário Completo
                                     </Button>
                                 </div>
@@ -710,69 +738,77 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
 
                     {hasPsicomotricidade && patient?.id && (
                         <Button
+                            type="button"
                             variant="outline"
-                            className="flex items-center gap-1.5 text-xs font-semibold border-emerald-600/30 text-emerald-700 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/20 hover:bg-emerald-100/80 mr-2 h-9 min-h-[44px]"
+                            size="sm"
+                            className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground hover:border-primary/30 shadow-none whitespace-nowrap"
                             onClick={() => router.push(`/dashboard/pacientes/${patient.id}/psicomotricidade`)}
                         >
-                            <ActivitySquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                            <ActivitySquare className="w-3.5 h-3.5 mr-1.5 text-primary shrink-0" />
                             Psicomotricidade
                         </Button>
                     )}
 
-                    {/* Seletor de Modelo de Prontuário / Área */}
-                    <div className="flex items-center gap-2 bg-muted/30 px-3 py-1.5 rounded-md border">
-                        <Label htmlFor="prof-selector" className="text-sm font-medium whitespace-nowrap">
-                            Modelo:
-                        </Label>
-                        <Select 
-                            value={hasWorldSensoryEvolution ? 'WORLD_SENSORY' : professionType} 
-                            onValueChange={(val) => {
-                                if (val === 'WORLD_SENSORY') {
-                                    setHasWorldSensoryEvolution(true)
-                                    setProfessionType('TERAPEUTA')
-                                } else {
-                                    setHasWorldSensoryEvolution(false)
-                                    setProfessionType(val)
-                                }
-                            }}
+                    {/* Seletor de Modelo de Prontuário — mesma altura 36px e canto 8px */}
+                    <Select
+                        value={hasWorldSensoryEvolution ? 'WORLD_SENSORY' : professionType}
+                        onValueChange={(val) => {
+                            if (val === 'WORLD_SENSORY') {
+                                setHasWorldSensoryEvolution(true)
+                                setProfessionType('TERAPEUTA')
+                            } else {
+                                setHasWorldSensoryEvolution(false)
+                                setProfessionType(val)
+                            }
+                        }}
+                    >
+                        <SelectTrigger
+                            id="prof-selector"
+                            aria-label="Modelo de prontuário"
+                            className="h-9 min-h-[44px] sm:min-h-[36px] w-full sm:w-[270px] rounded-md border border-input bg-card px-3 text-xs font-medium text-foreground shadow-none"
                         >
-                            <SelectTrigger id="prof-selector" className="h-8 border-0 bg-transparent shadow-none focus:ring-0">
-                                <SelectValue placeholder="Selecione" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="WORLD_SENSORY">
-                                    <div className="flex items-center gap-2">
-                                        <ActivitySquare className="w-4 h-4 text-primary" />
-                                        <span className="font-semibold text-primary">
-                                            Evolução Terapêutica Estruturada (7 Seções)
-                                        </span>
-                                    </div>
-                                </SelectItem>
-                                <SelectItem value="MEDICO">
-                                    <div className="flex items-center gap-2">
-                                        <Stethoscope className="w-4 h-4" />
-                                        <span>Médico / Geral</span>
-                                    </div>
-                                </SelectItem>
-                                <SelectItem value="PSICOLOGO">
-                                    <div className="flex items-center gap-2">
-                                        <Brain className="w-4 h-4" />
-                                        <span>Psicologia</span>
-                                    </div>
-                                </SelectItem>
-                                <SelectItem value="TERAPEUTA">
-                                    <div className="flex items-center gap-2">
-                                        <ActivitySquare className="w-4 h-4" />
-                                        <span>Terapia Tradicional</span>
-                                    </div>
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                            <SelectValue placeholder="Modelo de evolução" />
+                        </SelectTrigger>
+                        <SelectContent align="end">
+                            <SelectItem value="WORLD_SENSORY" className="text-xs">
+                                <div className="flex items-center gap-2">
+                                    <ActivitySquare className="w-3.5 h-3.5 text-primary shrink-0" />
+                                    <span className="font-medium text-foreground">
+                                        Evolução Estruturada (7 Seções)
+                                    </span>
+                                </div>
+                            </SelectItem>
+                            <SelectItem value="MEDICO" className="text-xs">
+                                <div className="flex items-center gap-2">
+                                    <Stethoscope className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                    <span>Médico / Geral</span>
+                                </div>
+                            </SelectItem>
+                            <SelectItem value="PSICOLOGO" className="text-xs">
+                                <div className="flex items-center gap-2">
+                                    <Brain className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                    <span>Psicologia</span>
+                                </div>
+                            </SelectItem>
+                            <SelectItem value="TERAPEUTA" className="text-xs">
+                                <div className="flex items-center gap-2">
+                                    <ActivitySquare className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                    <span>Terapia Tradicional</span>
+                                </div>
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
 
                     {!hasWorldSensoryEvolution && (
-                        <Button variant="outline" onClick={handleGeneratePDF} disabled={isGeneratingPDF} className="min-h-[44px]">
-                            {isGeneratingPDF ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Printer className="w-4 h-4 mr-2" />}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleGeneratePDF}
+                            disabled={isGeneratingPDF}
+                            className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium shadow-none whitespace-nowrap"
+                        >
+                            {isGeneratingPDF ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Printer className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />}
                             Imprimir
                         </Button>
                     )}
@@ -893,7 +929,7 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
                     <div className="text-sm text-right space-y-1">
                         <p><span className="text-slate-500 mr-2">Paciente:</span> <span className="font-bold">{patient?.full_name}</span></p>
                         <p><span className="text-slate-500 mr-2">Identificação:</span> <span>{patient?.cpf}</span></p>
-                        <p><span className="text-slate-500 mr-2">Data do Atendimento:</span> <span>{format(new Date(appointment?.appointment_date || new Date()), 'dd/MM/yyyy')}</span></p>
+                        <p><span className="text-slate-500 mr-2">Data do Atendimento:</span> <span>{appointment?.appointment_date ? format(new Date(`${String(appointment.appointment_date).slice(0, 10)}T12:00:00`), 'dd/MM/yyyy') : format(new Date(), 'dd/MM/yyyy')}</span></p>
                     </div>
                 </div>
 
@@ -1042,7 +1078,7 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
                                         </div>
                                         <div className="md:col-span-2 space-y-2">
                                             <Label className="flex items-center gap-2">Receita Médica / Prescrição Digital <FileText className="w-3 h-3 text-primary"/></Label>
-                                            <Textarea className="min-h-[120px] print-friendly-textarea font-mono text-sm bg-blue-50/30" placeholder="Insira a prescrição de medicamentos separadamente aqui..." value={formData.treatment_plan} onChange={(e) => handleChange('treatment_plan', e.target.value)} />
+                                            <Textarea className="min-h-[120px] print-friendly-textarea text-sm bg-card" placeholder="Insira a prescrição de medicamentos separadamente aqui..." value={formData.treatment_plan} onChange={(e) => handleChange('treatment_plan', e.target.value)} />
                                         </div>
                                     </div>
                                 </div>
@@ -1184,7 +1220,8 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
                                             step={1}
                                             value={escalaDor}
                                             onValueChange={setEscalaDor}
-                                            className="cursor-pointer"
+                                            disabled={isLocked}
+                                            className={isLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}
                                         />
                                         <div className="flex justify-between text-xs text-muted-foreground font-semibold">
                                             <span>I</span><span>I</span><span>I</span><span>I</span><span>I</span><span>I</span><span>I</span><span>I</span><span>I</span><span>I</span><span>I</span>
@@ -1247,7 +1284,7 @@ export default function ProntuarioPage({ params }: { params: Promise<{ id: strin
                                 <p className="text-xs text-slate-500">{doctor?.council_name ? `${doctor.council_name} – ` : ''}{doctor.crm}{doctor.crm_state ? `/${doctor.crm_state}` : ''}</p>
                             )}
                             <p className="text-[10px] text-slate-400 mt-4 border px-2 py-1 bg-slate-50 inline-block rounded">
-                                Assinado Eletronicamente via Plataforma - {format(new Date(), "dd/MM/yyyy 'às' HH:mm")}
+                                Documento clínico pendente de assinatura eletrônica
                             </p>
                         </div>
                     )}

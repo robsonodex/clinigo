@@ -7,7 +7,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  */
 import { type NextRequest } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ForbiddenError, NotFoundError, BadRequestError } from '@/lib/utils/errors'
+import { handleApiError, ForbiddenError, NotFoundError, BadRequestError, UnauthorizedError } from '@/lib/utils/errors'
 import { successResponse } from '@/lib/utils/responses'
 import { z } from 'zod'
 
@@ -19,23 +19,29 @@ const confirmPaymentSchema = z.object({
 export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { params: Promise<{ appointmentId: string }> }) => {
     try {
         const { id: appointmentId } = await (params as any)
-        const userId = request.headers.get('x-user-id')
-        const userRole = request.headers.get('x-user-role')
-        const clinicId = request.headers.get('x-clinic-id')
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: authError } = await sessionClient.auth.getUser()
 
-        if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+        if (authError || !authUser) {
+            throw new UnauthorizedError('Não autorizado')
         }
 
-        // Apenas admins podem confirmar pagamentos
-        if (!['CLINIC_ADMIN', 'SUPER_ADMIN'].includes(userRole || '')) {
+        const supabase = createServiceRoleClient() as any
+        const { data: currentUser } = await supabase
+            .from('users')
+            .select('id, role, clinic_id')
+            .eq('id', authUser.id)
+            .single()
+
+        const userRole = currentUser?.role
+        const clinicId = currentUser?.clinic_id
+
+        if (!['CLINIC_ADMIN', 'SUPER_ADMIN', 'FINANCIAL'].includes(userRole || '')) {
             throw new ForbiddenError('Apenas administradores podem confirmar pagamentos')
         }
 
         const body = await request.json()
         const { payment_method, notes } = confirmPaymentSchema.parse(body)
-
-        const supabase = createServiceRoleClient() as any
 
         // 1. Buscar agendamento
         const { data: appointment, error: appointmentError } = await supabase
@@ -48,8 +54,7 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: { param
             throw new NotFoundError('Agendamento')
         }
 
-        // Verificar se pertence à clínica do usuário (exceto super admin)
-        if (userRole !== 'SUPER_ADMIN' && appointment.clinic_id !== clinicId) {
+        if (userRole !== 'SUPER_ADMIN' && (!clinicId || appointment.clinic_id !== clinicId)) {
             throw new ForbiddenError('Você não tem permissão para este agendamento')
         }
 

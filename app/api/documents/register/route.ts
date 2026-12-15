@@ -57,23 +57,49 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         // Validate patient belongs to the user's clinic
         const { data: userFull } = await supabase
             .from('users')
-            .select('clinic_id')
+            .select('clinic_id, role')
             .eq('id', user.id)
             .single()
 
-        if (userFull?.clinic_id) {
-            const { data: patientData } = await supabase
-                .from('patients')
-                .select('clinic_id')
-                .eq('id', patient_id)
-                .single()
+        const { data: patientData } = await supabase
+            .from('patients')
+            .select('clinic_id')
+            .eq('id', patient_id)
+            .single()
 
-            if (patientData?.clinic_id !== userFull.clinic_id) {
+        if (!patientData?.clinic_id) {
+            return NextResponse.json({ error: 'Paciente não encontrado' }, { status: 404 })
+        }
+
+        if (userFull?.role !== 'SUPER_ADMIN') {
+            if (!userFull?.clinic_id || patientData.clinic_id !== userFull.clinic_id) {
                 return NextResponse.json(
                     { error: 'Acesso negado - paciente não pertence à sua clínica' },
                     { status: 403 }
                 )
             }
+        }
+
+        // SEGURANÇA: validar que file_url pertence estritamente ao prefixo clinic_id/patient_id sem path traversal ou URL externa
+        const rawUrl = String(file_url).trim()
+        if (
+            rawUrl.startsWith('http://') ||
+            rawUrl.startsWith('https://') ||
+            rawUrl.includes('..') ||
+            rawUrl.includes('\\')
+        ) {
+            return NextResponse.json(
+                { error: 'Caminho de arquivo inválido' },
+                { status: 400 }
+            )
+        }
+        const normalizedPath = rawUrl.replace(/^r2:\/\//, '').replace(/^supabase:\/\//, '').replace(/^\/+/, '')
+        const expectedPrefix = `${patientData.clinic_id}/${patient_id}/`
+        if (!normalizedPath.startsWith(expectedPrefix)) {
+            return NextResponse.json(
+                { error: 'Acesso negado - caminho de arquivo fora do escopo do paciente/clínica' },
+                { status: 403 }
+            )
         }
 
         const { data: document, error } = await supabase

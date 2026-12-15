@@ -257,16 +257,17 @@ export function FamilyPortalManager({
             }
 
             setLastShareUrl(data.shareUrl)
+            if (data.share) {
+                setShares((prev) => [data.share, ...prev.filter((s) => s.id !== data.share.id)])
+            }
             if (data.whatsappResult?.success) {
-                toast.success('Boletim gerado e enviado diretamente pelo WhatsApp!')
+                toast.success('Boletim gerado e enviado diretamente pelo WhatsApp.')
             } else if (data.whatsappResult?.fallback_url) {
                 setLastFallbackUrl(data.whatsappResult.fallback_url)
-                toast.success('Link seguro gerado! Clique em "Abrir no WhatsApp" ou copie o link.')
+                toast.success('Link seguro gerado. Clique em "Abrir no WhatsApp" ou copie o link.')
             } else {
-                toast.success('Link seguro gerado com sucesso!')
+                toast.success('Link seguro gerado com sucesso.')
             }
-
-            await loadShares()
         } catch (err: any) {
             toast.error(err?.message || 'Erro ao enviar boletim')
         } finally {
@@ -377,11 +378,10 @@ export function FamilyPortalManager({
                     </button>
                 </div>
 
-                {/* Formulário de montagem */}
-                <div className="space-y-4 rounded-xl border border-border bg-[#FAFAF8] p-4 text-xs">
+            <div className="space-y-4 rounded-xl border border-border bg-muted/25 p-4 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-[#0F1F1B]">
-                            Montar novo compartilhamento (100% marca da sua clínica)
+                        <span className="font-medium text-foreground">
+                            Novo compartilhamento
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                             <Button
@@ -579,7 +579,7 @@ export function FamilyPortalManager({
                             <p className="text-[11px] font-semibold text-[#114D3E]">
                                 Link seguro pronto para uso:
                             </p>
-                            <div className="rounded-md border border-[#C4E1D7] bg-white/90 px-2.5 py-2 font-mono text-[11px] text-[#0F1F1B] break-all select-all">
+                            <div className="rounded-md border border-[#C4E1D7] bg-card px-2.5 py-2 text-xs text-foreground break-all select-all">
                                 {lastShareUrl}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">

@@ -51,7 +51,7 @@ import type { HealthInsurance } from '@/lib/types/health-insurance'
 
 export function ConveniosConfigTab() {
     const queryClient = useQueryClient()
-    const { user } = useAuth()
+    const { user, clinic } = useAuth()
     const { clinicId, isClinicAdmin, isSuperAdmin } = useRole()
     const canEdit = isClinicAdmin || isSuperAdmin
 
@@ -68,8 +68,8 @@ export function ConveniosConfigTab() {
     // Inline edit for health insurance closing days
     const [operatorDays, setOperatorDays] = useState<Record<string, { closing_day: string; appeal_deadline_days: string }>>({})
 
-    // Fetch clinic settings
-    const { data: clinicData, isLoading: isClinicLoading, refetch: refetchClinic } = useQuery({
+    // Fetch clinic settings (usa clinic do contexto como dado inicial para abertura instantânea da aba)
+    const { data: clinicData, isLoading: isClinicLoading } = useQuery({
         queryKey: ['clinic-settings-repasse', clinicId],
         queryFn: async () => {
             if (!clinicId) return null
@@ -78,13 +78,18 @@ export function ConveniosConfigTab() {
             const json = await res.json()
             return json.data
         },
-        enabled: !!clinicId
+        enabled: !!clinicId,
+        staleTime: 60_000,
+        initialData: clinic && clinic.id === clinicId ? (clinic as any) : undefined,
+        initialDataUpdatedAt: 0,
     })
 
     // Fetch health insurances for closing day configuration
     const { data: insurancesResponse, isLoading: isInsurancesLoading } = useQuery({
         queryKey: ['health-insurances-config-list'],
         queryFn: () => api.getFull<HealthInsurance[]>('/health-insurances', { status: 'ACTIVE' }),
+        staleTime: 60_000,
+        placeholderData: (prev) => prev,
     })
     const insurances = insurancesResponse?.data || []
 
@@ -490,7 +495,7 @@ export function ConveniosConfigTab() {
                                                     <span>{ins.name}</span>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="text-xs font-mono text-muted-foreground">
+                                            <TableCell className="text-xs tabular-nums text-muted-foreground">
                                                 {ins.code || '-'}
                                             </TableCell>
                                             <TableCell className="text-center">
@@ -508,9 +513,9 @@ export function ConveniosConfigTab() {
                                                             }
                                                         }))}
                                                         disabled={!canEdit}
-                                                        className="w-20 h-9 text-xs text-center font-mono"
+                                                        className="w-20 h-9 text-xs text-center tabular-nums"
                                                     />
-                                                    <span className="text-xs text-muted-foreground">de cada mês</span>
+                                                    <span className="text-xs text-muted-foreground whitespace-nowrap">de cada mês</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-center">
@@ -528,18 +533,19 @@ export function ConveniosConfigTab() {
                                                             }
                                                         }))}
                                                         disabled={!canEdit}
-                                                        className="w-20 h-9 text-xs text-center font-mono"
+                                                        className="w-20 h-9 text-xs text-center tabular-nums"
                                                     />
-                                                    <span className="text-xs text-muted-foreground">dias corridos</span>
+                                                    <span className="text-xs text-muted-foreground whitespace-nowrap">dias corridos</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <Button
+                                                    type="button"
                                                     variant="outline"
                                                     size="sm"
                                                     disabled={!canEdit || updateInsuranceMutation.isPending}
                                                     onClick={() => handleSaveInsurance(ins.id)}
-                                                    className="h-9 px-3 text-xs min-h-[44px]"
+                                                    className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none"
                                                 >
                                                     Salvar
                                                 </Button>

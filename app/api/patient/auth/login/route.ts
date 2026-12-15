@@ -96,22 +96,16 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         let isValid = false
         if (credentials) {
             isValid = await bcrypt.compare(password, credentials.password_hash)
-        }
-
-        // Se a senha por data de nascimento for válida, autentica o login
-        if (isDOBValid) {
+        } else if (isDOBValid) {
+            // Data de nascimento (DDMMAAAA) é aceita SOMENTE no primeiro acesso (quando ainda não há credencial cadastrada)
             isValid = true
-
-            // Se for o primeiro acesso (sem registro em patient_credentials), inicializa as credenciais
-            if (!credentials) {
-                const passwordHash = await bcrypt.hash(password, 12)
-                await supabase
-                    .from('patient_credentials')
-                    .insert({
-                        patient_id: patient.id,
-                        password_hash: passwordHash,
-                    })
-            }
+            const passwordHash = await bcrypt.hash(password, 12)
+            await supabase
+                .from('patient_credentials')
+                .insert({
+                    patient_id: patient.id,
+                    password_hash: passwordHash,
+                })
         }
 
         if (!isValid) {

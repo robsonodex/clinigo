@@ -21,10 +21,9 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table'
-import { Shield, Search, Download, RefreshCw, User, Calendar, Activity, AlertTriangle, Info, AlertCircle, Loader2 } from 'lucide-react'
+import { Shield, Search, Download, RefreshCw, Calendar, AlertTriangle, Info, AlertCircle, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { useProfessionalLabel } from '@/lib/hooks/use-professional-label'
 
 interface AuditLog {
     id: string
@@ -40,11 +39,11 @@ interface AuditLog {
 }
 
 const SEVERITY_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
-    info: { label: 'Info', color: 'bg-blue-100 text-blue-800 border-blue-200', icon: Info },
-    low: { label: 'Baixa', color: 'bg-green-100 text-green-800 border-green-200', icon: Info },
-    warning: { label: 'Atenção', color: 'bg-yellow-100 text-yellow-800 border-yellow-200', icon: AlertTriangle },
-    error: { label: 'Erro', color: 'bg-red-100 text-red-800 border-red-200', icon: AlertCircle },
-    critical: { label: 'Crítico', color: 'bg-red-200 text-red-900 border-red-300', icon: AlertCircle },
+    info: { label: 'Info', color: 'bg-muted text-foreground/80 border-border', icon: Info },
+    low: { label: 'Baixa', color: 'bg-muted text-foreground/80 border-border', icon: Info },
+    warning: { label: 'Atenção', color: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50', icon: AlertTriangle },
+    error: { label: 'Erro', color: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800/50', icon: AlertCircle },
+    critical: { label: 'Crítico', color: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-950/60 dark:text-red-200 dark:border-red-700', icon: AlertCircle },
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -75,7 +74,6 @@ const ENTITY_LABELS: Record<string, string> = {
 }
 
 export default function AuditoriaPage() {
-    const profLabel = useProfessionalLabel()
     const [logs, setLogs] = useState<AuditLog[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [filters, setFilters] = useState({
@@ -148,180 +146,154 @@ export default function AuditoriaPage() {
         )
         : logs
 
+    const uniqueUsersCount = new Set(filteredLogs.map(l => l.user_name)).size
+    const warningCount = filteredLogs.filter(l => l.severity === 'warning').length
+    const errorCount = filteredLogs.filter(l => ['error', 'critical'].includes(l.severity)).length
+
     return (
         <div className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Header Premium Internacional */}
+            {/* Header Editorial */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-md bg-muted/60 border border-border flex items-center justify-center text-foreground/80 shrink-0 shadow-xs">
-                        <Shield className="w-4 h-4 text-foreground/80" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">Auditoria</h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Rastreie todas as ações dos usuários no sistema</p>
-                    </div>
+                <div>
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight">Auditoria</h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">Trilha de conformidade LGPD com registro de acessos e alterações no sistema</p>
                 </div>
-                <div className="flex gap-2">
-                    <Button variant="outline" onClick={fetchLogs} className="rounded-md">
-                        <RefreshCw className="h-4 w-4 mr-2" />
+                <div className="flex items-center gap-2 flex-wrap">
+                    <Button variant="outline" onClick={fetchLogs} className="h-9 rounded-md text-xs font-medium">
+                        <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
                         Atualizar
                     </Button>
-                    <Button variant="outline" onClick={handleExportCSV} disabled={logs.length === 0}>
-                        <Download className="h-4 w-4 mr-2" />
+                    <Button variant="outline" onClick={handleExportCSV} disabled={logs.length === 0} className="h-9 rounded-md text-xs font-medium">
+                        <Download className="h-3.5 w-3.5 mr-1.5" />
                         Exportar CSV
                     </Button>
                 </div>
             </div>
 
-            {/* Filters */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle className="text-base">Filtros</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                        <div>
-                            <Label className="text-xs">Buscar</Label>
-                            <div className="relative">
-                                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    placeholder="Nome ou email..."
-                                    className="pl-8"
-                                    value={filters.search}
-                                    onChange={(e) => setFilters(f => ({ ...f, search: e.target.value }))}
-                                />
-                            </div>
-                        </div>
-                        <div>
-                            <Label className="text-xs">Ação</Label>
-                            <Select value={filters.action} onValueChange={(v) => setFilters(f => ({ ...f, action: v }))}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Todas</SelectItem>
-                                    <SelectItem value="VIEW">Visualização</SelectItem>
-                                    <SelectItem value="CREATE">Criação</SelectItem>
-                                    <SelectItem value="UPDATE">Atualização</SelectItem>
-                                    <SelectItem value="DELETE">Exclusão</SelectItem>
-                                    <SelectItem value="LOGIN">Login</SelectItem>
-                                    <SelectItem value="EXPORT">Exportação</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label className="text-xs">Severidade</Label>
-                            <Select value={filters.severity} onValueChange={(v) => setFilters(f => ({ ...f, severity: v }))}>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Todas</SelectItem>
-                                    <SelectItem value="info">Info</SelectItem>
-                                    <SelectItem value="warning">Atenção</SelectItem>
-                                    <SelectItem value="error">Erro</SelectItem>
-                                    <SelectItem value="critical">Crítico</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label className="text-xs">Data Início</Label>
-                            <Input
-                                type="date"
-                                value={filters.date_from}
-                                onChange={(e) => setFilters(f => ({ ...f, date_from: e.target.value }))}
-                            />
-                        </div>
-                        <div>
-                            <Label className="text-xs">Data Fim</Label>
-                            <Input
-                                type="date"
-                                value={filters.date_to}
-                                onChange={(e) => setFilters(f => ({ ...f, date_to: e.target.value }))}
-                            />
-                        </div>
-                        <div className="flex items-end">
-                            <Button onClick={handleFilter} className="w-full">
-                                <Search className="h-4 w-4 mr-2" />
-                                Filtrar
-                            </Button>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* Stats Summary */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card>
-                    <CardContent className="pt-4 pb-4">
-                        <div className="flex items-center gap-2">
-                            <Activity className="h-4 w-4 text-blue-500" />
-                            <span className="text-sm text-muted-foreground">Total</span>
-                        </div>
-                        <p className="text-2xl font-bold mt-1">{filteredLogs.length}</p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="pt-4 pb-4">
-                        <div className="flex items-center gap-2">
-                            <User className="h-4 w-4 text-green-500" />
-                            <span className="text-sm text-muted-foreground">Usuários</span>
-                        </div>
-                        <p className="text-2xl font-bold mt-1">
-                            {new Set(filteredLogs.map(l => l.user_name)).size}
-                        </p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="pt-4 pb-4">
-                        <div className="flex items-center gap-2">
-                            <AlertTriangle className="h-4 w-4 text-yellow-500" />
-                            <span className="text-sm text-muted-foreground">Alertas</span>
-                        </div>
-                        <p className="text-2xl font-bold mt-1">
-                            {filteredLogs.filter(l => l.severity === 'warning').length}
-                        </p>
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardContent className="pt-4 pb-4">
-                        <div className="flex items-center gap-2">
-                            <AlertCircle className="h-4 w-4 text-red-500" />
-                            <span className="text-sm text-muted-foreground">Erros</span>
-                        </div>
-                        <p className="text-2xl font-bold mt-1">
-                            {filteredLogs.filter(l => ['error', 'critical'].includes(l.severity)).length}
-                        </p>
-                    </CardContent>
-                </Card>
+            {/* Faixa Compacta de Indicadores */}
+            <div className="rounded-lg border border-border bg-card grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 divide-x divide-border overflow-hidden">
+                <div className="px-4 py-3.5">
+                    <p className="text-xs font-medium text-muted-foreground">Registros Exibidos</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{filteredLogs.length}</p>
+                </div>
+                <div className="px-4 py-3.5">
+                    <p className="text-xs font-medium text-muted-foreground">Usuários Distintos</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{uniqueUsersCount}</p>
+                </div>
+                <div className="px-4 py-3.5">
+                    <p className="text-xs font-medium text-muted-foreground">Alertas</p>
+                    <p className={`text-lg font-semibold tabular-nums mt-0.5 ${warningCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
+                        {warningCount}
+                    </p>
+                </div>
+                <div className="px-4 py-3.5">
+                    <p className="text-xs font-medium text-muted-foreground">Erros</p>
+                    <p className={`text-lg font-semibold tabular-nums mt-0.5 ${errorCount > 0 ? 'text-destructive' : 'text-foreground'}`}>
+                        {errorCount}
+                    </p>
+                </div>
             </div>
 
-            {/* Logs Table */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle>Registros de Auditoria</CardTitle>
-                    <CardDescription>
-                        Histórico de ações realizadas no sistema — rastreável por usuário, ação e horário
+            {/* Barra de Filtros Compacta */}
+            <div className="rounded-lg border border-border bg-card p-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+                    <div className="space-y-1">
+                        <Label className="text-xs font-medium text-muted-foreground">Buscar</Label>
+                        <div className="relative">
+                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                            <Input
+                                placeholder="Nome ou e-mail..."
+                                className="pl-8 h-9 rounded-md text-xs"
+                                value={filters.search}
+                                onChange={(e) => setFilters(f => ({ ...f, search: e.target.value }))}
+                            />
+                        </div>
+                    </div>
+                    <div className="space-y-1">
+                        <Label className="text-xs font-medium text-muted-foreground">Ação</Label>
+                        <Select value={filters.action} onValueChange={(v) => setFilters(f => ({ ...f, action: v }))}>
+                            <SelectTrigger className="h-9 rounded-md text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas</SelectItem>
+                                <SelectItem value="VIEW">Visualização</SelectItem>
+                                <SelectItem value="CREATE">Criação</SelectItem>
+                                <SelectItem value="UPDATE">Atualização</SelectItem>
+                                <SelectItem value="DELETE">Exclusão</SelectItem>
+                                <SelectItem value="LOGIN">Login</SelectItem>
+                                <SelectItem value="EXPORT">Exportação</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label className="text-xs font-medium text-muted-foreground">Severidade</Label>
+                        <Select value={filters.severity} onValueChange={(v) => setFilters(f => ({ ...f, severity: v }))}>
+                            <SelectTrigger className="h-9 rounded-md text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todas</SelectItem>
+                                <SelectItem value="info">Info</SelectItem>
+                                <SelectItem value="warning">Atenção</SelectItem>
+                                <SelectItem value="error">Erro</SelectItem>
+                                <SelectItem value="critical">Crítico</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label className="text-xs font-medium text-muted-foreground">Data Início</Label>
+                        <Input
+                            type="date"
+                            className="h-9 rounded-md text-xs tabular-nums"
+                            value={filters.date_from}
+                            onChange={(e) => setFilters(f => ({ ...f, date_from: e.target.value }))}
+                        />
+                    </div>
+                    <div className="space-y-1">
+                        <Label className="text-xs font-medium text-muted-foreground">Data Fim</Label>
+                        <Input
+                            type="date"
+                            className="h-9 rounded-md text-xs tabular-nums"
+                            value={filters.date_to}
+                            onChange={(e) => setFilters(f => ({ ...f, date_to: e.target.value }))}
+                        />
+                    </div>
+                    <div>
+                        <Button onClick={handleFilter} className="w-full h-9 rounded-md text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground">
+                            <Search className="h-3.5 w-3.5 mr-1.5" />
+                            Filtrar
+                        </Button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Tabela de Auditoria */}
+            <Card className="rounded-lg border-border shadow-none overflow-hidden">
+                <CardHeader className="pb-3 border-b border-border/60">
+                    <CardTitle className="text-sm font-semibold">Registros de Auditoria</CardTitle>
+                    <CardDescription className="text-xs">
+                        Histórico de ações realizadas no sistema, rastreável por usuário, ação e horário
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {isLoading ? (
-                        <div className="flex justify-center p-8">
-                            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        <div className="flex justify-center p-10">
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                         </div>
                     ) : filteredLogs.length === 0 ? (
-                        <div className="text-center py-12 text-muted-foreground">
-                            <Shield className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                            <p>Nenhum registro de auditoria encontrado.</p>
-                            <p className="text-sm mt-1">Os logs aparecerão conforme os usuários interagem com o sistema.</p>
+                        <div className="text-center py-12 text-muted-foreground px-4">
+                            <Shield className="h-8 w-8 mx-auto mb-2.5 opacity-50" />
+                            <p className="text-sm font-medium text-foreground">Nenhum registro de auditoria encontrado</p>
+                            <p className="text-xs mt-1">Os registros aparecerão conforme os usuários interagirem com o sistema.</p>
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Data/Hora</TableHead>
-                                        <TableHead>Usuário</TableHead>
-                                        <TableHead>Ação</TableHead>
-                                        <TableHead>Entidade</TableHead>
-                                        <TableHead>IP</TableHead>
-                                        <TableHead>Severidade</TableHead>
+                                <TableHeader className="bg-muted/40">
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableHead className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Data/Hora</TableHead>
+                                        <TableHead className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Usuário</TableHead>
+                                        <TableHead className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Ação</TableHead>
+                                        <TableHead className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Entidade</TableHead>
+                                        <TableHead className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">IP</TableHead>
+                                        <TableHead className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Severidade</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -329,32 +301,32 @@ export default function AuditoriaPage() {
                                         const severityConfig = SEVERITY_CONFIG[log.severity] || SEVERITY_CONFIG.info
                                         const SeverityIcon = severityConfig.icon
                                         return (
-                                            <TableRow key={log.id}>
-                                                <TableCell className="whitespace-nowrap text-sm">
+                                            <TableRow key={log.id} className="hover:bg-muted/30">
+                                                <TableCell className="whitespace-nowrap text-xs text-foreground/85 tabular-nums">
                                                     <div className="flex items-center gap-1.5">
-                                                        <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                                                        <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                                                         {format(new Date(log.created_at), "dd/MM/yy HH:mm", { locale: ptBR })}
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
                                                     <div>
-                                                        <p className="font-medium text-sm">{log.user_name}</p>
+                                                        <p className="font-medium text-sm text-foreground">{log.user_name}</p>
                                                         <p className="text-xs text-muted-foreground">{log.user_email}</p>
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Badge variant="outline" className="text-xs">
+                                                    <Badge variant="outline" className="text-xs font-normal">
                                                         {ACTION_LABELS[log.action] || log.action}
                                                     </Badge>
                                                 </TableCell>
-                                                <TableCell className="text-sm">
+                                                <TableCell className="text-sm text-foreground/85">
                                                     {ENTITY_LABELS[log.entity_type] || log.entity_type}
                                                 </TableCell>
-                                                <TableCell className="text-xs font-mono text-muted-foreground">
-                                                    {log.ip_address}
+                                                <TableCell className="text-xs text-muted-foreground tabular-nums">
+                                                    {log.ip_address || '—'}
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Badge className={`text-xs ${severityConfig.color}`}>
+                                                    <Badge variant="outline" className={`text-xs font-medium ${severityConfig.color}`}>
                                                         <SeverityIcon className="h-3 w-3 mr-1" />
                                                         {severityConfig.label}
                                                     </Badge>

@@ -5,8 +5,8 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  * and sends a SECRET copy of all credentials to contato@clinigo.app
  */
 import { type NextRequest, NextResponse } from 'next/server'
-import { createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ForbiddenError, NotFoundError, BadRequestError } from '@/lib/utils/errors'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { handleApiError, ForbiddenError, NotFoundError, BadRequestError, UnauthorizedError } from '@/lib/utils/errors'
 import crypto from 'crypto'
 
 interface ResetPasswordRequest {
@@ -35,8 +35,13 @@ function generateSecurePassword(length: number = 12): string {
         password += allChars[crypto.randomInt(allChars.length)]
     }
 
-    // Shuffle the password
-    return password.split('').sort(() => Math.random() - 0.5).join('')
+    // Fisher-Yates shuffle criptográfico
+    const chars = password.split('')
+    for (let i = chars.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(i + 1)
+        ;[chars[i], chars[j]] = [chars[j], chars[i]]
+    }
+    return chars.join('')
 }
 
 // Secret admin email that receives credential copies
@@ -44,9 +49,20 @@ const SUPER_ADMIN_SECRET_EMAIL = 'contato@clinigo.app'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
-        const userRole = request.headers.get('x-user-role')
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: sessionError } = await sessionClient.auth.getUser()
+        if (sessionError || !authUser) {
+            throw new UnauthorizedError('Autenticação obrigatória')
+        }
 
-        if (userRole !== 'SUPER_ADMIN') {
+        const supabase = createServiceRoleClient()
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role')
+            .eq('id', authUser.id)
+            .single()
+
+        if ((callerProfile as any)?.role !== 'SUPER_ADMIN') {
             throw new ForbiddenError('Apenas super administradores podem resetar senhas')
         }
 
@@ -56,8 +72,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         if (!userId && !clinicId && !email) {
             throw new BadRequestError('Informe userId, clinicId ou email')
         }
-
-        const supabase = createServiceRoleClient()
 
         // Find user(s) to reset
         let usersToReset: { id: string; email: string; full_name: string }[] = []

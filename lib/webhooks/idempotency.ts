@@ -59,17 +59,15 @@ export async function acquireWebhookLock(
     const supabase = createServiceRoleClient()
 
     try {
+        // Usar INSERT puro para que entregas concorrentes disparem unique violation (23505) e não sobrescrevam o lock
         const { error } = await supabase
             .from('webhook_events')
-            .upsert({
+            .insert({
                 webhook_id: webhookId,
                 payment_id: paymentId,
                 event_type: eventType,
                 status: 'PROCESSING',
-                attempts: 0
-            }, {
-                onConflict: 'webhook_id',
-                ignoreDuplicates: false
+                attempts: 1
             })
 
         if (error) {
@@ -123,12 +121,18 @@ export async function markWebhookFailed(
 ): Promise<void> {
     const supabase = createServiceRoleClient()
 
+    const { data: existing } = await supabase
+        .from('webhook_events')
+        .select('attempts')
+        .eq('webhook_id', webhookId)
+        .maybeSingle()
+
     const { error } = await supabase
         .from('webhook_events')
         .update({
             status: 'FAILED',
             last_error: errorMessage,
-            attempts: supabase.rpc('increment_attempts', { webhook_id: webhookId })
+            attempts: (Number(existing?.attempts) || 0) + 1
         })
         .eq('webhook_id', webhookId)
 

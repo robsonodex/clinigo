@@ -60,12 +60,13 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: RoutePara
 
         const patientClinicId = (document.patient as any)?.clinic_id
 
-        // 4. Validacao estrita de isolamento multi-tenant
-        if (currentUser.role !== 'SUPER_ADMIN') {
-            const headerClinicId = request.headers.get('x-clinic-id')
-            const effectiveClinicId = headerClinicId || currentUser.clinic_id
+        // 4. Validacao estrita de isolamento multi-tenant e RBAC (fail-closed)
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST'].includes(currentUser.role)) {
+            return NextResponse.json({ error: 'Acesso negado: perfil sem permissão para documentos clínicos' }, { status: 403 })
+        }
 
-            if (patientClinicId && patientClinicId !== effectiveClinicId && patientClinicId !== currentUser.clinic_id) {
+        if (currentUser.role !== 'SUPER_ADMIN') {
+            if (!currentUser.clinic_id || !patientClinicId || patientClinicId !== currentUser.clinic_id) {
                 return NextResponse.json(
                     { error: 'Acesso negado: documento pertence a outra clínica' },
                     { status: 403 }
@@ -94,12 +95,23 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: RoutePara
 
         // 5. Resolver caminho e obter Signed URL
         let storageFilePath = document.file_url || ''
+        if (storageFilePath.includes('..') || storageFilePath.includes('\\')) {
+            return NextResponse.json({ error: 'Caminho de arquivo inválido' }, { status: 400 })
+        }
         const expiresInSeconds = 600
         let signedUrl = ''
 
-        // Normalizar caso venha como URL estática http do Supabase
+        // Normalizar caso venha como URL estática http legada (apenas host Supabase confiável — evita open redirect)
         if (storageFilePath.startsWith('http://') || storageFilePath.startsWith('https://')) {
-            // Se for URL pública antiga do Supabase, pode redirecionar diretamente
+            const supabaseHost = (process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://db.clinigo.app').replace(/^https?:\/\//, '').split('/')[0]
+            try {
+                const parsed = new URL(storageFilePath)
+                if (parsed.hostname !== supabaseHost) {
+                    return NextResponse.json({ error: 'Origem de redirecionamento não autorizada' }, { status: 403 })
+                }
+            } catch {
+                return NextResponse.json({ error: 'URL de documento inválida' }, { status: 400 })
+            }
             return NextResponse.redirect(storageFilePath, { status: 302 })
         }
 

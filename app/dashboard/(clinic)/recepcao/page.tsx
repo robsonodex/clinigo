@@ -155,6 +155,8 @@ export default function RecepcaoPage() {
     const consultingRoomsRef = useRef<ConsultingRoom[]>([])
     consultingRoomsRef.current = consultingRooms
     const roomsFetchedOnceRef = useRef(false)
+    const modulesSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const modulesSaveVersionRef = useRef(0)
     const [showNoShowList, setShowNoShowList] = useState(false)
     const [clinicPlanType, setClinicPlanType] = useState<PlanType>('BASICO')
     const [isPlanLoading, setIsPlanLoading] = useState(true)
@@ -210,27 +212,27 @@ export default function RecepcaoPage() {
     useEffect(() => {
         async function fetchPlanType() {
             try {
-                const res = await fetch('/api/setup/status')
-                if (res.ok) {
-                    const data = await res.json()
+                const [setupRes, tvRes] = await Promise.all([
+                    fetch('/api/setup/status').catch(() => null),
+                    fetch('/api/clinics/tv-settings').catch(() => null),
+                ])
+
+                if (setupRes && setupRes.ok) {
+                    const data = await setupRes.json()
                     if (data.planType) setClinicPlanType(data.planType as PlanType)
                     if (data.chamadaPainelTvHabilitada !== undefined) {
                         setChamadaPainelTvHabilitada(Boolean(data.chamadaPainelTvHabilitada))
                     }
                 }
-            } catch { /* silent */ } finally {
-                setIsPlanLoading(false)
-            }
-
-            try {
-                const tvRes = await fetch('/api/clinics/tv-settings')
-                if (tvRes.ok) {
+                if (tvRes && tvRes.ok) {
                     const tvData = await tvRes.json()
                     if (tvData.tvRecallMinutes !== undefined) {
                         setTvRecallMinutes(Number(tvData.tvRecallMinutes))
                     }
                 }
-            } catch { /* silent */ }
+            } catch { /* silent */ } finally {
+                setIsPlanLoading(false)
+            }
         }
         fetchPlanType()
     }, [])
@@ -660,8 +662,16 @@ export default function RecepcaoPage() {
         }
     }, [currentUser?.clinic_id])
 
-    const handleUpdateVisibleModules = async (nextModules: ReceptionVisibleModules) => {
-        const previousModules = visibleModules
+    useEffect(() => {
+        return () => {
+            if (modulesSaveTimerRef.current) {
+                clearTimeout(modulesSaveTimerRef.current)
+            }
+        }
+    }, [])
+
+    const handleUpdateVisibleModules = (nextModules: ReceptionVisibleModules) => {
+        // Atualização otimista imediata (0ms) — nunca trava cliques consecutivos
         setVisibleModules(nextModules)
 
         const clinicId = currentUser?.clinic_id
@@ -672,41 +682,48 @@ export default function RecepcaoPage() {
             } catch { /* silent */ }
         }
 
+        if (modulesSaveTimerRef.current) {
+            clearTimeout(modulesSaveTimerRef.current)
+        }
+
+        const currentVersion = ++modulesSaveVersionRef.current
         setSavingModules(true)
-        try {
-            const res = await fetch('/api/reception/preferences', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ modules: nextModules }),
-            })
-            if (!res.ok) {
-                throw new Error('Não foi possível salvar a visualização da recepção')
-            }
-            const data = await res.json()
-            if (data.modules) {
-                const confirmed = normalizeReceptionModules(data.modules)
-                setVisibleModules(confirmed)
-                if (storageKey && typeof window !== 'undefined') {
-                    try {
-                        localStorage.setItem(storageKey, JSON.stringify(confirmed))
-                    } catch { /* silent */ }
+
+        modulesSaveTimerRef.current = setTimeout(async () => {
+            try {
+                const res = await fetch('/api/reception/preferences', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ modules: nextModules }),
+                })
+                if (!res.ok) {
+                    throw new Error('Não foi possível salvar a visualização da recepção')
+                }
+                const data = await res.json()
+                // Só sincroniza resposta se nenhum clique mais novo ocorreu nesse intervalo
+                if (data.modules && currentVersion === modulesSaveVersionRef.current) {
+                    const confirmed = normalizeReceptionModules(data.modules)
+                    setVisibleModules(confirmed)
+                    if (storageKey && typeof window !== 'undefined') {
+                        try {
+                            localStorage.setItem(storageKey, JSON.stringify(confirmed))
+                        } catch { /* silent */ }
+                    }
+                }
+            } catch {
+                if (currentVersion === modulesSaveVersionRef.current) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Erro ao sincronizar visualização',
+                        description: 'Suas preferências ficaram salvas localmente, mas houve falha ao sincronizar no servidor.',
+                    })
+                }
+            } finally {
+                if (currentVersion === modulesSaveVersionRef.current) {
+                    setSavingModules(false)
                 }
             }
-        } catch {
-            setVisibleModules(previousModules)
-            if (storageKey && typeof window !== 'undefined') {
-                try {
-                    localStorage.setItem(storageKey, JSON.stringify(previousModules))
-                } catch { /* silent */ }
-            }
-            toast({
-                variant: 'destructive',
-                title: 'Erro ao salvar visualização',
-                description: 'Não foi possível salvar suas preferências. Tente novamente.',
-            })
-        } finally {
-            setSavingModules(false)
-        }
+        }, 350)
     }
 
     const handleToggleModule = (key: ReceptionModuleKey, checked: boolean) => {
@@ -848,7 +865,6 @@ export default function RecepcaoPage() {
                                             <Switch
                                                 id={`reception-module-${option.key}`}
                                                 checked={checked}
-                                                disabled={savingModules}
                                                 onCheckedChange={(value) => handleToggleModule(option.key, value)}
                                                 aria-label={`Exibir ${option.label} na recepção`}
                                             />
@@ -862,7 +878,7 @@ export default function RecepcaoPage() {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    disabled={savingModules || visibleModulesCount === 4}
+                                    disabled={visibleModulesCount === 4}
                                     onClick={() => handleUpdateVisibleModules({
                                         tvPanel: true,
                                         totem: true,
@@ -877,7 +893,7 @@ export default function RecepcaoPage() {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    disabled={savingModules || visibleModulesCount === 0}
+                                    disabled={visibleModulesCount === 0}
                                     onClick={() => handleUpdateVisibleModules({
                                         tvPanel: false,
                                         totem: false,
@@ -1407,50 +1423,53 @@ export default function RecepcaoPage() {
                             </p>
                         </div>
                     ) : (
-                        <div className="space-y-2.5 overflow-y-auto max-h-[600px] pr-1">
+                        <div className="space-y-2.5 overflow-y-auto max-h-[720px] pr-1">
                             {waitingItems.map((item, index) => (
                                 <div
                                     key={item.id}
-                                    className="p-3.5 rounded-md border border-border/70 bg-card hover:border-border/90 hover:shadow-sm transition-all duration-150 relative group"
+                                    className="p-3.5 rounded-lg border border-border bg-card hover:border-border/90 transition-colors relative group space-y-2.5"
                                 >
-                                    {/* Card Header: Ordem, Nome, Badges e Ações Secundárias */}
+                                    {/* Linha 1: Ordem, Nome do Paciente e Ações Discretas */}
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-center gap-2 min-w-0 flex-1">
-                                            {/* Order Number */}
-                                            <div className="flex items-center justify-center w-5 h-5 rounded-md bg-muted text-muted-foreground font-semibold text-[11px] shrink-0 border border-border/50">
+                                            <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-muted text-muted-foreground font-medium text-[11px] shrink-0 border border-border/60 tabular-nums">
                                                 {index + 1}
-                                            </div>
-
+                                            </span>
                                             <h4 className="font-semibold text-foreground text-sm truncate" title={item.patient?.full_name}>
                                                 {item.patient?.full_name || 'Paciente'}
                                             </h4>
-
                                             {item.isPriority && (
-                                                <Badge variant="outline" className="text-[9px] px-1.5 py-0 font-medium bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 rounded-md shrink-0">
+                                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-medium bg-rose-50 text-rose-700 border-rose-200 rounded-md shrink-0 whitespace-nowrap">
                                                     Prioridade
                                                 </Badge>
                                             )}
                                             {item.type === 'walk-in' && (
-                                                <Badge variant="outline" className="text-[9px] px-1.5 py-0 font-medium bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/20 rounded-md shrink-0">
+                                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-medium bg-muted text-foreground/80 border-border rounded-md shrink-0 whitespace-nowrap">
                                                     Encaixe
                                                 </Badge>
                                             )}
                                         </div>
 
-                                        {/* Ações de Suporte (Documentos, Desfazer, Ausente) no topo direito */}
                                         <div className="flex items-center gap-0.5 shrink-0">
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
-                                                className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md"
+                                                className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md"
                                                 onClick={() => { setSelectedAppointmentId(item.id); setSelectedPatientName(item.patient?.full_name || ''); setDocumentsModalOpen(true) }}
-                                                title="Documentos"
+                                                title="Documentos do atendimento"
                                             >
                                                 <FileText className="w-3.5 h-3.5" />
                                             </Button>
 
                                             {(item.checkedInAt || item.status === 'WAITING') && (
-                                                <Button size="sm" variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md" onClick={() => handleRevertStatus(item.id, item.patient?.full_name || '')} disabled={actionId === item.id} title="Desfazer">
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md"
+                                                    onClick={() => handleRevertStatus(item.id, item.patient?.full_name || '')}
+                                                    disabled={actionId === item.id}
+                                                    title="Desfazer status"
+                                                >
                                                     <Undo2 className="w-3.5 h-3.5" />
                                                 </Button>
                                             )}
@@ -1458,18 +1477,17 @@ export default function RecepcaoPage() {
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
-                                                className="h-6 w-6 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-md"
+                                                className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md"
                                                 onClick={() => setNoShowModal({ open: true, appointmentId: item.id, patientName: item.patient?.full_name || '', notes: '' })}
                                                 disabled={actionId === item.id}
-                                                title="Cancelar Atendimento / Não Compareceu"
+                                                title="Marcar falta ou cancelar"
                                             >
                                                 <UserX className="w-3.5 h-3.5" />
                                             </Button>
                                         </div>
                                     </div>
 
-                                    {/* Informações do Paciente */}
-                                    {/* Informações do Paciente */}
+                                    {/* Linha 2 e 3: Profissional, Horário/Espera e Categoria Organizados */}
                                     {(() => {
                                         const itemRoom = consultingRooms.find(r =>
                                             (item.consulting_room_id && r.id === item.consulting_room_id) ||
@@ -1478,188 +1496,196 @@ export default function RecepcaoPage() {
                                                 r.doctor.user.full_name.toLowerCase().trim() === item.doctor.user.full_name.toLowerCase().trim())
                                         )
                                         const roomDisplayName = itemRoom ? itemRoom.display_name || itemRoom.name || `Sala ${itemRoom.room_number}` : null
+                                        const callTimeStr = item.calledAt || item.arrivalTime
+                                        const recallElapsedMin =
+                                            item.status === 'WAITING' && tvRecallMinutes > 0 && callTimeStr
+                                                ? Math.floor((Date.now() - new Date(callTimeStr).getTime()) / 60000)
+                                                : 0
+                                        const showRecallAlert = recallElapsedMin >= tvRecallMinutes && tvRecallMinutes > 0
 
                                         return (
                                             <>
-                                                <div className="mt-1 pl-7">
+                                                <div className="space-y-1.5">
                                                     {item.doctor && (
-                                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                                            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                                                                <User className="w-3 h-3 text-muted-foreground/70 shrink-0" />
+                                                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                                            <span className="flex items-center gap-1.5 min-w-0">
+                                                                <User className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0" />
                                                                 <span className="truncate">
                                                                     {item.doctor?.user?.name || item.doctor?.user?.full_name || (item.doctor as any)?.full_name || 'Profissional'}
                                                                 </span>
-                                                            </p>
+                                                            </span>
                                                             {roomDisplayName && (
-                                                                <Badge variant="outline" className="text-[10px] font-medium bg-muted/60 text-foreground border-border/60 px-1.5 py-0 rounded-md shrink-0">
+                                                                <span className="text-[11px] font-medium text-foreground/80 bg-muted px-1.5 py-0.5 rounded border border-border/60 shrink-0 whitespace-nowrap">
                                                                     {roomDisplayName}
-                                                                </Badge>
+                                                                </span>
                                                             )}
                                                         </div>
                                                     )}
 
-                                                    <div className="flex items-center gap-2 mt-1 text-[11px] text-muted-foreground">
-                                                        <span className="flex items-center gap-1">
-                                                            <Clock className="w-3 h-3 text-muted-foreground/70 shrink-0" />
+                                                    {/* Tempo de espera e status em badges de 1 linha sem quebra */}
+                                                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                                                        <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+                                                            <Clock className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0" />
                                                             {item.arrivalTime
-                                                                ? `Espera: ${getTimeWaiting(item.arrivalTime)}`
+                                                                ? `Espera ${getTimeWaiting(item.arrivalTime)}`
                                                                 : item.scheduledTime
-                                                                    ? `Agendado para ${new Date(item.scheduledTime).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                                                                    ? `Agendado ${new Date(item.scheduledTime).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
                                                                     : 'Sem horário'
                                                             }
                                                         </span>
                                                         {item.status === 'WAITING' && (
-                                                            <div className="flex items-center gap-1.5">
-                                                                <Badge variant="outline" className="text-[9px] bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 px-1.5 py-0 font-medium rounded-md">Chamado</Badge>
-                                                                {(() => {
-                                                                    const callTimeStr = item.calledAt || item.arrivalTime
-                                                                    if (tvRecallMinutes > 0 && callTimeStr) {
-                                                                        const elapsedMin = Math.floor((Date.now() - new Date(callTimeStr).getTime()) / 60000)
-                                                                        if (elapsedMin >= tvRecallMinutes) {
-                                                                            return (
-                                                                                <Badge variant="outline" className="text-[9px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 px-1.5 py-0 font-bold animate-pulse rounded-md">
-                                                                                    Não compareceu (+{elapsedMin}m)
-                                                                                </Badge>
-                                                                            )
-                                                                        }
-                                                                    }
-                                                                    return null
-                                                                })()}
-                                                            </div>
+                                                            <Badge variant="outline" className="text-[11px] bg-muted text-foreground/80 border-border px-2 py-0 font-medium rounded-md whitespace-nowrap">
+                                                                Chamado
+                                                            </Badge>
+                                                        )}
+                                                        {showRecallAlert && (
+                                                            <Badge
+                                                                variant="outline"
+                                                                title={`Paciente chamado há ${recallElapsedMin} minutos sem comparecer`}
+                                                                className="text-[11px] bg-amber-50 text-amber-800 border-amber-200 px-2 py-0 font-medium rounded-md whitespace-nowrap tabular-nums"
+                                                            >
+                                                                Sem retorno (+{recallElapsedMin}m)
+                                                            </Badge>
                                                         )}
                                                     </div>
 
                                                     {item.notes && (
-                                                        <p className="text-[11px] text-muted-foreground mt-1.5 bg-muted/40 p-1.5 rounded-md border border-border/50 italic leading-relaxed">
-                                                            <span className="font-semibold not-italic text-foreground">Obs:</span> {item.notes}
+                                                        <p className="text-xs text-muted-foreground bg-muted/40 px-2.5 py-1.5 rounded-md border border-border/60 leading-relaxed">
+                                                            <span className="font-medium text-foreground">Obs.:</span> {item.notes}
                                                         </p>
                                                     )}
                                                 </div>
 
+                                                {/* Categoria financeira compacta (sem botão gigante de 44px) */}
                                                 {item.type === 'appointment' && (
-                                                    <div className="mt-2.5 pl-7 space-y-1.5">
-                                                        {item.payment_type === 'CONVENIO' ? (
-                                                            <div className="rounded-md border border-border bg-muted/40 p-2 space-y-1">
-                                                                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                                                    <span className="text-[11px] font-semibold text-foreground flex items-center gap-1">
-                                                                        <ShieldCheck className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                                                                        Convênio{item.insurance_info?.insurance_name ? `: ${item.insurance_info.insurance_name}` : ''}
-                                                                    </span>
-                                                                    <span className="text-[10px] font-medium text-muted-foreground">
-                                                                        Guia/Senha: {item.insurance_info?.authorization_number || 'Pendente'}
+                                                    <div className="rounded-md border border-border/80 bg-muted/30 px-2.5 py-2 space-y-1.5">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                                {item.payment_type === 'CONVENIO' && (
+                                                                    <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                                                                )}
+                                                                <span className="text-xs font-medium text-foreground truncate">
+                                                                    {item.payment_type === 'CONVENIO'
+                                                                        ? `Convênio${item.insurance_info?.insurance_name ? ` · ${item.insurance_info.insurance_name}` : ''}`
+                                                                        : 'Particular'}
+                                                                </span>
+                                                            </div>
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                className="h-6 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-background rounded gap-1 shrink-0 whitespace-nowrap"
+                                                                onClick={() => handleSwitchCategory(item.id, item.payment_type, item.patient?.full_name || 'Paciente')}
+                                                                disabled={actionId === item.id}
+                                                                title="Alternar categoria entre Particular e Convênio"
+                                                            >
+                                                                <ArrowLeftRight className="w-3 h-3 shrink-0" />
+                                                                <span>{item.payment_type === 'CONVENIO' ? 'Particular' : 'Convênio'}</span>
+                                                            </Button>
+                                                        </div>
+
+                                                        {item.payment_type === 'CONVENIO' && (
+                                                            <>
+                                                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
+                                                                    <span>Guia/Senha: <span className="text-foreground/85">{item.insurance_info?.authorization_number || 'Pendente'}</span></span>
+                                                                    <span>
+                                                                        Aut. {item.insurance_info?.sessions_authorized ?? 0} · Us. {item.insurance_info?.sessions_used ?? 0} · Saldo {item.insurance_info?.sessions_remaining ?? 0}
                                                                     </span>
                                                                 </div>
-                                                                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                                                                    <Badge variant="outline" className="rounded-md text-[10px] font-medium bg-background">
-                                                                        Autorizadas: {item.insurance_info?.sessions_authorized ?? 0} | Utilizadas: {item.insurance_info?.sessions_used ?? 0} | Saldo: {item.insurance_info?.sessions_remaining ?? 0}
-                                                                    </Badge>
-                                                                    {item.insurance_info?.authorization_expires_at && (
-                                                                        <span className="text-[10px] text-muted-foreground">
-                                                                            Val. Senha: {new Date(item.insurance_info.authorization_expires_at).toLocaleDateString('pt-BR')}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
+                                                                {item.insurance_info?.authorization_expires_at && (
+                                                                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                                                                        Validade da senha: {new Date(item.insurance_info.authorization_expires_at).toLocaleDateString('pt-BR')}
+                                                                    </p>
+                                                                )}
                                                                 {(item.insurance_info?.card_expired || item.insurance_info?.authorization_expired || item.insurance_info?.no_balance) && (
-                                                                    <div className="flex items-center gap-1.5 text-[11px] text-rose-700 font-medium pt-0.5">
+                                                                    <div className="flex items-center gap-1.5 text-[11px] text-destructive font-medium pt-0.5">
                                                                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                                                                         <span>
                                                                             {[
                                                                                 item.insurance_info?.card_expired ? 'Carteirinha expirada' : '',
                                                                                 item.insurance_info?.authorization_expired ? 'Senha vencida' : '',
                                                                                 item.insurance_info?.no_balance ? 'Sem saldo na autorização' : '',
-                                                                            ].filter(Boolean).join(' | ')}
+                                                                            ].filter(Boolean).join(' · ')}
                                                                         </span>
                                                                     </div>
                                                                 )}
-                                                            </div>
-                                                        ) : (
-                                                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                                                                <Badge variant="outline" className="rounded-md text-[10px] font-medium">Particular</Badge>
-                                                            </div>
+                                                            </>
                                                         )}
+                                                    </div>
+                                                )}
+
+                                                {/* Rodapé de Ação Principal */}
+                                                <div className="flex items-center gap-2 pt-2 border-t border-border/60">
+                                                    {!isEspacoIncluir && chamadaPainelTvHabilitada && (
                                                         <Button
                                                             type="button"
                                                             size="sm"
                                                             variant="outline"
-                                                            className="min-h-[44px] h-11 w-full justify-center gap-1.5 text-xs font-medium rounded-md"
-                                                            onClick={() => handleSwitchCategory(item.id, item.payment_type, item.patient?.full_name || 'Paciente')}
-                                                            disabled={actionId === item.id}
-                                                        >
-                                                            <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
-                                                            <span>Alternar Categoria (Particular / Convênio)</span>
-                                                        </Button>
-                                                    </div>
-                                                )}
-
-                                                {/* Action Footbar: Botões amplos e sem quebra de texto */}
-                                                <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-border/50">
-                                                    {/* Chamar / Re-chamar Paciente no Painel de TV (apenas para clínicas com fluxo de chamada e fora do Espaço Incluir) */}
-                                                    {!isEspacoIncluir && chamadaPainelTvHabilitada && (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            className={`h-8 flex-1 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap ${item.status === 'WAITING'
-                                                                ? 'text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10'
-                                                                : 'text-blue-600 dark:text-blue-400 border-blue-500/25 hover:bg-blue-500/10'
-                                                                }`}
+                                                            className="h-8 flex-1 text-xs font-medium rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap shadow-none"
                                                             onClick={() => handleCallPatient(item.id, item.patient?.full_name || '', itemRoom?.id, roomDisplayName || undefined)}
                                                             disabled={callingId === item.id}
-                                                            title={item.status === 'WAITING' ? "Re-chamar paciente no Painel de TV" : "Chamar paciente no Painel de TV"}
+                                                            title={item.status === 'WAITING' ? 'Re-chamar paciente no Painel de TV' : 'Chamar paciente no Painel de TV'}
                                                         >
                                                             {callingId === item.id ? (
                                                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                                             ) : (
                                                                 <>
-                                                                    <Megaphone className={`w-3.5 h-3.5 ${item.status === 'WAITING' ? 'text-amber-500' : ''}`} />
+                                                                    <Megaphone className="w-3.5 h-3.5 text-muted-foreground" />
                                                                     <span>{item.status === 'WAITING' ? 'Re-chamar' : 'Chamar'}</span>
                                                                 </>
                                                             )}
                                                         </Button>
                                                     )}
 
-                                                    {/* FLUXO EXCLUSIVO ESPAÇO INCLUIR (2 ETAPAS: Check-in -> Concluído) */}
                                                     {isEspacoIncluir ? (
                                                         <>
                                                             {!item.checkedInAt && item.status !== 'WAITING' ? (
-                                                                <button
-                                                                    className="h-8 flex-1 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all shadow-sm"
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    className="h-8 flex-1 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 rounded-md gap-1.5 whitespace-nowrap shadow-none"
                                                                     onClick={() => handleCheckIn(item.id)}
                                                                     disabled={actionId === item.id}
                                                                     title="Realizar Check-in do paciente"
                                                                 >
-                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5 text-primary-foreground" /><span>Check-in</span></>}
-                                                                </button>
+                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5" /><span>Check-in</span></>}
+                                                                </Button>
                                                             ) : (
-                                                                <button
-                                                                    className="h-8 flex-1 text-xs font-medium bg-primary hover:bg-primary/90 text-white rounded-md px-3 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all shadow-sm"
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    className="h-8 flex-1 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground rounded-md gap-1.5 whitespace-nowrap shadow-none"
                                                                     onClick={() => handleCompleteService(item.id, item.patient?.full_name || '')}
                                                                     disabled={actionId === item.id}
                                                                     title="Concluir Atendimento"
                                                                 >
-                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5 text-emerald-100" /><span>Concluir</span></>}
-                                                                </button>
+                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5" /><span>Concluir</span></>}
+                                                                </Button>
                                                             )}
                                                         </>
                                                     ) : (
-                                                        /* FLUXO COMPLETO PADRÃO PARA DEMAIS CLÍNICAS (4 ETAPAS) */
                                                         <>
                                                             {item.type === 'appointment' && item.status === 'CONFIRMED' && !item.checkedInAt && (
-                                                                <button
-                                                                    className="h-8 flex-1 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all shadow-sm"
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    className="h-8 flex-1 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 rounded-md gap-1.5 whitespace-nowrap shadow-none"
                                                                     onClick={() => !chamadaPainelTvHabilitada ? handleStartService(item.id, item.patient?.full_name || '') : handleCheckIn(item.id)}
                                                                     disabled={actionId === item.id}
                                                                 >
-                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5 text-primary-foreground" /><span>{!chamadaPainelTvHabilitada ? 'Em Atendimento' : 'Check-in'}</span></>}
-                                                                </button>
+                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5" /><span>{!chamadaPainelTvHabilitada ? 'Em Atendimento' : 'Check-in'}</span></>}
+                                                                </Button>
                                                             )}
                                                             {item.status === 'WAITING' && (
-                                                                <button
-                                                                    className="h-8 flex-1 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-3 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all shadow-sm"
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    className="h-8 flex-1 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 rounded-md gap-1.5 whitespace-nowrap shadow-none"
                                                                     onClick={() => handleStartService(item.id, item.patient?.full_name || '')}
                                                                     disabled={actionId === item.id}
                                                                 >
-                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5 text-primary-foreground" /><span>Em Atendimento</span></>}
-                                                                </button>
+                                                                    {actionId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><CheckCircle2 className="w-3.5 h-3.5" /><span>Em Atendimento</span></>}
+                                                                </Button>
                                                             )}
                                                         </>
                                                     )}

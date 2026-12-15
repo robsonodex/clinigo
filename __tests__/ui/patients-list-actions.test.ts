@@ -7,9 +7,9 @@ describe('Lista de Pacientes (/dashboard/pacientes) — Ações Visíveis e Aces
         'utf8'
     )
 
-    it('deve exibir botões diretos e rotulados (Abrir Ficha, Prontuário, Contratos e WhatsApp) na Tabela e nos Cartões', () => {
+    it('deve exibir ações padronizadas (Abrir Ficha + menu completo) na Tabela e nos Cartões sem cortar cabeçalho', () => {
         expect(source).toContain('Abrir Ficha')
-        expect(source).toContain('Ações Rápidas')
+        expect(source).toContain('Ações')
         expect(source).toContain('Prontuário')
         expect(source).toContain('Contratos')
         expect(source).toContain('WhatsApp')
@@ -19,7 +19,7 @@ describe('Lista de Pacientes (/dashboard/pacientes) — Ações Visíveis e Aces
         expect(source).toContain('onClick={(e) => e.stopPropagation()}')
         expect(source).toContain('?tab=appointments')
         expect(source).toContain('Histórico de Agendamentos')
-        expect(source).toContain("const isReceptionist = user?.role === 'RECEPTIONIST'")
+        expect(source).toContain("const isReceptionist = effectiveRole === 'RECEPTIONIST'")
     })
 
     it('não deve conter ícones banidos nem nomes de clínicas clientes', () => {

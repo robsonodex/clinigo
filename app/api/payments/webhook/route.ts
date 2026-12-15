@@ -34,15 +34,14 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         // Log incoming webhook for debugging
         console.log('Mercado Pago Webhook received:', JSON.stringify(body))
 
-        // Validate webhook signature
+        // Validate webhook signature (obrigatório em produção — nunca ignorar ausência de x-signature)
         const xSignature = request.headers.get('x-signature') || ''
         const xRequestId = request.headers.get('x-request-id') || ''
         const dataId = body.data?.id?.toString() || ''
 
-        if (xSignature && !validateWebhookSignature(xSignature, xRequestId, dataId)) {
-            console.warn('Invalid webhook signature')
-            // Still return 200 to prevent retries
-            return NextResponse.json({ received: true }, { status: 200 })
+        if ((process.env.NODE_ENV === 'production' || xSignature) && !validateWebhookSignature(xSignature, xRequestId, dataId)) {
+            console.warn('Invalid or missing webhook signature')
+            return NextResponse.json({ received: true, rejected: true }, { status: 401 })
         }
 
         // Only process payment notifications

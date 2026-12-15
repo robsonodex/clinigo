@@ -4,8 +4,8 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  * Create new user account (internal use)
  */
 import { type NextRequest, NextResponse } from 'next/server'
-import { createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ForbiddenError } from '@/lib/utils/errors'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { handleApiError, ForbiddenError, UnauthorizedError } from '@/lib/utils/errors'
 import { successResponse } from '@/lib/utils/responses'
 import { translateSupabaseAuthError } from '@/lib/auth/password-policy'
 import { z } from 'zod'
@@ -23,31 +23,49 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const body = await request.json()
         const { email, password, full_name, clinic_id, role } = signupSchema.parse(body)
 
-        // Check authorization from middleware
-        const userRole = request.headers.get('x-user-role')
+        // Autenticar sessão real e validar role/clinic_id diretamente na tabela public.users
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: sessionError } = await sessionClient.auth.getUser()
+        if (sessionError || !authUser) {
+            throw new UnauthorizedError('Autenticação necessária para criar usuários')
+        }
+
+        const supabase = createServiceRoleClient()
+        const { data: callerProfile } = await (supabase.from('users') as any)
+            .select('role, clinic_id')
+            .eq('id', authUser.id)
+            .single()
+
+        const userRole = callerProfile?.role
 
         // Only SUPER_ADMIN or CLINIC_ADMIN can create users
         if (userRole !== 'SUPER_ADMIN' && userRole !== 'CLINIC_ADMIN') {
             throw new ForbiddenError('Apenas administradores podem criar usuários')
         }
 
-        // CLINIC_ADMIN can only create users in their clinic
-        if (userRole === 'CLINIC_ADMIN' && !clinic_id) {
-            throw new ForbiddenError('ID da clínica é obrigatório')
+        // CLINIC_ADMIN só pode criar usuários na própria clínica
+        const effectiveClinicId = userRole === 'CLINIC_ADMIN' ? callerProfile.clinic_id : clinic_id
+        if (userRole === 'CLINIC_ADMIN') {
+            if (!effectiveClinicId) {
+                throw new ForbiddenError('Clínica do administrador não encontrada')
+            }
+            if (clinic_id && clinic_id !== effectiveClinicId) {
+                throw new ForbiddenError('Você só pode criar usuários na sua própria clínica')
+            }
         }
 
         let idempotencyKey = request.headers.get('Idempotency-Key') || ''
         let seatCheckQuote: any = null
 
-        if (clinic_id) {
+        if (effectiveClinicId) {
             const { checkSeatAdditionAllowed } = await import('@/lib/services/seat-licensing')
             if (!idempotencyKey) {
                 idempotencyKey = (body as any).quote?.quote_id
                     ? `signup_${(body as any).quote.quote_id}`
-                    : `signup_${clinic_id}_${email.toLowerCase()}_${Date.now()}`
+                    : `signup_${effectiveClinicId}_${email.toLowerCase()}_${Date.now()}`
             }
 
-            const seatCheck = await checkSeatAdditionAllowed(clinic_id, {
+            const seatCheck = await checkSeatAdditionAllowed(effectiveClinicId, {
                 quote: (body as any).quote,
                 idempotencyKey,
             })
@@ -64,8 +82,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 seatCheckQuote = seatCheck.quote
             }
         }
-
-        const supabase = createServiceRoleClient()
 
         // Create user in Supabase Auth
         const { data: authData, error: authError } = await supabase.auth.admin.createUser({
@@ -104,7 +120,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 email,
                 full_name,
                 role,
-                clinic_id,
+                clinic_id: effectiveClinicId,
             })
             .select()
             .single()
@@ -119,15 +135,14 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             throw new Error(profileError.message)
         }
 
-        if (seatCheckQuote && clinic_id) {
+        if (seatCheckQuote && effectiveClinicId) {
             try {
                 const { commitSeatConsent } = await import('@/lib/services/seat-licensing')
                 const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip')
                 const ua = request.headers.get('user-agent')
-                const userId = request.headers.get('x-user-id') || authData.user.id
                 await commitSeatConsent({
-                    clinicId: clinic_id,
-                    actorUserId: userId,
+                    clinicId: effectiveClinicId,
+                    actorUserId: authUser.id,
                     targetUserId: authData.user.id,
                     quote: seatCheckQuote,
                     idempotencyKey,

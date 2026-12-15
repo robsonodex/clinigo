@@ -1,7 +1,7 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { type NextRequest } from 'next/server'
-import { createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ValidationError, ForbiddenError } from '@/lib/utils/errors'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { handleApiError, ValidationError, ForbiddenError, UnauthorizedError } from '@/lib/utils/errors'
 import { successResponse } from '@/lib/utils/responses'
 
 export const runtime = 'nodejs'
@@ -21,15 +21,33 @@ interface QueueItem {
  */
 export const GET = withAxiom(async (request: AxiomRequest) => {
     try {
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: authError } = await sessionClient.auth.getUser()
+        if (authError || !authUser) {
+            throw new UnauthorizedError('Autenticação necessária')
+        }
+
+        const supabase = createServiceRoleClient()
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', authUser.id)
+            .single()
+
+        const callerRole = (callerProfile as any)?.role
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST'].includes(callerRole || '')) {
+            throw new ForbiddenError('Acesso negado')
+        }
+
         const { searchParams } = new URL(request.url)
-        const clinicId = request.headers.get('x-clinic-id') || searchParams.get('clinic_id')
+        const clinicId = callerRole === 'SUPER_ADMIN'
+            ? (request.headers.get('x-clinic-id') || searchParams.get('clinic_id') || (callerProfile as any)?.clinic_id)
+            : (callerProfile as any)?.clinic_id
         const doctorId = searchParams.get('doctor_id')
 
         if (!clinicId) {
             throw new ValidationError('clinic_id é obrigatório')
         }
-
-        const supabase = createServiceRoleClient()
 
         let query = supabase
             .from('appointment_queue')
@@ -100,20 +118,38 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
  */
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
-        const userRole = request.headers.get('x-user-role')
-        if (!userRole || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR'].includes(userRole)) {
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: authError } = await sessionClient.auth.getUser()
+        if (authError || !authUser) {
+            throw new UnauthorizedError('Autenticação necessária')
+        }
+
+        const supabase = createServiceRoleClient()
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', authUser.id)
+            .single()
+
+        const userRole = (callerProfile as any)?.role
+        const callerClinicId = (callerProfile as any)?.clinic_id
+        if (!userRole || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST'].includes(userRole)) {
             throw new ForbiddenError('Sem permissão para gerenciar a fila')
+        }
+
+        if (userRole !== 'SUPER_ADMIN' && !callerClinicId) {
+            throw new ForbiddenError('Clínica não identificada')
         }
 
         const body = await request.json()
         const { action, queue_id, doctor_id } = body
 
-        const supabase = createServiceRoleClient()
+        const scopeClinic = <T extends { eq: (col: string, val: any) => T }>(q: T): T =>
+            userRole === 'SUPER_ADMIN' ? q : q.eq('clinic_id', callerClinicId)
 
         switch (action) {
             case 'call_next': {
-                // Get next patient in queue for doctor
-                const { data: nextPatient, error } = await supabase
+                let nextQuery = supabase
                     .from('appointment_queue')
                     .select('*')
                     .eq('doctor_id', doctor_id)
@@ -121,17 +157,18 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                     .order('priority_score', { ascending: true })
                     .order('entered_queue_at', { ascending: true })
                     .limit(1)
-                    .single()
+                if (userRole !== 'SUPER_ADMIN') nextQuery = nextQuery.eq('clinic_id', callerClinicId)
+                const { data: nextPatient, error } = await nextQuery.single()
 
                 if (error || !nextPatient) {
                     return successResponse({ message: 'Nenhum paciente na fila', called: false })
                 }
 
-                // Update status to called
-                await (supabase
-                    .from('appointment_queue') as any)
-                    .update({ status: 'called', called_at: new Date().toISOString() })
-                    .eq('id', (nextPatient as any).id)
+                await scopeClinic(
+                    (supabase.from('appointment_queue') as any)
+                        .update({ status: 'called', called_at: new Date().toISOString() })
+                        .eq('id', (nextPatient as any).id)
+                )
 
                 return successResponse({
                     message: 'Paciente chamado!',
@@ -141,13 +178,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             }
 
             case 'recall': {
-                // Re-call an already called patient (updates called_at to re-trigger TV panel)
                 if (!queue_id) throw new ValidationError('queue_id é obrigatório')
 
-                await (supabase
-                    .from('appointment_queue') as any)
-                    .update({ called_at: new Date().toISOString() })
-                    .eq('id', queue_id)
+                await scopeClinic(
+                    (supabase.from('appointment_queue') as any)
+                        .update({ called_at: new Date().toISOString() })
+                        .eq('id', queue_id)
+                )
 
                 return successResponse({
                     message: 'Paciente chamado novamente!',
@@ -158,13 +195,14 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             case 'start_consultation': {
                 if (!queue_id) throw new ValidationError('queue_id é obrigatório')
 
-                await (supabase
-                    .from('appointment_queue') as any)
-                    .update({
-                        status: 'in_consultation',
-                        consultation_started_at: new Date().toISOString()
-                    })
-                    .eq('id', queue_id)
+                await scopeClinic(
+                    (supabase.from('appointment_queue') as any)
+                        .update({
+                            status: 'in_consultation',
+                            consultation_started_at: new Date().toISOString()
+                        })
+                        .eq('id', queue_id)
+                )
 
                 return successResponse({ message: 'Consulta iniciada' })
             }
@@ -172,28 +210,25 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             case 'end_consultation': {
                 if (!queue_id) throw new ValidationError('queue_id é obrigatório')
 
-                // Get queue item to update appointment
-                const { data: queueItem } = await supabase
-                    .from('appointment_queue')
-                    .select('appointment_id')
-                    .eq('id', queue_id)
-                    .single()
+                let itemQ = supabase.from('appointment_queue').select('appointment_id, clinic_id').eq('id', queue_id)
+                if (userRole !== 'SUPER_ADMIN') itemQ = itemQ.eq('clinic_id', callerClinicId)
+                const { data: queueItem } = await itemQ.single()
+                if (!queueItem) throw new ForbiddenError('Item da fila não encontrado para esta clínica')
 
-                await (supabase
-                    .from('appointment_queue') as any)
-                    .update({
-                        status: 'completed',
-                        consultation_ended_at: new Date().toISOString()
-                    })
-                    .eq('id', queue_id)
+                await scopeClinic(
+                    (supabase.from('appointment_queue') as any)
+                        .update({
+                            status: 'completed',
+                            consultation_ended_at: new Date().toISOString()
+                        })
+                        .eq('id', queue_id)
+                )
 
-                // Update appointment status
-                if (queueItem) {
-                    await (supabase
-                        .from('appointments') as any)
+                await scopeClinic(
+                    (supabase.from('appointments') as any)
                         .update({ status: 'COMPLETED' })
                         .eq('id', (queueItem as any).appointment_id)
-                }
+                )
 
                 return successResponse({ message: 'Consulta finalizada' })
             }
@@ -201,23 +236,22 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             case 'no_show': {
                 if (!queue_id) throw new ValidationError('queue_id é obrigatório')
 
-                const { data: queueItem } = await supabase
-                    .from('appointment_queue')
-                    .select('appointment_id')
-                    .eq('id', queue_id)
-                    .single()
+                let itemQ = supabase.from('appointment_queue').select('appointment_id, clinic_id').eq('id', queue_id)
+                if (userRole !== 'SUPER_ADMIN') itemQ = itemQ.eq('clinic_id', callerClinicId)
+                const { data: queueItem } = await itemQ.single()
+                if (!queueItem) throw new ForbiddenError('Item da fila não encontrado para esta clínica')
 
-                await (supabase
-                    .from('appointment_queue') as any)
-                    .update({ status: 'no_show' })
-                    .eq('id', queue_id)
+                await scopeClinic(
+                    (supabase.from('appointment_queue') as any)
+                        .update({ status: 'no_show' })
+                        .eq('id', queue_id)
+                )
 
-                if (queueItem) {
-                    await (supabase
-                        .from('appointments') as any)
+                await scopeClinic(
+                    (supabase.from('appointments') as any)
                         .update({ status: 'NO_SHOW' })
                         .eq('id', (queueItem as any).appointment_id)
-                }
+                )
 
                 return successResponse({ message: 'Paciente marcado como não compareceu' })
             }

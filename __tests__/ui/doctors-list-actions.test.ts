@@ -7,8 +7,8 @@ describe('Lista de Profissionais / Terapeutas (/dashboard/medicos) — Ações V
         'utf8'
     )
 
-    it('deve exibir botões diretos e visíveis na tabela sem esconder ações em menu de três pontinhos (MoreVertical)', () => {
-        expect(source).toContain('Ações Rápidas')
+    it('deve exibir ações padronizadas (Abrir Ficha, Horários e menu Mais ações) sem quebrar largura da tabela', () => {
+        expect(source).toContain('Ações')
         expect(source).toContain('Abrir Ficha')
         expect(source).toContain('Contratos')
         expect(source).toContain('Valores')

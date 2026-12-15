@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Loader2, Plus, User, Stethoscope, Search, FileText, Calendar, Activity, FileSpreadsheet, RotateCw, Shield, X } from "lucide-react"
-import PatientSelector from "@/components/prontuarios/patient-selector"
+import PatientSelector, { type SelectedPatientSummary } from "@/components/prontuarios/patient-selector"
 import PatientHistory from "@/components/prontuarios/patient-history"
 import { MedicalRecord } from "@/lib/types/database"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -76,6 +76,7 @@ export default function ProntuariosPage() {
     const [showNewRecordModal, setShowNewRecordModal] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
     const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
+    const [selectedPatientInfo, setSelectedPatientInfo] = useState<SelectedPatientSummary | null>(null)
     const [quickPatientData, setQuickPatientData] = useState<any>(null)
     const [isRegisteringPatient, setIsRegisteringPatient] = useState(false)
     const { user, profile, supabase } = useAuth()
@@ -457,56 +458,53 @@ export default function ProntuariosPage() {
     const handleCloseModal = () => {
         setShowNewRecordModal(false)
         setSelectedPatientId(null)
+        setSelectedPatientInfo(null)
         setQuickPatientData(null)
         setIsRegisteringPatient(false)
     }
 
     return (
         <div className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Cabeçalho Corporativo */}
+            {/* Cabeçalho Editorial */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-2.5">
-                    <FileText className="w-5 h-5 text-muted-foreground shrink-0" />
-                    <div>
-                        <h1 className="text-xl font-semibold text-foreground tracking-tight">Prontuários</h1>
-                        <p className="text-xs text-muted-foreground mt-0.5">Gerencie prontuários e históricos de pacientes</p>
-                    </div>
+                <div>
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight">Prontuários</h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">Gerencie prontuários e históricos clínicos de pacientes</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <SessionPlansDropdown />
+                    <SessionPlansDropdown className="h-9 min-h-[44px] sm:min-h-[36px]" />
                     {canExportExcel && (
                         <Button
                             type="button"
                             variant="outline"
                             onClick={handleOpenExportModal}
-                            className="h-10 min-h-[40px] px-3.5 text-xs font-medium gap-2 rounded-md border-border shadow-none"
+                            className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium gap-1.5 rounded-md border-border shadow-none"
                         >
-                            <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                            <FileSpreadsheet className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                             <span>Exportar Excel</span>
                         </Button>
                     )}
                     <Button
                         type="button"
                         onClick={() => setShowNewRecordModal(true)}
-                        className="h-10 min-h-[40px] px-3.5 text-xs font-medium gap-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-none border-0"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-4 text-xs font-medium gap-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground shadow-none border-0"
                     >
-                        <Plus className="w-4 h-4 shrink-0" />
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
                         <span>Novo Prontuário</span>
                     </Button>
                 </div>
             </div>
 
-            {/* Barra de Filtros e Busca */}
-            <div className="bg-card border border-border rounded-xl p-3 sm:p-4 space-y-3">
+            {/* Barra de Filtros e Busca — Cantos uniformes 8px e sem texto cortado */}
+            <div className="bg-card border border-border rounded-xl p-3.5 sm:p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-                    <div className={clinicDoctors.length > 0 ? 'lg:col-span-3 space-y-1.5' : 'lg:col-span-5 space-y-1.5'}>
+                    <div className={clinicDoctors.length > 0 ? 'lg:col-span-4 space-y-1.5' : 'lg:col-span-6 space-y-1.5'}>
                         <Label className="text-xs font-medium text-muted-foreground">Paciente</Label>
                         <div className="relative">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                             <Input
-                                placeholder="Buscar por nome do paciente..."
-                                className="pl-10 pr-3 min-h-[44px] h-11 bg-slate-50/50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 rounded-xs focus-visible:ring-emerald-500/20 focus-visible:border-emerald-500 font-medium text-slate-700 dark:text-slate-200 placeholder:text-slate-400/80"
-                                style={{ fontSize: '16px' }}
+                                placeholder="Buscar paciente..."
+                                className="pl-9 pr-3 min-h-[40px] sm:min-h-[36px] h-10 sm:h-9 rounded-md text-sm"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 onKeyDown={(e) => {
@@ -516,20 +514,20 @@ export default function ProntuariosPage() {
                         </div>
                     </div>
 
-                    <div className="lg:col-span-3 space-y-1.5">
+                    <div className="lg:col-span-2 space-y-1.5">
                         <Label className="text-xs font-medium text-muted-foreground">Mês de Referência</Label>
                         <Select value={selectedMonth} onValueChange={handleMonthChange}>
-                            <SelectTrigger className="min-h-[44px] h-11 rounded-xs">
+                            <SelectTrigger className="min-h-[40px] sm:min-h-[36px] h-10 sm:h-9 rounded-md text-xs sm:text-sm">
                                 <SelectValue placeholder="Mais recentes" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="recent">Mais recentes (padrão)</SelectItem>
+                                <SelectItem value="recent">Mais recentes</SelectItem>
                                 {monthOptions.map((opt) => (
                                     <SelectItem key={opt.value} value={opt.value}>
                                         {opt.label}
                                     </SelectItem>
                                 ))}
-                                <SelectItem value="custom">Período personalizado</SelectItem>
+                                <SelectItem value="custom">Personalizado</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
@@ -543,8 +541,7 @@ export default function ProntuariosPage() {
                                 setStartDate(e.target.value)
                                 setSelectedMonth(e.target.value || endDate ? 'custom' : 'recent')
                             }}
-                            className="min-h-[44px] h-11 rounded-xs"
-                            style={{ fontSize: '16px' }}
+                            className="min-h-[40px] sm:min-h-[36px] h-10 sm:h-9 rounded-md text-xs sm:text-sm tabular-nums"
                         />
                     </div>
 
@@ -557,8 +554,7 @@ export default function ProntuariosPage() {
                                 setEndDate(e.target.value)
                                 setSelectedMonth(startDate || e.target.value ? 'custom' : 'recent')
                             }}
-                            className="min-h-[44px] h-11 rounded-xs"
-                            style={{ fontSize: '16px' }}
+                            className="min-h-[40px] sm:min-h-[36px] h-10 sm:h-9 rounded-md text-xs sm:text-sm tabular-nums"
                         />
                     </div>
 
@@ -566,11 +562,11 @@ export default function ProntuariosPage() {
                         <div className="sm:col-span-2 lg:col-span-2 space-y-1.5">
                             <Label className="text-xs font-medium text-muted-foreground">{profLabel.singular}</Label>
                             <Select value={filterDoctorId} onValueChange={setFilterDoctorId}>
-                                <SelectTrigger className="min-h-[44px] h-11 rounded-xs">
+                                <SelectTrigger className="min-h-[40px] sm:min-h-[36px] h-10 sm:h-9 rounded-md text-xs sm:text-sm">
                                     <SelectValue placeholder="Todos" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">Todos os profissionais</SelectItem>
+                                    <SelectItem value="all">Todos</SelectItem>
                                     {clinicDoctors.map((doc: any) => (
                                         <SelectItem key={doc.id} value={doc.id}>
                                             {doc.user?.full_name || 'Profissional'}
@@ -588,9 +584,9 @@ export default function ProntuariosPage() {
                                 variant="outline"
                                 onClick={() => fetchRecords(search)}
                                 disabled={isLoading}
-                                className="min-h-[44px] h-10 px-4 rounded-md text-xs font-medium"
+                                className="min-h-[40px] sm:min-h-[34px] h-10 sm:h-8 px-3.5 rounded-md text-xs font-medium"
                             >
-                                <Search className="w-4 h-4 mr-1.5" />
+                                <Search className="w-3.5 h-3.5 mr-1.5" />
                                 Buscar
                             </Button>
                             <Button
@@ -599,9 +595,9 @@ export default function ProntuariosPage() {
                                 onClick={() => fetchRecords(search)}
                                 disabled={isLoading}
                                 title="Atualizar lista"
-                                className="min-h-[44px] h-10 px-3 rounded-md text-xs text-muted-foreground"
+                                className="min-h-[40px] sm:min-h-[34px] h-10 sm:h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
                             >
-                                <RotateCw className={`w-4 h-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+                                <RotateCw className={`w-3.5 h-3.5 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
                                 Atualizar
                             </Button>
                             {hasActiveFilters && (
@@ -610,17 +606,17 @@ export default function ProntuariosPage() {
                                     variant="ghost"
                                     onClick={handleResetFilters}
                                     disabled={isLoading}
-                                    className="min-h-[44px] h-10 px-3 rounded-md text-xs text-muted-foreground"
+                                    className="min-h-[40px] sm:min-h-[34px] h-10 sm:h-8 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
                                 >
-                                    <X className="w-4 h-4 mr-1" />
+                                    <X className="w-3.5 h-3.5 mr-1" />
                                     Limpar filtros
                                 </Button>
                             )}
                         </div>
                         {!isLoading && records.length > 0 && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-muted-foreground tabular-nums">
                                 {totalRecords > records.length
-                                    ? `Exibindo ${records.length} de ${totalRecords} evoluções encontradas${canExportExcel ? ' (use Exportar Excel para baixar todas)' : ''}.`
+                                    ? `Exibindo ${records.length} de ${totalRecords} registros${canExportExcel ? ' (use Exportar Excel para baixar todos)' : ''}.`
                                     : `${records.length} ${records.length === 1 ? 'registro exibido' : 'registros exibidos'}.`}
                             </p>
                         )}
@@ -628,87 +624,68 @@ export default function ProntuariosPage() {
                 </div>
             </div>
 
-            {/* Tabela Premium */}
-            <Card className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm overflow-hidden bg-white dark:bg-slate-900/40">
+            {/* Tabela Editorial Limpa */}
+            <Card className="rounded-xl border border-border shadow-none overflow-hidden bg-card">
                 <CardContent className="p-0">
                     {isLoading ? (
                         <div className="flex justify-center p-12">
-                            <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                         </div>
                     ) : records.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-16 text-center">
-                            <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-4">
-                                <FileText className="h-8 w-8 text-slate-400" />
+                        <div className="flex flex-col items-center justify-center py-14 text-center">
+                            <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center mb-3">
+                                <FileText className="h-6 w-6 text-muted-foreground" />
                             </div>
-                            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Nenhum prontuário encontrado</p>
-                            <p className="text-xs text-slate-400 mt-1">Inicie um atendimento para criar um prontuário</p>
+                            <p className="text-sm font-medium text-foreground">Nenhum prontuário encontrado</p>
+                            <p className="text-xs text-muted-foreground mt-1">Inicie um atendimento para registrar um prontuário</p>
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
                         <Table>
-                            <TableHeader className="bg-slate-50/75 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-850">
+                            <TableHeader className="bg-muted/40 border-b border-border">
                                 <TableRow className="hover:bg-transparent border-none">
-                                    <TableHead className="py-3 px-6 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Paciente</TableHead>
-                                    <TableHead className="py-3 px-6 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Data</TableHead>
-                                    <TableHead className="py-3 px-6 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">{profLabel.singular || 'Profissional'}</TableHead>
-                                    <TableHead className="py-3 px-6 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Queixa</TableHead>
-                                    <TableHead className="py-3 px-6 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-right">Ações</TableHead>
+                                    <TableHead className="py-3 px-5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Paciente</TableHead>
+                                    <TableHead className="py-3 px-5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider whitespace-nowrap">Data</TableHead>
+                                    <TableHead className="py-3 px-5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{profLabel.singular || 'Profissional'}</TableHead>
+                                    <TableHead className="py-3 px-5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Queixa</TableHead>
+                                    <TableHead className="py-3 px-5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider text-right whitespace-nowrap">Ações</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody className="divide-y divide-slate-100/60 dark:divide-slate-850/60">
+                            <TableBody className="divide-y divide-border/60">
                                 {records.map((record) => {
-                                    const gradients = [
-                                        { from: '#4F46E5', to: '#06B6D4' },
-                                        { from: '#0EA5E9', to: '#2563EB' },
-                                        { from: '#10B981', to: '#059669' },
-                                        { from: '#8B5CF6', to: '#D946EF' },
-                                        { from: '#F59E0B', to: '#EF4444' }
-                                    ]
                                     const pName = record.patient_name || ''
-                                    const charSum = pName.split('').reduce((a: number, c: string) => a + c.charCodeAt(0), 0)
-                                    const theme = gradients[charSum % gradients.length]
                                     const initials = pName.split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || 'PA'
                                     return (
-                                    <TableRow key={record.id} className="group cursor-pointer hover:bg-slate-50/40 dark:hover:bg-slate-850/30 border-none transition-all duration-200" onClick={() => router.push(`/dashboard/prontuarios/${record.appointment_id || record.id}`)}>
-                                        <TableCell className="py-3 px-6 font-medium">
+                                    <TableRow key={record.id} className="group cursor-pointer hover:bg-muted/35 border-none transition-colors" onClick={() => router.push(`/dashboard/prontuarios/${record.appointment_id || record.id}`)}>
+                                        <TableCell className="py-3 px-5">
                                             <div className="flex items-center gap-3">
-                                                <div
-                                                    style={{ background: `linear-gradient(135deg, ${theme.from}, ${theme.to})` }}
-                                                    className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm transition-transform duration-300 group-hover:scale-105"
-                                                >
+                                                <div className="w-8 h-8 rounded-md bg-muted text-foreground/80 border border-border flex items-center justify-center text-xs font-medium shrink-0 group-hover:border-primary/40 group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
                                                     {initials}
                                                 </div>
-                                                <span className="font-semibold text-slate-700 dark:text-slate-200 text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-500 transition-colors">{record.patient_name}</span>
+                                                <span className="font-medium text-foreground text-sm group-hover:text-primary transition-colors">{record.patient_name}</span>
                                             </div>
                                         </TableCell>
-                                        <TableCell className="py-3 px-6">
-                                            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                                                <Calendar className="h-3 w-3" />
+                                        <TableCell className="py-3 px-5 whitespace-nowrap">
+                                            <div className="flex items-center gap-1.5 text-xs text-foreground/80 tabular-nums">
+                                                <Calendar className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                                                 <span>
                                                     {format(new Date(record.date || record.created_at), "dd/MM/yyyy", { locale: ptBR })}
                                                 </span>
                                             </div>
                                         </TableCell>
-                                        <TableCell className="py-3 px-6 text-sm text-slate-600 dark:text-slate-300">{record.doctor_name}</TableCell>
-                                        <TableCell className="py-3 px-6 max-w-[200px] truncate text-sm text-slate-500">
-                                            {record.chief_complaint || '-'}
+                                        <TableCell className="py-3 px-5 text-sm text-foreground/85">{record.doctor_name}</TableCell>
+                                        <TableCell className="py-3 px-5 max-w-[260px] truncate text-sm text-muted-foreground">
+                                            {record.chief_complaint || '—'}
                                         </TableCell>
-                                        <TableCell className="py-3 px-6 text-right">
-                                            <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                                                {hasPsicomotricidade && record.patient_id && (
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        className="h-8 px-2 text-xs font-medium text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                                                        title="Abrir Ficha de Psicomotricidade deste paciente"
-                                                        onClick={() => router.push(`/dashboard/pacientes/${record.patient_id}/psicomotricidade`)}
-                                                    >
-                                                        <Activity className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-                                                        Psicomotricidade
-                                                    </Button>
-                                                )}
-                                                <Button variant="ghost" size="sm" className="rounded-md text-xs text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20" onClick={() => router.push(`/dashboard/prontuarios/${record.appointment_id || record.id}`)}>
-                                                    <FileText className="h-4 w-4 mr-1.5" />
+                                        <TableCell className="py-3 px-5 text-right whitespace-nowrap">
+                                            <div className="inline-flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-8 px-3 rounded-md border-border bg-card hover:bg-accent hover:text-accent-foreground hover:border-primary/30 text-xs font-medium gap-1.5 shadow-none"
+                                                    onClick={() => router.push(`/dashboard/prontuarios/${record.appointment_id || record.id}`)}
+                                                >
+                                                    <FileText className="h-3.5 w-3.5 text-primary" />
                                                     Abrir
                                                 </Button>
                                             </div>
@@ -725,33 +702,31 @@ export default function ProntuariosPage() {
 
             {/* Modal de Psicomotricidade Rápido */}
             <Dialog open={showPsicoModal} onOpenChange={setShowPsicoModal}>
-                <DialogContent className="max-w-md w-[95vw] sm:w-full p-6">
+                <DialogContent className="max-w-lg w-[95vw] sm:w-full p-6">
                     <DialogHeader>
-                        <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2">
-                            <Activity className="w-5 h-5" />
-                        </div>
-                        <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">
+                        <DialogTitle className="text-base font-semibold text-foreground">
                             Prontuário de Psicomotricidade
                         </DialogTitle>
-                        <DialogDescription className="text-xs text-slate-500">
+                        <DialogDescription className="text-xs text-muted-foreground">
                             Selecione o paciente para abrir diretamente a Ficha de Avaliação e Evolução Psicomotora.
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="py-3">
-                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
-                            Buscar Paciente
+                    <div className="py-2">
+                        <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                            Paciente
                         </label>
                         <PatientSelector
-                            value={psicoPatientId || ''}
+                            value={psicoPatientId || null}
                             onChange={(id) => setPsicoPatientId(id)}
                         />
                     </div>
 
                     <DialogFooter className="flex-col sm:flex-row gap-2">
                         <Button
+                            type="button"
                             variant="outline"
-                            className="w-full sm:w-auto h-10 min-h-[44px]"
+                            className="w-full sm:w-auto h-9 min-h-[44px] sm:min-h-[36px] rounded-md"
                             onClick={() => {
                                 setShowPsicoModal(false)
                                 setPsicoPatientId(null)
@@ -760,8 +735,9 @@ export default function ProntuariosPage() {
                             Cancelar
                         </Button>
                         <Button
+                            type="button"
                             disabled={!psicoPatientId}
-                            className="w-full sm:w-auto h-10 min-h-[44px] bg-primary hover:bg-primary/90 text-white font-medium"
+                            className="w-full sm:w-auto h-9 min-h-[44px] sm:min-h-[36px] rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
                             onClick={() => {
                                 if (psicoPatientId) {
                                     setShowPsicoModal(false)
@@ -769,7 +745,7 @@ export default function ProntuariosPage() {
                                 }
                             }}
                         >
-                            <Activity className="w-4 h-4 mr-1.5" />
+                            <Activity className="w-3.5 h-3.5 mr-1.5" />
                             Acessar Psicomotricidade
                         </Button>
                     </DialogFooter>
@@ -796,12 +772,12 @@ export default function ProntuariosPage() {
                             />
                         ) : (
                             <div className="space-y-4">
-                                <div className="bg-blue-50 border border-blue-200 rounded-md p-4 flex gap-3">
-                                    <Stethoscope className="w-5 h-5 text-blue-600 flex-shrink-0" />
+                                <div className="bg-muted/50 border border-border rounded-lg p-3.5 flex gap-3">
+                                    <Stethoscope className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                     <div>
-                                        <h4 className="font-medium text-blue-900">Novo Atendimento</h4>
-                                        <p className="text-sm text-blue-800 mt-1">
-                                            Isso criará um agendamento do tipo "Avulso" para <strong>agora</strong> e abrirá o prontuário para preenchimento imediato.
+                                        <h4 className="text-xs font-semibold text-foreground">Novo Atendimento</h4>
+                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                            Cria um atendimento avulso para agora e abre o prontuário imediatamente.
                                         </p>
                                     </div>
                                 </div>
@@ -830,36 +806,60 @@ export default function ProntuariosPage() {
 
                                 {/* Show selected patient (either from search or quick reg) */}
                                 {(selectedPatientId || quickPatientData) ? (
-                                    <div className="p-4 border rounded-lg bg-muted/50 flex items-center justify-between">
-                                        <div className="flex items-center gap-3">
-                                            <div className="p-2 bg-primary/10 rounded-full">
-                                                <User className="h-5 w-5 text-primary" />
+                                    <div className="p-3.5 border border-border rounded-lg bg-muted/40 flex items-center justify-between gap-3">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="w-9 h-9 rounded-md bg-background border border-border flex items-center justify-center text-xs font-medium text-foreground/80 shrink-0">
+                                                {(quickPatientData?.full_name || selectedPatientInfo?.full_name || 'PA')
+                                                    .trim()
+                                                    .split(/\s+/)
+                                                    .slice(0, 2)
+                                                    .map((p: string) => p[0]?.toUpperCase() || '')
+                                                    .join('') || <User className="h-4 w-4 text-muted-foreground" />}
                                             </div>
-                                            <div>
-                                                <p className="font-medium">
-                                                    {quickPatientData ? quickPatientData.full_name : "Paciente Selecionado"}
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-medium text-foreground truncate">
+                                                    {quickPatientData
+                                                        ? quickPatientData.full_name
+                                                        : selectedPatientInfo?.full_name || 'Paciente selecionado'}
                                                 </p>
-                                                <p className="text-sm text-muted-foreground">
-                                                    {quickPatientData ? (quickPatientData.cpf || quickPatientData.phone) : "ID: " + selectedPatientId}
+                                                <p className="text-xs text-muted-foreground tabular-nums truncate">
+                                                    {quickPatientData
+                                                        ? (quickPatientData.cpf || quickPatientData.phone || 'Novo cadastro rápido')
+                                                        : ([
+                                                            selectedPatientInfo?.cpf
+                                                                ? `CPF ${selectedPatientInfo.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}`
+                                                                : null,
+                                                            selectedPatientInfo?.phone || null,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(' · ') || 'Cadastro confirmado')}
                                                 </p>
                                                 {quickPatientData && (
-                                                    <Badge variant="secondary" className="mt-1 text-xs">Novo Cadastro</Badge>
+                                                    <Badge variant="secondary" className="mt-1 text-[11px] font-medium">Novo Cadastro</Badge>
                                                 )}
                                             </div>
                                         </div>
-                                        <Button variant="ghost" size="sm" onClick={() => {
-                                            setSelectedPatientId(null)
-                                            setQuickPatientData(null)
-                                        }}>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-8 px-2.5 text-xs rounded-md shrink-0"
+                                            onClick={() => {
+                                                setSelectedPatientId(null)
+                                                setSelectedPatientInfo(null)
+                                                setQuickPatientData(null)
+                                            }}
+                                        >
                                             Trocar
                                         </Button>
                                     </div>
                                 ) : (
-                                    <div className="space-y-2">
-                                        <Label>Buscar Paciente</Label>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs font-medium text-muted-foreground">Paciente</Label>
                                         <PatientSelector
                                             value={selectedPatientId}
                                             onChange={setSelectedPatientId}
+                                            onSelectPatient={(patient) => setSelectedPatientInfo(patient)}
                                             onNewPatient={() => setIsRegisteringPatient(true)}
                                         />
                                     </div>

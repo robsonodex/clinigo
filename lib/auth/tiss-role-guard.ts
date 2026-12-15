@@ -104,8 +104,8 @@ export async function enforceTissAdministrativeGuard(
     const user = authData?.user;
 
     if (authError || !user) {
-        // Se há headers válidos mockados em ambiente de teste ou requisição proxy
-        if (headerUserId && headerRole) {
+        // Fallback por headers mockados estritamente restrito ao ambiente de testes automatizados
+        if (process.env.NODE_ENV === 'test' && headerUserId && headerRole) {
             if (!allowedRoles.includes(headerRole)) {
                 return {
                     authorized: false,

@@ -106,9 +106,10 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         for (const g of allGuides) {
             const reqVal = Number(g.total_value || 0);
             const glVal = Number(g.glosa_value || 0);
+            const isSettledStatus = ['APPROVED', 'PAID', 'PARTIALLY_APPROVED', 'PARTIALLY_GLOSED', 'DENIED', 'TOTALLY_GLOSED'].includes(g.status);
             const appVal = g.paid_value !== null && g.paid_value !== undefined
                 ? Number(g.paid_value)
-                : Math.max(0, reqVal - glVal);
+                : (isSettledStatus ? Math.max(0, reqVal - glVal) : 0);
 
             billedValue += reqVal;
             approvedValue += appVal;

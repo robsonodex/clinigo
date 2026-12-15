@@ -29,31 +29,37 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const trimmedPin = pin.trim()
         const adminDb = createServiceRoleClient()
 
-        // 1. Descobrir a clínica a partir do token do dispositivo pareado (se fornecido)
-        let clinicId: string | null = null
-        if (device_token) {
-            const { data: device } = await (adminDb as any)
-                .from('clinic_devices')
-                .select('clinic_id, status')
-                .eq('device_token', device_token.trim())
-                .maybeSingle()
-
-            if (device && device.status === 'active') {
-                clinicId = device.clinic_id
-            }
+        // 1. Descobrir a clínica a partir do token do dispositivo pareado (obrigatório para isolamento multi-tenant)
+        const deviceTokenHeader = request.headers.get('x-clinigo-device-token')
+        const resolvedDeviceToken = (typeof device_token === 'string' && device_token.trim()) || (deviceTokenHeader && deviceTokenHeader.trim()) || ''
+        if (!resolvedDeviceToken) {
+            return NextResponse.json({
+                success: false,
+                error: 'Dispositivo não pareado. Pareie este terminal em Configurações > Dispositivos Pareados.'
+            }, { status: 403 })
         }
 
-        // 2. Buscar PINs ativos
-        let query = (adminDb as any)
+        const { data: device } = await (adminDb as any)
+            .from('clinic_devices')
+            .select('clinic_id, status')
+            .eq('device_token', resolvedDeviceToken)
+            .maybeSingle()
+
+        if (!device || device.status !== 'active' || !device.clinic_id) {
+            return NextResponse.json({
+                success: false,
+                error: 'Dispositivo inválido ou revogado.'
+            }, { status: 403 })
+        }
+
+        const clinicId: string = device.clinic_id
+
+        // 2. Buscar PINs ativos estritamente da clínica deste dispositivo
+        const { data: pins, error: pinError } = await (adminDb as any)
             .from('reception_pins')
             .select('id, clinic_id, pin_hash, label, status')
             .eq('status', 'active')
-
-        if (clinicId) {
-            query = query.eq('clinic_id', clinicId)
-        }
-
-        const { data: pins, error: pinError } = await query
+            .eq('clinic_id', clinicId)
 
         if (pinError) {
             console.error('[PIN Login] Erro ao consultar PINs:', pinError)

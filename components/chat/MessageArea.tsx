@@ -5,13 +5,45 @@ import { createClient } from '@/lib/supabase/client'
 import { MessageBubble } from './MessageBubble'
 import { MessageInput } from './MessageInput'
 import type { ChatConversation, ChatMessage } from './ChatLayout'
-import { UserPlus, X, Search } from 'lucide-react'
+import { UserPlus, Search, MessageSquare, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
+import { toast } from 'sonner'
 
 interface MessageAreaProps {
     conversationId: string
     conversation: ChatConversation
     currentUserId: string
     onMessagesUpdated: () => void
+    onlineUsers?: Set<string>
+}
+
+const ROLE_LABELS: Record<string, string> = {
+    CLINIC_ADMIN: 'Administrador',
+    DOCTOR: 'Profissional',
+    RECEPTIONIST: 'Recepção',
+    STAFF: 'Equipe',
+    SUPER_ADMIN: 'Suporte',
+}
+
+function getInitials(name: string): string {
+    const cleaned = name
+        .replace(/^Chat com\s+/i, '')
+        .replace(/^(Dra?\.?|Prof\.?)\s+/i, '')
+        .trim()
+    const parts = cleaned.split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return 'CH'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
 export function MessageArea({
@@ -19,19 +51,22 @@ export function MessageArea({
     conversation,
     currentUserId,
     onMessagesUpdated,
+    onlineUsers = new Set(),
 }: MessageAreaProps) {
     const [messages, setMessages] = useState<ChatMessage[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
     const [editingContent, setEditingContent] = useState('')
-    
+    const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+    const [isDeletingMessage, setIsDeletingMessage] = useState(false)
+
     // Add participants state
     const [showAddParticipants, setShowAddParticipants] = useState(false)
     const [availableUsers, setAvailableUsers] = useState<Array<{ id: string; full_name: string; role: string }>>([])
     const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set())
     const [searchAvailableUsers, setSearchAvailableUsers] = useState('')
     const [isAdding, setIsAdding] = useState(false)
-    
+
     const scrollRef = useRef<HTMLDivElement>(null)
     const isFirstLoad = useRef(true)
 
@@ -50,7 +85,6 @@ export function MessageArea({
             if (res.ok) {
                 const result = await res.json()
                 setMessages(result.data || [])
-                // Scroll to bottom on first load
                 if (isFirstLoad.current) {
                     isFirstLoad.current = false
                     setTimeout(() => scrollToBottom(false), 50)
@@ -70,7 +104,6 @@ export function MessageArea({
         fetchMessages()
     }, [conversationId, fetchMessages])
 
-    // Realtime subscription for this conversation's messages
     useEffect(() => {
         const supabase = createClient()
 
@@ -86,7 +119,6 @@ export function MessageArea({
                 },
                 async (payload) => {
                     if (payload.eventType === 'INSERT') {
-                        // Fetch the full message with sender info
                         const { data: fullMessage } = await supabase
                             .from('chat_messages')
                             .select(`*, sender:sender_id(id, full_name, avatar_url, role)`)
@@ -95,14 +127,12 @@ export function MessageArea({
 
                         if (fullMessage) {
                             setMessages(prev => {
-                                // Avoid duplicates
                                 if (prev.find(m => m.id === fullMessage.id)) return prev
                                 return [...prev, fullMessage as ChatMessage]
                             })
                             setTimeout(() => scrollToBottom(true), 50)
                         }
 
-                        // Mark as read if it's not from us
                         if ((payload.new as ChatMessage).sender_id !== currentUserId) {
                             fetch(`/api/chat/conversations/${conversationId}/read`, { method: 'POST' }).catch(() => {})
                         }
@@ -150,6 +180,7 @@ export function MessageArea({
             }
         } catch (error) {
             console.error('[Chat] Error sending message:', error)
+            toast.error('Erro ao enviar mensagem.')
         }
     }
 
@@ -167,21 +198,29 @@ export function MessageArea({
             }
         } catch (error) {
             console.error('[Chat] Error editing message:', error)
+            toast.error('Erro ao editar mensagem.')
         }
     }
 
-    const handleDeleteMessage = async (messageId: string) => {
-        if (!confirm('Deseja deletar esta mensagem?')) return
+    const confirmDeleteMessage = async () => {
+        if (!pendingDeleteId) return
+        setIsDeletingMessage(true)
         try {
-            const res = await fetch(`/api/chat/messages/${messageId}`, { method: 'DELETE' })
+            const res = await fetch(`/api/chat/messages/${pendingDeleteId}`, { method: 'DELETE' })
             if (res.ok) {
                 setMessages(prev =>
-                    prev.map(m => m.id === messageId ? { ...m, is_deleted: true, content: null } : m)
+                    prev.map(m => m.id === pendingDeleteId ? { ...m, is_deleted: true, content: null } : m)
                 )
                 onMessagesUpdated()
+                setPendingDeleteId(null)
+            } else {
+                toast.error('Não foi possível excluir a mensagem.')
             }
         } catch (error) {
             console.error('[Chat] Error deleting message:', error)
+            toast.error('Erro ao excluir mensagem.')
+        } finally {
+            setIsDeletingMessage(false)
         }
     }
 
@@ -211,7 +250,7 @@ export function MessageArea({
                     .select('id, full_name, role')
                     .eq('clinic_id', profile.clinic_id)
                     .eq('is_active', true)
-                
+
                 if (users) {
                     setAvailableUsers(users.filter(u => !currentParticipantIds.includes(u.id)))
                 }
@@ -234,81 +273,105 @@ export function MessageArea({
                 setShowAddParticipants(false)
                 setSelectedUsers(new Set())
                 onMessagesUpdated()
+                toast.success('Participantes adicionados.')
             } else {
-                alert('Erro ao adicionar participantes.')
+                toast.error('Erro ao adicionar participantes.')
             }
         } catch (error) {
             console.error('[Chat] Error adding participants:', error)
+            toast.error('Erro ao adicionar participantes.')
         } finally {
             setIsAdding(false)
         }
     }
 
-    // Get names of other participants for subtitle
     const otherNames = conversation.participants
         .filter(p => p.user_id !== currentUserId)
         .map(p => p.users?.full_name || 'Usuário')
 
-    // Get conversation title for header
-    const title = conversation.title ||
-        otherNames.join(', ') ||
-        'Conversa'
+    const isOtherOnline = conversation.participants.some(
+        p => p.user_id !== currentUserId && onlineUsers.has(p.user_id)
+    )
 
+    const rawTitle = conversation.title || otherNames.join(', ') || 'Conversa'
+    const title = rawTitle.replace(/^Chat com\s+/i, '').trim() || 'Conversa'
     const headerSubtitle = otherNames.length > 0
-        ? `Você e ${otherNames.join(', ')}`
+        ? `${isOtherOnline ? 'Online · ' : ''}Você e ${otherNames.join(', ')}`
         : 'Conversa'
+
+    const filteredAvailableUsers = availableUsers.filter(user =>
+        user.full_name.toLowerCase().includes(searchAvailableUsers.toLowerCase())
+    )
+
     return (
         <div className="flex-1 flex flex-col min-h-0">
-            {/* Header */}
-            <div className="hidden md:flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-md sticky top-0 z-10 shadow-sm shadow-slate-100/30 dark:shadow-none">
-                <div>
-                    <h3 className="font-bold text-slate-850 dark:text-slate-100 text-sm">{title}</h3>
-                    <p className="text-xs text-slate-450 dark:text-slate-500 mt-0.5">
-                        {headerSubtitle}
-                    </p>
+            {/* Cabeçalho da conversa */}
+            <div className="hidden md:flex items-center justify-between gap-3 px-5 py-3 border-b border-border bg-card shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative shrink-0">
+                        <div className="w-8 h-8 rounded-md bg-muted border border-border text-foreground/80 flex items-center justify-center text-xs font-medium">
+                            {getInitials(title)}
+                        </div>
+                        {isOtherOnline && (
+                            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-card" />
+                        )}
+                    </div>
+                    <div className="min-w-0">
+                        <h3 className="font-semibold text-foreground text-sm truncate">{title}</h3>
+                        <p className="text-xs text-muted-foreground truncate">
+                            {headerSubtitle}
+                        </p>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex items-center gap-2 shrink-0">
                     {conversation.type === 'internal' && (
-                        <button
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => {
                                 setShowAddParticipants(true)
                                 loadAvailableUsers()
                             }}
-                            className="w-9 h-9 flex items-center justify-center text-slate-500 dark:text-slate-450 hover:bg-slate-100 dark:hover:bg-slate-805 hover:text-emerald-600 dark:hover:text-emerald-500 rounded-md border border-transparent hover:border-slate-200/50 dark:hover:border-slate-700/50 transition-all duration-200 cursor-pointer active:scale-90"
+                            className="h-8 px-2.5 text-xs font-medium rounded-md gap-1.5 shadow-none"
                             title="Adicionar Participantes"
                         >
-                            <UserPlus className="w-4.5 h-4.5" />
-                        </button>
+                            <UserPlus className="w-3.5 h-3.5 text-muted-foreground" />
+                            <span>Participantes</span>
+                        </Button>
                     )}
                     {conversation.type === 'support' && (
-                        <span className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-lg border border-amber-500/10 shadow-sm shadow-amber-500/5">
+                        <Badge variant="outline" className="text-[11px] font-medium bg-amber-50 text-amber-800 border-amber-200">
                             Suporte
-                        </span>
+                        </Badge>
                     )}
                     {conversation.type === 'admin_to_clinic' && (
-                        <span className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-lg border border-emerald-500/10 shadow-sm shadow-emerald-500/5">
-                            Admin
-                        </span>
+                        <Badge variant="outline" className="text-[11px] font-medium bg-accent text-primary border-primary/20">
+                            Administração
+                        </Badge>
                     )}
                 </div>
             </div>
 
-            {/* Messages */}
+            {/* Lista de mensagens */}
             <div
                 ref={scrollRef}
-                className="flex-1 overflow-y-auto px-6 py-5 space-y-2 bg-slate-50/20 dark:bg-slate-950/5 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-805"
+                className="flex-1 overflow-y-auto px-5 py-4 space-y-1.5"
             >
                 {isLoading ? (
                     <div className="flex items-center justify-center h-full">
-                        <div className="animate-spin w-8 h-8 border-3 border-emerald-500 border-t-transparent rounded-full shadow-md shadow-emerald-500/10" />
+                        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                     </div>
                 ) : messages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-slate-400 dark:text-slate-500 p-6">
-                        <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800/60 flex items-center justify-center mb-3">
-                            <span className="text-2xl animate-bounce">👋</span>
+                    <div className="flex flex-col items-center justify-center h-full text-center p-6">
+                        <div className="w-10 h-10 rounded-lg bg-muted border border-border flex items-center justify-center mb-2.5 text-muted-foreground">
+                            <MessageSquare className="w-4 h-4" />
                         </div>
-                        <p className="text-sm font-semibold">Nenhuma mensagem por aqui ainda</p>
-                        <p className="text-xs text-slate-400/80 dark:text-slate-500/80 mt-1">Escreva uma mensagem para iniciar o papo!</p>
+                        <p className="text-sm font-medium text-foreground">Nenhuma mensagem ainda</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                            Escreva abaixo para iniciar a conversa com a equipe.
+                        </p>
                     </div>
                 ) : (
                     messages.map((msg, idx) => {
@@ -328,92 +391,127 @@ export function MessageArea({
                                 onStartEdit={() => startEditing(msg)}
                                 onSaveEdit={() => handleEditMessage(msg.id, editingContent)}
                                 onCancelEdit={cancelEditing}
-                                onDelete={() => handleDeleteMessage(msg.id)}
+                                onDelete={() => setPendingDeleteId(msg.id)}
                             />
                         )
                     })
                 )}
             </div>
 
-            {/* Input */}
+            {/* Composer */}
             <MessageInput
                 conversationId={conversationId}
                 onSend={handleSendMessage}
             />
 
-            {/* Add Participants Modal */}
-            {showAddParticipants && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-                    <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/50 dark:border-slate-800/80 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
-                        <div className="px-5 py-4.5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-950/20">
-                            <h3 className="font-bold text-lg text-slate-800 dark:text-slate-100">Adicionar Participantes</h3>
-                            <button 
-                                onClick={() => setShowAddParticipants(false)} 
-                                className="w-8 h-8 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-105 dark:hover:bg-slate-800 active:scale-90 transition-all cursor-pointer"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
+            {/* Modal de confirmação de exclusão de mensagem */}
+            <Dialog open={Boolean(pendingDeleteId)} onOpenChange={(open) => !open && setPendingDeleteId(null)}>
+                <DialogContent className="max-w-sm w-[95vw] sm:w-full">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-semibold">Excluir mensagem?</DialogTitle>
+                        <DialogDescription className="text-xs">
+                            A mensagem será marcada como apagada para os participantes da conversa.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setPendingDeleteId(null)}
+                            disabled={isDeletingMessage}
+                            className="h-9 rounded-md text-xs"
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={confirmDeleteMessage}
+                            disabled={isDeletingMessage}
+                            className="h-9 rounded-md text-xs"
+                        >
+                            {isDeletingMessage ? 'Excluindo...' : 'Excluir'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal de adicionar participantes */}
+            <Dialog open={showAddParticipants} onOpenChange={setShowAddParticipants}>
+                <DialogContent className="max-w-md w-[95vw] sm:w-full">
+                    <DialogHeader>
+                        <DialogTitle className="text-base font-semibold">Adicionar Participantes</DialogTitle>
+                        <DialogDescription className="text-xs">
+                            Selecione os membros da clínica para incluir nesta conversa.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-3 py-2">
+                        <div className="relative">
+                            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                            <Input
+                                type="text"
+                                value={searchAvailableUsers}
+                                onChange={(e) => setSearchAvailableUsers(e.target.value)}
+                                placeholder="Buscar por nome..."
+                                className="h-9 pl-8 rounded-md text-xs"
+                            />
                         </div>
-                        <div className="p-5 border-b border-slate-100 dark:border-slate-800/60">
-                            <div className="relative">
-                                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-                                <input
-                                    type="text"
-                                    value={searchAvailableUsers}
-                                    onChange={(e) => setSearchAvailableUsers(e.target.value)}
-                                    placeholder="Buscar por nome..."
-                                    className="w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-950/50 border border-slate-250 dark:border-slate-800 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
-                                />
-                            </div>
-                        </div>
-                        <div className="p-5 max-h-[50vh] overflow-y-auto space-y-1.5 bg-slate-50/30 dark:bg-slate-950/10">
-                            {availableUsers.length === 0 ? (
-                                <p className="text-sm text-slate-400 text-center py-6">Nenhum usuário disponível para adicionar.</p>
+
+                        <div className="max-h-56 overflow-y-auto divide-y divide-border/60 border border-border rounded-md bg-card">
+                            {filteredAvailableUsers.length === 0 ? (
+                                <p className="text-xs text-muted-foreground text-center py-6">
+                                    Nenhum usuário disponível para adicionar.
+                                </p>
                             ) : (
-                                availableUsers
-                                    .filter(user => user.full_name.toLowerCase().includes(searchAvailableUsers.toLowerCase()))
-                                    .map(user => (
-                                        <label key={user.id} className="flex items-center gap-3.5 p-3 bg-white dark:bg-slate-900 border border-slate-150 dark:border-slate-800/60 hover:bg-emerald-500/10 dark:hover:bg-emerald-500/5 rounded-xl cursor-pointer transition-colors active:scale-[0.99]">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedUsers.has(user.id)}
-                                                onChange={(e) => {
-                                                    const next = new Set(selectedUsers)
-                                                    if (e.target.checked) next.add(user.id)
-                                                    else next.delete(user.id)
-                                                    setSelectedUsers(next)
-                                                }}
-                                                className="w-4.5 h-4.5 text-emerald-600 focus:ring-emerald-500/30 dark:bg-slate-900 border-slate-300 dark:border-slate-700 rounded"
-                                            />
-                                            <div>
-                                                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{user.full_name}</p>
-                                                <p className="text-xs text-slate-400 dark:text-slate-500 capitalize">{(user.role || '').replace('_', ' ').toLowerCase()}</p>
-                                            </div>
-                                        </label>
-                                    ))
+                                filteredAvailableUsers.map(user => (
+                                    <label
+                                        key={user.id}
+                                        className="flex items-center gap-2.5 px-3 py-2.5 hover:bg-muted/40 cursor-pointer transition-colors"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedUsers.has(user.id)}
+                                            onChange={(e) => {
+                                                const next = new Set(selectedUsers)
+                                                if (e.target.checked) next.add(user.id)
+                                                else next.delete(user.id)
+                                                setSelectedUsers(next)
+                                            }}
+                                            className="h-4 w-4 rounded border-input accent-primary"
+                                        />
+                                        <div className="min-w-0">
+                                            <p className="text-xs font-medium text-foreground truncate">{user.full_name}</p>
+                                            <p className="text-[11px] text-muted-foreground">
+                                                {ROLE_LABELS[(user.role || '').toUpperCase()] || (user.role || '').replace(/_/g, ' ').toLowerCase()}
+                                            </p>
+                                        </div>
+                                    </label>
+                                ))
                             )}
-                            {availableUsers.length > 0 && availableUsers.filter(user => user.full_name.toLowerCase().includes(searchAvailableUsers.toLowerCase())).length === 0 && (
-                                <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-6">Nenhum usuário encontrado.</p>
-                            )}
-                        </div>
-                        <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 flex justify-end gap-3">
-                            <button
-                                onClick={() => setShowAddParticipants(false)}
-                                className="px-4.5 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-350 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-750 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-md transition-all duration-200 active:scale-95 min-h-[44px]"
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                onClick={handleAddParticipants}
-                                disabled={selectedUsers.size === 0 || isAdding}
-                                className="px-4.5 py-2.5 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-650 rounded-md disabled:opacity-40 transition-all duration-200 active:scale-95 min-h-[44px] shadow-md shadow-emerald-650/10"
-                            >
-                                {isAdding ? 'Adicionando...' : 'Adicionar Selecionados'}
-                            </button>
                         </div>
                     </div>
-                </div>
-            )}
+
+                    <DialogFooter className="gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowAddParticipants(false)}
+                            className="h-9 rounded-md text-xs"
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleAddParticipants}
+                            disabled={selectedUsers.size === 0 || isAdding}
+                            className="h-9 rounded-md text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
+                        >
+                            {isAdding ? 'Adicionando...' : 'Adicionar Selecionados'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

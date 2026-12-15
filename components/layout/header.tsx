@@ -58,7 +58,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             </div>
 
             {/* Right side */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {/* Busca Global / Ações Rápidas (Ctrl+K) */}
                 <Button
                     type="button"

@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server'
 export const dynamic = 'force-dynamic'
 
 // POST /api/financial/payments/:id/cancel
-export const POST = withAxiom(async (request: AxiomRequest, { params }: { params: { id: string } }) => {
+export const POST = withAxiom(async (request: AxiomRequest, context: { params: Promise<{ id: string }> }) => {
     try {
         const supabase = await createClient()
         const { data: { user } } = await supabase.auth.getUser()
@@ -14,23 +14,44 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        const paymentId = params.id
+        const { data: profile } = await supabase
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', user.id)
+            .single()
+
+        if (!profile || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL'].includes(profile.role)) {
+            return NextResponse.json({ error: 'Acesso negado: apenas administração ou financeiro podem cancelar lançamentos' }, { status: 403 })
+        }
+
+        const { id: paymentId } = await context.params
         const body = await request.json()
         const { reason } = body
 
-        if (!reason) {
-            return NextResponse.json({ error: 'Cancellation reason required' }, { status: 400 })
+        if (!reason || typeof reason !== 'string' || !reason.trim()) {
+            return NextResponse.json({ error: 'Motivo do cancelamento é obrigatório' }, { status: 400 })
         }
 
-        // Cancel payment
-        const { data: payment, error } = await supabase
+        // Cancel payment: atualiza status='CANCELLED' e zera amount_paid para que saia da DRE e do Fechamento
+        let cancelQuery = supabase
             .from('financial_entries')
             .update({
+                status: 'CANCELLED',
+                amount_paid: 0,
                 cancelled_by: user.id,
-                cancellation_reason: reason,
+                cancellation_reason: reason.trim(),
                 cancelled_at: new Date().toISOString()
             })
             .eq('id', paymentId)
+
+        if (profile.role !== 'SUPER_ADMIN') {
+            if (!profile.clinic_id) {
+                return NextResponse.json({ error: 'Clínica não identificada' }, { status: 403 })
+            }
+            cancelQuery = cancelQuery.eq('clinic_id', profile.clinic_id)
+        }
+
+        const { data: payment, error } = await cancelQuery
             .select()
             .single()
 

@@ -187,31 +187,38 @@ export function SpecialtyDashboardClient({
     }
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto px-2 sm:px-6 py-4">
-            {/* Top Bar / Breadcrumb */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" asChild className="h-9 w-9">
-                        <Link href={`/dashboard/pacientes/${patient.id}`}>
-                            <ArrowLeft className="h-5 w-5" />
+        <div className="space-y-5 max-w-[1400px] mx-auto px-1 sm:px-4 py-2 pb-12">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-border">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border bg-card shadow-none shrink-0"
+                    >
+                        <Link href={`/dashboard/pacientes/${patient.id}`} prefetch={false}>
+                            <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                            Voltar
                         </Link>
                     </Button>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground whitespace-nowrap truncate leading-tight">
                                 {patient.full_name}
                             </h1>
-                            <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 font-semibold text-xs">
+                            <Badge variant="outline" className="bg-accent text-primary border-primary/25 font-medium text-xs shrink-0 whitespace-nowrap">
                                 {template.name}
                             </Badge>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            Nascimento: {patient.birth_date ? new Date(patient.birth_date).toLocaleDateString('pt-BR') : '-'} • Idade: {calcAge(patient.birth_date)} • CliniGo Terapias
+                        <p className="text-xs text-muted-foreground mt-0.5 tabular-nums truncate">
+                            Nascimento: {patient.birth_date ? new Date(patient.birth_date).toLocaleDateString('pt-BR') : '-'} · Idade: {calcAge(patient.birth_date)} · {clinicName}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <FamilyPortalManager
                         patientId={patient.id}
                         patientName={patient.full_name}
@@ -219,29 +226,34 @@ export function SpecialtyDashboardClient({
                         especialidade={especialidade}
                         specialtyLabel={template.name}
                         sessoes={sessoes}
+                        triggerClassName="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap gap-1.5"
                     />
 
                     <InsuranceRenewalReportButton
                         patientId={patient.id}
                         patientName={patient.full_name}
+                        triggerClassName="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap gap-1.5"
                     />
 
                     <Button
+                        type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => setShowEditCapaModal(true)}
-                        className="h-9 gap-1.5 text-xs font-medium"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 gap-1.5 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
                     >
-                        <Edit3 className="w-3.5 h-3.5" />
+                        <Edit3 className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>Editar Capa</span>
                     </Button>
 
                     <Button
+                        type="button"
+                        size="sm"
                         onClick={handleCreateSession}
                         disabled={isCreatingSessao}
-                        className="h-9 gap-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 gap-1.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap"
                     >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="w-3.5 h-3.5" />
                         <span>Nova Sessão</span>
                     </Button>
                 </div>
@@ -267,44 +279,44 @@ export function SpecialtyDashboardClient({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Coluna 1 e 2: Dados e Resumo Clínico */}
                 <div className="lg:col-span-2 space-y-6">
-                    <Card className="border border-border/80 shadow-xs">
-                        <CardHeader className="pb-3 bg-muted/20 border-b border-border/50">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-sm font-bold flex items-center gap-2 text-foreground">
-                                    <FileText className="w-4 h-4 text-emerald-600" />
+                    <Card className="rounded-xl border border-border shadow-none">
+                        <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                            <div className="flex items-center justify-between gap-2">
+                                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                                    <FileText className="w-4 h-4 text-primary" />
                                     Ficha de Acompanhamento Clínico · Capa do Paciente
                                 </CardTitle>
-                                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                                    {template.councilName} • Oficial
+                                <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                                    {template.councilName} · Oficial
                                 </span>
                             </div>
                         </CardHeader>
-                        <CardContent className="pt-4 space-y-4 text-xs">
+                        <CardContent className="pt-4 px-5 space-y-4 text-xs">
                             {/* Grid de Dados Principais da Capa */}
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-muted/30 rounded-lg border border-border/60">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-muted/25 rounded-lg border border-border/70">
                                 <div>
-                                    <p className="text-[10px] text-muted-foreground uppercase font-semibold">Profissional de Ref.</p>
-                                    <p className="font-semibold text-foreground mt-0.5">
+                                    <p className="text-[11px] text-muted-foreground font-medium">Profissional de Ref.</p>
+                                    <p className="font-medium text-foreground mt-0.5">
                                         {capa.profissional_referencia || 'Não informado'}
                                     </p>
                                 </div>
                                 <div>
-                                    <p className="text-[10px] text-muted-foreground uppercase font-semibold">Início do Acompanh.</p>
-                                    <p className="font-semibold text-foreground mt-0.5">
+                                    <p className="text-[11px] text-muted-foreground font-medium">Início do Acompanh.</p>
+                                    <p className="font-medium text-foreground tabular-nums mt-0.5">
                                         {capa.inicio_acompanhamento
                                             ? new Date(capa.inicio_acompanhamento).toLocaleDateString('pt-BR')
                                             : 'Não informado'}
                                     </p>
                                 </div>
                                 <div>
-                                    <p className="text-[10px] text-muted-foreground uppercase font-semibold">Frequência</p>
-                                    <p className="font-semibold text-foreground mt-0.5">
+                                    <p className="text-[11px] text-muted-foreground font-medium">Frequência</p>
+                                    <p className="font-medium text-foreground mt-0.5">
                                         {capa.frequencia_sessoes || '2x por semana'}
                                     </p>
                                 </div>
                                 <div>
-                                    <p className="text-[10px] text-muted-foreground uppercase font-semibold">Duração Padrão</p>
-                                    <p className="font-semibold text-foreground mt-0.5">
+                                    <p className="text-[11px] text-muted-foreground font-medium">Duração Padrão</p>
+                                    <p className="font-medium text-foreground mt-0.5">
                                         {capa.duracao_padrao_sessao || '50 minutos'}
                                     </p>
                                 </div>
@@ -312,26 +324,26 @@ export function SpecialtyDashboardClient({
 
                             {/* Resumo Clínico e Objetivos de Longo Prazo */}
                             <div>
-                                <h4 className="font-semibold text-foreground text-xs uppercase tracking-wide text-muted-foreground mb-1">
+                                <h4 className="font-semibold text-xs text-muted-foreground mb-1.5">
                                     Resumo Clínico e Objetivos de Longo Prazo
                                 </h4>
-                                <div className="p-3 bg-background rounded-md border border-border text-foreground leading-relaxed min-h-[70px] whitespace-pre-wrap">
+                                <div className="p-3 bg-card rounded-lg border border-border text-foreground leading-relaxed min-h-[70px] whitespace-pre-wrap">
                                     {capa.resumo_clinico ||
-                                        'Nenhum resumo clínico registrado ainda. Clique em "Editar Capa" para inserir histórico e hipóteses funcionais.'}
+                                        'Nenhum resumo clínico registrado ainda. Clique em "Editar Capa" para inserir histórico e metas gerais.'}
                                 </div>
                             </div>
 
                             {/* Critérios de Progressão Institucional */}
-                            <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/20 rounded-md border border-emerald-200 dark:border-emerald-800/40 space-y-2">
-                                <h4 className="font-bold text-emerald-900 dark:text-emerald-300 text-xs flex items-center gap-1.5">
-                                    <Shield className="w-3.5 h-3.5 text-emerald-600" />
+                            <div className="p-3.5 bg-muted/25 rounded-lg border border-border border-l-2 border-l-primary space-y-1.5">
+                                <h4 className="font-semibold text-foreground text-xs flex items-center gap-1.5">
+                                    <Shield className="w-3.5 h-3.5 text-primary" />
                                     Critério de Progressão Institucional
                                 </h4>
-                                <p className="text-[11px] text-emerald-800 dark:text-emerald-400 leading-relaxed">
-                                    A progressão deverá considerar conjuntamente: alcance da meta quantitativa, fadiga, nível de assistência, dor, segurança, funcionalidade, qualidade do movimento, generalização, presença de compensações e participação em atividades reais.
+                                <p className="text-xs text-muted-foreground leading-relaxed">
+                                    A progressão considera conjuntamente: alcance da meta quantitativa, nível de assistência, consistência da execução, generalização em contextos reais e participação funcional.
                                 </p>
-                                <p className="text-[10px] text-emerald-700 dark:text-emerald-500 italic">
-                                    * Um objetivo não deverá ser considerado adquirido apenas porque o paciente conseguiu completar a tarefa.
+                                <p className="text-[11px] text-muted-foreground">
+                                    Um objetivo não é considerado adquirido apenas por uma execução isolada da tarefa.
                                 </p>
                             </div>
                         </CardContent>
@@ -369,26 +381,27 @@ export function SpecialtyDashboardClient({
                 </div>
 
                 {/* Coluna 3: Sessões e Histórico Rápido */}
-                <div className="space-y-6">
-                    <Card className="border border-border/80 shadow-xs">
-                        <CardHeader className="pb-3 border-b border-border/50">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-sm font-bold flex items-center gap-2">
-                                    <Activity className="w-4 h-4 text-emerald-600" />
+                <div className="space-y-5">
+                    <Card className="rounded-xl border border-border shadow-none">
+                        <CardHeader className="py-3.5 px-5 bg-muted/20 border-b border-border">
+                            <div className="flex items-center justify-between gap-2">
+                                <CardTitle className="text-sm font-semibold flex items-center gap-2 text-foreground">
+                                    <Activity className="w-4 h-4 text-primary" />
                                     Folhas de Sessão ({sessoes.length})
                                 </CardTitle>
                                 <Button
+                                    type="button"
                                     size="sm"
                                     onClick={handleCreateSession}
                                     disabled={isCreatingSessao}
-                                    className="h-7 text-xs px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                    className="h-8 text-xs font-medium px-2.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-none"
                                 >
-                                    <Plus className="w-3 h-3 mr-1" />
+                                    <Plus className="w-3.5 h-3.5 mr-1" />
                                     Nova
                                 </Button>
                             </div>
                         </CardHeader>
-                        <CardContent className="pt-3">
+                        <CardContent className="pt-3.5 px-5">
                             {sessoes.length === 0 ? (
                                 <div className="text-center py-8 space-y-3">
                                     <FileText className="w-8 h-8 mx-auto text-muted-foreground/50" />
@@ -396,10 +409,11 @@ export function SpecialtyDashboardClient({
                                         Nenhum plano de sessão registrado ainda para este paciente.
                                     </p>
                                     <Button
+                                        type="button"
                                         size="sm"
                                         variant="outline"
                                         onClick={handleCreateSession}
-                                        className="text-xs"
+                                        className="h-9 text-xs font-medium shadow-none"
                                     >
                                         Iniciar Primeira Sessão
                                     </Button>
@@ -414,37 +428,31 @@ export function SpecialtyDashboardClient({
                                                     `/dashboard/pacientes/${patient.id}/planos-sessao/${especialidade}/sessao/${sessao.id}`
                                                 )
                                             }
-                                            className="p-3 rounded-lg border border-border/70 hover:border-emerald-500/50 hover:bg-muted/40 transition-all cursor-pointer space-y-1.5 group"
+                                            className="p-3 rounded-lg border border-border hover:border-primary/40 hover:bg-muted/30 transition-colors cursor-pointer space-y-1.5 group"
                                         >
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex items-center justify-between gap-2">
                                                 <div className="flex items-center gap-2">
-                                                    <Calendar className="w-3.5 h-3.5 text-muted-foreground group-hover:text-emerald-600" />
-                                                    <span className="font-semibold text-xs text-foreground">
+                                                    <Calendar className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary" />
+                                                    <span className="font-medium text-xs text-foreground tabular-nums">
                                                         {sessao.data_sessao
                                                             ? new Date(sessao.data_sessao + 'T12:00:00').toLocaleDateString('pt-BR')
                                                             : '-'}
                                                     </span>
                                                 </div>
                                                 <Badge
-                                                    variant={
-                                                        sessao.status === 'assinado'
-                                                            ? 'default'
-                                                            : sessao.status === 'finalizado'
-                                                                ? 'secondary'
-                                                                : 'outline'
-                                                    }
-                                                    className={`text-[10px] uppercase font-semibold ${sessao.status === 'assinado'
-                                                            ? 'bg-emerald-600 hover:bg-emerald-700'
-                                                            : ''
+                                                    variant="outline"
+                                                    className={`text-[11px] font-medium capitalize ${sessao.status === 'assinado'
+                                                            ? 'bg-accent text-primary border-primary/30'
+                                                            : 'bg-muted/40 text-muted-foreground border-border'
                                                         }`}
                                                 >
                                                     {sessao.status}
                                                 </Badge>
                                             </div>
 
-                                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                                                <span>{sessao.contexto || 'Clínica'} • {sessao.duracao_minutos || 50} min</span>
-                                                <span className="text-emerald-600 font-medium group-hover:underline flex items-center gap-1">
+                                            <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                                                <span>{sessao.contexto || 'Clínica'} · {sessao.duracao_minutos || 50} min</span>
+                                                <span className="text-primary font-medium group-hover:underline flex items-center gap-1">
                                                     Acessar
                                                     <ExternalLink className="w-3 h-3" />
                                                 </span>
@@ -462,8 +470,8 @@ export function SpecialtyDashboardClient({
             <Dialog open={showEditCapaModal} onOpenChange={setShowEditCapaModal}>
                 <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
-                        <DialogTitle className="text-base font-bold flex items-center gap-2">
-                            <Edit3 className="w-4 h-4 text-emerald-600" />
+                        <DialogTitle className="text-base font-semibold flex items-center gap-2 text-foreground">
+                            <Edit3 className="w-4 h-4 text-primary" />
                             Editar Ficha de Acompanhamento Clínico · Capa do Paciente
                         </DialogTitle>
                         <DialogDescription className="text-xs">
@@ -477,7 +485,7 @@ export function SpecialtyDashboardClient({
                                 <Label htmlFor="prof_ref">Profissional de Referência</Label>
                                 <Input
                                     id="prof_ref"
-                                    placeholder="Ex: Dra. Patrícia / Fisioterapeuta"
+                                    placeholder={`Ex: Dra. Camila · ${template.professionalRole}`}
                                     value={capaForm.profissional_referencia}
                                     onChange={(e) =>
                                         setCapaForm({ ...capaForm, profissional_referencia: e.target.value })
@@ -561,10 +569,11 @@ export function SpecialtyDashboardClient({
                             Cancelar
                         </Button>
                         <Button
+                            type="button"
                             size="sm"
                             onClick={handleSaveCapa}
                             disabled={isSavingCapa}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                            className="h-9 bg-primary hover:bg-primary/90 text-primary-foreground shadow-none"
                         >
                             <Save className="w-3.5 h-3.5 mr-1.5" />
                             {isSavingCapa ? 'Salvando...' : 'Salvar Capa'}

@@ -66,7 +66,30 @@ function formatDateBR(dateStr?: string | null): string {
 
 function getMethodLabel(method?: string | null): string {
     if (!method) return 'Não informado'
-    const found = PAYMENT_METHODS.find((m) => m.value === method.toUpperCase())
+    const normalized = method
+        .trim()
+        .toUpperCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+    const aliases: Record<string, string> = {
+        CASH: 'Dinheiro',
+        DINHEIRO: 'Dinheiro',
+        PIX: 'PIX',
+        TRANSFERENCIA: 'Transferência',
+        BANK_TRANSFER: 'Transferência',
+        TRANSFER: 'Transferência',
+        CARTAO: 'Cartão',
+        CARD: 'Cartão',
+        CREDIT_CARD: 'Cartão de Crédito',
+        DEBIT_CARD: 'Cartão de Débito',
+        BOLETO: 'Boleto',
+        INSURANCE: 'Convênio',
+        CONVENIO: 'Convênio',
+        OTHER: 'Outro',
+        OUTRO: 'Outro',
+    }
+    if (aliases[normalized]) return aliases[normalized]
+    const found = PAYMENT_METHODS.find((m) => m.value === normalized)
     return found ? found.label : method
 }
 
@@ -163,8 +186,9 @@ export default function PaymentsPage() {
     }, [entries, searchQuery])
 
     const handleRegisterPayment = async () => {
-        if (!newForm.description.trim() || !newForm.amount || !newForm.due_date) {
-            toast.error('Preencha descrição, valor e data')
+        const parsedAmount = parseFloat(newForm.amount)
+        if (!newForm.description.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0 || !newForm.due_date) {
+            toast.error('Preencha descrição, data e um valor maior que zero')
             return
         }
         setSaving(true)
@@ -175,7 +199,7 @@ export default function PaymentsPage() {
                 body: JSON.stringify({
                     entry_type: 'INCOME',
                     description: newForm.description.trim(),
-                    amount: parseFloat(newForm.amount),
+                    amount: parsedAmount,
                     due_date: newForm.due_date,
                     payment_method: newForm.payment_method,
                 }),
@@ -184,7 +208,7 @@ export default function PaymentsPage() {
             if (!res.ok) throw new Error(data.error || 'Erro ao registrar pagamento')
 
             if (newForm.status === 'PAID' && data.entry?.id) {
-                await fetch(`/api/financial/entries/${data.entry.id}`, {
+                const patchRes = await fetch(`/api/financial/entries/${data.entry.id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -193,6 +217,10 @@ export default function PaymentsPage() {
                         payment_method: newForm.payment_method,
                     }),
                 })
+                if (!patchRes.ok) {
+                    const patchErr = await patchRes.json().catch(() => ({}))
+                    throw new Error(patchErr.error || 'Lançamento criado, mas falhou ao marcar como pago')
+                }
             }
 
             toast.success('Pagamento registrado com sucesso')
@@ -304,26 +332,21 @@ export default function PaymentsPage() {
     }
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto px-2 sm:px-4 py-3">
-            {/* Cabeçalho */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-[#E8F2EE] border border-[#155E4B]/20 flex items-center justify-center text-[#155E4B] shrink-0">
-                        <CreditCard className="w-4 h-4" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">
-                            Pagamentos e Recebimentos
-                        </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Registre recebimentos de pacientes, dê baixa em títulos pendentes e exporte extratos
-                        </p>
-                    </div>
+        <div className="space-y-5 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between pb-4 border-b border-border">
+                <div>
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight whitespace-nowrap">
+                        Pagamentos e Recebimentos
+                    </h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                        Registre recebimentos de pacientes, dê baixa em títulos pendentes e exporte extratos
+                    </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Select value={dateRange} onValueChange={setDateRange}>
-                        <SelectTrigger className="w-36 min-h-[44px] sm:min-h-[40px] text-xs">
+                        <SelectTrigger className="w-36 h-9 min-h-[44px] sm:min-h-[36px] text-xs font-medium bg-card border-border shadow-none">
                             <SelectValue placeholder="Período" />
                         </SelectTrigger>
                         <SelectContent>
@@ -335,19 +358,36 @@ export default function PaymentsPage() {
                         </SelectContent>
                     </Select>
 
-                    <Button variant="outline" size="icon" onClick={fetchData} className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]">
-                        <RefreshCcw className="h-4 w-4" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={fetchData}
+                        aria-label="Atualizar recebimentos"
+                        className="h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] border-border bg-card shadow-none"
+                    >
+                        <RefreshCcw className="h-3.5 w-3.5 text-muted-foreground" />
                     </Button>
 
-                    <Button variant="outline" onClick={handleExportCSV} className="min-h-[44px] sm:min-h-[40px] text-xs gap-1.5">
-                        <Download className="w-4 h-4" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleExportCSV}
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none gap-1.5"
+                    >
+                        <Download className="w-3.5 h-3.5 text-muted-foreground" />
                         CSV
                     </Button>
 
                     <Dialog open={showNewModal} onOpenChange={setShowNewModal}>
                         <DialogTrigger asChild>
-                            <Button className="min-h-[44px] sm:min-h-[40px] bg-[#155E4B] hover:bg-[#114D3E] text-white text-xs font-medium">
-                                <Plus className="w-4 h-4 mr-1.5" />
+                            <Button
+                                type="button"
+                                size="sm"
+                                className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium shadow-none whitespace-nowrap"
+                            >
+                                <Plus className="w-3.5 h-3.5 mr-1.5" />
                                 Registrar Pagamento
                             </Button>
                         </DialogTrigger>
@@ -426,77 +466,57 @@ export default function PaymentsPage() {
                 </div>
             </div>
 
-            {/* KPIs */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Recebido</CardTitle>
-                        <DollarSign className="h-4 w-4 text-[#155E4B]" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-[#155E4B] tabular-nums">{formatCurrency(totalPaid)}</div>
-                        <p className="text-xs text-muted-foreground mt-1">{paidEntries.length} recebimento(s) liquidado(s)</p>
-                    </CardContent>
-                </Card>
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">A Receber</CardTitle>
-                        <Clock className="h-4 w-4 text-amber-600" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-amber-700 tabular-nums">{formatCurrency(totalPending)}</div>
-                        <p className="text-xs text-muted-foreground mt-1">Pendentes ou vencidos no período</p>
-                    </CardContent>
-                </Card>
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Ticket Médio</CardTitle>
-                        <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-foreground tabular-nums">{formatCurrency(averageTicket)}</div>
-                        <p className="text-xs text-muted-foreground mt-1">Média por recebimento</p>
-                    </CardContent>
-                </Card>
-                <Card className="border-border shadow-xs">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total de Registros</CardTitle>
-                        <CreditCard className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-semibold text-foreground tabular-nums">{filteredEntries.length}</div>
-                        <p className="text-xs text-muted-foreground mt-1">Volume total: {formatCurrency(totalRevenue)}</p>
-                    </CardContent>
-                </Card>
+            {/* Faixa Compacta de Indicadores */}
+            <div className="rounded-xl border border-border bg-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Total recebido</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{formatCurrency(totalPaid)}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">{paidEntries.length} liquidado(s)</p>
+                </div>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">A receber</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{formatCurrency(totalPending)}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">Pendentes ou vencidos</p>
+                </div>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Ticket médio</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{formatCurrency(averageTicket)}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">Média por recebimento</p>
+                </div>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Registros</p>
+                    <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{filteredEntries.length}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">Volume: {formatCurrency(totalRevenue)}</p>
+                </div>
             </div>
 
             {/* Tabela */}
-            <Card className="border-border shadow-xs">
-                <CardHeader className="pb-4 border-b border-border/70">
+            <Card className="rounded-xl border border-border shadow-none">
+                <CardHeader className="py-3.5 px-5 border-b border-border bg-muted/20">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div>
-                            <CardTitle className="text-base font-semibold">Histórico de Recebimentos</CardTitle>
+                            <CardTitle className="text-sm font-semibold">Histórico de Recebimentos</CardTitle>
                             <CardDescription className="text-xs mt-0.5">
                                 {filteredEntries.length} {filteredEntries.length === 1 ? 'registro' : 'registros'}
                             </CardDescription>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="relative flex-1 sm:flex-initial sm:w-64">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                                 <Input
                                     placeholder="Buscar descrição ou forma..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="pl-9 min-h-[44px] sm:min-h-[38px] text-xs"
+                                    className="pl-8 h-9 min-h-[44px] sm:min-h-[36px] text-xs"
                                 />
                             </div>
                             <Select value={filterStatus} onValueChange={setFilterStatus}>
-                                <SelectTrigger className="w-36 min-h-[44px] sm:min-h-[38px] text-xs">
-                                    <Filter className="h-3.5 w-3.5 mr-1.5" />
+                                <SelectTrigger className="w-[170px] h-9 min-h-[44px] sm:min-h-[36px] text-xs">
+                                    <Filter className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">Todas situações</SelectItem>
+                                    <SelectItem value="all">Todas as situações</SelectItem>
                                     <SelectItem value="PAID">Pago</SelectItem>
                                     <SelectItem value="PENDING">Pendente</SelectItem>
                                     <SelectItem value="OVERDUE">Vencido</SelectItem>
@@ -543,7 +563,7 @@ export default function PaymentsPage() {
                                             <TableCell className="font-medium text-foreground">{entry.description}</TableCell>
                                             <TableCell className="text-muted-foreground">{getMethodLabel(entry.payment_method)}</TableCell>
                                             <TableCell>{getStatusBadge(entry.status)}</TableCell>
-                                            <TableCell className="text-right font-semibold text-[#155E4B] tabular-nums">
+                                            <TableCell className="text-right font-medium text-foreground tabular-nums whitespace-nowrap">
                                                 {formatCurrency(entry.amount)}
                                             </TableCell>
                                             <TableCell className="text-right">

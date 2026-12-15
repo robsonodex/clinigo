@@ -40,13 +40,20 @@ export default async function SessionPlanFormPage({ params }: PageProps) {
         notFound()
     }
 
-    // 2. Busca paciente
-    const { data: patientRaw, error: pError } = await serviceClient
-        .from('patients')
-        .select('id, full_name, date_of_birth, gender, cpf')
-        .eq('id', patientId)
-        .eq('clinic_id', guard.clinicId)
-        .single()
+    // 2. Busca paciente e clínica
+    const [{ data: patientRaw, error: pError }, { data: clinicRaw }] = await Promise.all([
+        serviceClient
+            .from('patients')
+            .select('id, full_name, date_of_birth, gender, cpf')
+            .eq('id', patientId)
+            .eq('clinic_id', guard.clinicId)
+            .single(),
+        serviceClient
+            .from('clinics')
+            .select('name')
+            .eq('id', guard.clinicId)
+            .maybeSingle(),
+    ])
 
     if (pError || !patientRaw) {
         console.error('[planos-sessao-detail] Patient fetch error:', pError)
@@ -83,6 +90,7 @@ export default async function SessionPlanFormPage({ params }: PageProps) {
             patient={patient}
             especialidade={especialidade}
             template={template}
+            clinicName={clinicRaw?.name || 'CliniGo'}
             initialSessao={sessao}
         />
     )

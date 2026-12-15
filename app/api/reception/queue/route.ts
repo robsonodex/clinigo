@@ -178,26 +178,37 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             }
         }
 
+        const isPublicTvRequest = Boolean(publicClinicId)
+        const sanitizePatientForTv = (p: any) => {
+            if (!p) return null
+            if (!isPublicTvRequest) return p
+            // LGPD: no Painel TV público, nunca expor CPF, telefone, nascimento, gênero ou número de carteirinha
+            return {
+                id: p.id,
+                full_name: p.full_name,
+            }
+        }
+
         const uniqueQueueValues = new Map()
         for (const item of [
             ...appointments.map((a: any) => ({
                 id: a.id,
                 type: 'appointment',
-                patient: a.patient,
+                patient: sanitizePatientForTv(a.patient),
                 doctor: a.doctor,
                 arrivalTime: a.checked_in_at,
                 scheduledTime: (a.appointment_date && a.appointment_time ? `${a.appointment_date}T${a.appointment_time}` : a.checked_in_at),
                 isPriority: a.priority_level > 0,
                 status: a.status,
-                notes: a.waiting_room_notes,
+                notes: isPublicTvRequest ? null : a.waiting_room_notes,
                 checkedInAt: a.checked_in_at,
                 calledAt: a.called_at,
                 consulting_room_id: a.consulting_room_id,
                 ticket_number: a.ticket_number,
-                payment_type: a.payment_type || 'PARTICULAR',
-                health_insurance_plan_id: a.health_insurance_plan_id || null,
+                payment_type: isPublicTvRequest ? null : (a.payment_type || 'PARTICULAR'),
+                health_insurance_plan_id: isPublicTvRequest ? null : (a.health_insurance_plan_id || null),
                 insurance_info: (() => {
-                    if (publicClinicId || a.payment_type !== 'CONVENIO') return null
+                    if (isPublicTvRequest || a.payment_type !== 'CONVENIO') return null
                     const auth = authByPatientMap.get(a.patient_id) || null
                     const cardNum = a.insurance_card_number || a.patient?.insurance_card_number || null
                     const cardVal = a.insurance_card_validity || a.patient?.insurance_validity || null
@@ -224,13 +235,13 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             ...walkIns.map((w: any) => ({
                 id: w.id,
                 type: 'walk-in',
-                patient: w.patient,
+                patient: sanitizePatientForTv(w.patient),
                 doctor: w.doctor,
                 arrivalTime: w.arrival_time,
                 scheduledTime: w.arrival_time,
                 isPriority: w.urgency_level !== 'normal',
                 status: w.status,
-                notes: w.reason,
+                notes: isPublicTvRequest ? null : w.reason,
                 consulting_room_id: null,
                 ticket_number: null
             }))
@@ -271,9 +282,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             { queue, chamadaPainelTvHabilitada },
             {
                 headers: {
-                    'Cache-Control': publicClinicId
-                        ? 'public, s-maxage=10, stale-while-revalidate=20'
-                        : 'private, no-store',
+                    'Cache-Control': 'private, no-store',
                 },
             }
         )

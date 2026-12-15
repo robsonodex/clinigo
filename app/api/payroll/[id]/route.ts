@@ -148,6 +148,12 @@ export const PUT = withAxiom(async (request: AxiomRequest, context: { params: Pr
                 break;
 
             case 'reject':
+                if (payroll.status === 'PAID') {
+                    return NextResponse.json({
+                        success: false,
+                        error: 'Não é possível reabrir uma folha já paga'
+                    }, { status: 400 });
+                }
                 updateData = {
                     status: 'OPEN',
                     approval_notes: validated.notes,

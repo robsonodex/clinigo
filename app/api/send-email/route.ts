@@ -1,5 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server'
 import nodemailer from 'nodemailer'
+import crypto from 'crypto'
+
+function timingSafeMatch(provided: string, expected: string): boolean {
+    const a = Buffer.from(provided, 'utf8')
+    const b = Buffer.from(expected, 'utf8')
+    if (a.length !== b.length) return false
+    return crypto.timingSafeEqual(a, b)
+}
+
+function sanitizeEmailAttachments(raw: unknown): nodemailer.SendMailOptions['attachments'] {
+    if (!Array.isArray(raw)) return undefined
+    const safe = raw
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+        .filter((item) => typeof item.content === 'string' || Buffer.isBuffer(item.content))
+        .map((item) => ({
+            filename: typeof item.filename === 'string' ? item.filename.slice(0, 200) : 'attachment',
+            content: item.content as string | Buffer,
+            encoding: typeof item.encoding === 'string' ? item.encoding : undefined,
+            contentType: typeof item.contentType === 'string' ? item.contentType : undefined,
+            cid: typeof item.cid === 'string' ? item.cid : undefined,
+        }))
+    return safe.length > 0 ? safe : undefined
+}
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -50,14 +73,18 @@ export async function POST(request: NextRequest) {
             process.env.N8N_API_KEY,
             process.env.CRON_SECRET,
             process.env.CRON_SECRET_KEY,
-            '9fa09276032fdae959f261b0399c698cba5332369609155511d51ac3025d5549'
-        ].filter(Boolean) as string[]
+        ].filter((k): k is string => Boolean(k && k.trim().length > 0))
 
-        if (!providedKey || !expectedKeys.includes(providedKey)) {
+        const isAuthorized =
+            Boolean(providedKey) &&
+            expectedKeys.length > 0 &&
+            expectedKeys.some((expected) => timingSafeMatch(providedKey, expected.trim()))
+
+        if (!isAuthorized) {
             return NextResponse.json(
                 {
                     success: false,
-                    error: 'Acesso não autorizado. Envie a chave secreta via header "x-api-key", "Authorization: Bearer <key>" ou no corpo como "apiKey".'
+                    error: 'Acesso não autorizado.'
                 },
                 { status: 401 }
             )
@@ -103,7 +130,7 @@ export async function POST(request: NextRequest) {
             replyTo: replyTo || undefined,
             cc: body.cc,
             bcc: body.bcc,
-            attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
+            attachments: sanitizeEmailAttachments(body.attachments),
         }
 
         const attempts = buildSmtpAttempts(Number.isFinite(port) ? port : 587)
@@ -126,7 +153,6 @@ export async function POST(request: NextRequest) {
                 greetingTimeout: 12000,
                 socketTimeout: 25000,
                 tls: {
-                    rejectUnauthorized: false,
                     minVersion: 'TLSv1.2',
                 },
             })

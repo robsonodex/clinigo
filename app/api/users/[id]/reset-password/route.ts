@@ -14,23 +14,14 @@ export const POST = withAxiom(async (request: AxiomRequest, context: { params: P
         const body = await request.json()
         const { password } = body
 
-        if (!password || typeof password !== 'string' || password.length < 6) {
+        if (!password || typeof password !== 'string' || password.length < 8) {
             return NextResponse.json(
-                { error: 'A senha deve ter no mínimo 6 caracteres' },
+                { error: 'A senha deve ter no mínimo 8 caracteres' },
                 { status: 400 }
             )
         }
 
-        // Validate caller role
-        const userRole = request.headers.get('x-user-role')
-        if (userRole !== 'SUPER_ADMIN' && userRole !== 'CLINIC_ADMIN') {
-            return NextResponse.json(
-                { error: 'Acesso negado. Apenas administradores podem redefinir senhas.' },
-                { status: 403 }
-            )
-        }
-
-        // Verify caller is authenticated
+        // Verify caller is authenticated via Supabase session (nunca confiar apenas em x-user-role)
         const supabase = await createClient()
         const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser()
 
@@ -40,28 +31,36 @@ export const POST = withAxiom(async (request: AxiomRequest, context: { params: P
 
         const adminClient = createServiceRoleClient()
 
-        // Clinic isolation: ensure both users belong to the same clinic
-        if (userRole === 'CLINIC_ADMIN') {
-            const { data: callerProfile } = await adminClient
-                .from('users')
-                .select('clinic_id')
-                .eq('id', currentUser.id)
-                .single()
+        const { data: callerProfile } = await adminClient
+            .from('users')
+            .select('role, clinic_id')
+            .eq('id', currentUser.id)
+            .single()
 
+        const userRole = callerProfile?.role
+        if (userRole !== 'SUPER_ADMIN' && userRole !== 'CLINIC_ADMIN') {
+            return NextResponse.json(
+                { error: 'Acesso negado. Apenas administradores podem redefinir senhas.' },
+                { status: 403 }
+            )
+        }
+
+        // Clinic isolation & role hierarchy
+        if (userRole === 'CLINIC_ADMIN') {
             const { data: targetProfile } = await adminClient
                 .from('users')
-                .select('clinic_id')
+                .select('clinic_id, role')
                 .eq('id', targetUserId)
                 .single()
 
-            if (!callerProfile || !targetProfile) {
+            if (!callerProfile.clinic_id || !targetProfile) {
                 return NextResponse.json(
                     { error: 'Usuário não encontrado' },
                     { status: 404 }
                 )
             }
 
-            if (callerProfile.clinic_id !== targetProfile.clinic_id) {
+            if (targetProfile.role === 'SUPER_ADMIN' || callerProfile.clinic_id !== targetProfile.clinic_id) {
                 return NextResponse.json(
                     { error: 'Usuário não pertence à sua clínica' },
                     { status: 403 }

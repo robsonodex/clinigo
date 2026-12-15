@@ -22,25 +22,25 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             )
         }
 
-        // Handle impersonation for SUPER_ADMIN
+        // Consultar perfil real no banco antes de aceitar qualquer contexto de impersonação
+        const { data: userData } = await supabase
+            .from('users')
+            .select('clinic_id, role')
+            .eq('id', user.id)
+            .single()
+
         const cookieStore = request.cookies
         const isImpersonating = cookieStore.get('impersonation_active')?.value === 'true'
         const impersonationClinicId = cookieStore.get('impersonation_clinic_id')?.value
 
-        let targetClinicId: string | null = null
+        let targetClinicId: string | null = userData?.clinic_id || null
 
-        if (isImpersonating && impersonationClinicId) {
-            targetClinicId = impersonationClinicId
-        } else if (request.headers.get('x-clinic-id')) {
-            targetClinicId = request.headers.get('x-clinic-id')
-        } else {
-            const { data: userData } = await supabase
-                .from('users')
-                .select('clinic_id, role')
-                .eq('id', user.id)
-                .single()
-
-            targetClinicId = userData?.clinic_id || null
+        if (userData?.role === 'SUPER_ADMIN') {
+            if (isImpersonating && impersonationClinicId) {
+                targetClinicId = impersonationClinicId
+            } else if (request.headers.get('x-clinic-id')) {
+                targetClinicId = request.headers.get('x-clinic-id')
+            }
         }
 
         if (!targetClinicId) {

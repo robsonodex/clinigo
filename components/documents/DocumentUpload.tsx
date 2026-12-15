@@ -154,7 +154,7 @@ export function DocumentUpload({ patientId, clinicId, onUploadComplete, userRole
                         </SelectTrigger>
                         <SelectContent>
                             <SelectGroup>
-                                <SelectLabel className="text-emerald-600 font-bold text-xs">Saude</SelectLabel>
+                                <SelectLabel className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Saúde</SelectLabel>
                                 <SelectItem value="EXAM">Exame</SelectItem>
                                 <SelectItem value="PRESCRIPTION">Receita</SelectItem>
                                 <SelectItem value="report">Laudo</SelectItem>
@@ -162,7 +162,7 @@ export function DocumentUpload({ patientId, clinicId, onUploadComplete, userRole
                                 <SelectItem value="certificate">Atestado</SelectItem>
                             </SelectGroup>
                             <SelectGroup>
-                                <SelectLabel className="text-blue-600 font-bold text-xs">Administrativo</SelectLabel>
+                                <SelectLabel className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Administrativo</SelectLabel>
                                 <SelectItem value="CONVENIO_CARD">Carteirinha de Convênio</SelectItem>
                                 <SelectItem value="CONSENT_TERM">Termo de Consentimento</SelectItem>
                                 <SelectItem value="OTHER">Outro</SelectItem>
@@ -174,9 +174,9 @@ export function DocumentUpload({ patientId, clinicId, onUploadComplete, userRole
                     </Select>
                 </div>
 
-                <div>
+                <div className="space-y-1.5">
                     <Label>Arquivos</Label>
-                    <div className="border-2 border-dashed rounded-lg p-8 text-center hover:border-primary transition-colors">
+                    <div className="border border-dashed border-border rounded-lg p-6 text-center hover:border-primary/50 bg-muted/20 transition-colors">
                         {uploading ? (
                             <div className="flex flex-col items-center gap-2">
                                 <Loader2 className="w-12 h-12 animate-spin text-primary" />

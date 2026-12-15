@@ -82,6 +82,7 @@ export default function InventoryPage() {
     const [importing, setImporting] = useState(false)
 
     // Import history state
+    const [showImportsDialog, setShowImportsDialog] = useState(false)
     const [imports, setImports] = useState<ImportBatch[]>([])
     const [loadingImports, setLoadingImports] = useState(false)
     const [deletingBatch, setDeletingBatch] = useState<string | null>(null)
@@ -212,14 +213,15 @@ export default function InventoryPage() {
         const qty = product.stock?.[0]?.quantity || 0
         const minStock = product.min_stock || 0
         const reorderPoint = product.reorder_point || 0
-        if (qty <= 0) return { label: 'Sem Estoque', color: 'bg-red-500' }
-        if (minStock > 0 && qty <= minStock) return { label: 'Crítico', color: 'bg-red-500' }
-        if (reorderPoint > 0 && qty <= reorderPoint) return { label: 'Baixo', color: 'bg-yellow-500' }
-        if (minStock === 0 && reorderPoint === 0) return { label: 'Configurar', color: 'bg-blue-500' }
-        return { label: 'OK', color: 'bg-green-500' }
+        if (qty <= 0) return { label: 'Sem estoque', color: 'bg-rose-50 text-rose-700 border-rose-200/80' }
+        if (minStock > 0 && qty <= minStock) return { label: 'Crítico', color: 'bg-rose-50 text-rose-700 border-rose-200/80' }
+        if (reorderPoint > 0 && qty <= reorderPoint) return { label: 'Baixo', color: 'bg-amber-50 text-amber-800 border-amber-200/80' }
+        if (minStock === 0 && reorderPoint === 0) return { label: 'Configurar', color: 'bg-muted text-muted-foreground border-border' }
+        return { label: 'Regular', color: 'bg-accent text-primary border-primary/25' }
     }
 
     const fetchImports = async () => {
+        setShowImportsDialog(true)
         setLoadingImports(true)
         try {
             const res = await fetch('/api/inventory/imports')
@@ -332,17 +334,14 @@ export default function InventoryPage() {
     }
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Header Premium Internacional */}
+        <div className="space-y-5 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
+            {/* Cabeçalho Editorial Padronizado */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-2.5">
-                    <Package className="w-5 h-5 text-muted-foreground shrink-0" />
-                    <div>
-                        <h1 className="text-xl font-semibold text-foreground tracking-tight">Estoque</h1>
-                        <p className="text-xs text-muted-foreground mt-0.5">Gestão de produtos e materiais</p>
-                    </div>
+                <div>
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight whitespace-nowrap">Estoque</h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">Gestão de produtos, insumos e movimentações</p>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <Dialog open={showNewProduct} onOpenChange={setShowNewProduct}>
                     <DialogTrigger asChild>
                         <Button className="rounded-md bg-primary hover:bg-primary/90 text-white shadow-none h-9 px-4 text-xs font-medium"><Plus className="h-3.5 w-3.5 mr-1.5" />Novo Produto</Button>
@@ -544,138 +543,121 @@ export default function InventoryPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Summary Cards */}
+            {/* Faixa Compacta de Indicadores */}
             {summary && (
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <Card className="rounded-md border border-border shadow-xs bg-card">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium text-slate-500 dark:text-slate-400">Total Produtos</CardTitle>
-                            <Package className="h-4 w-4 text-slate-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-extrabold text-slate-800 dark:text-white">{summary.totalProducts}</div>
-                        </CardContent>
-                    </Card>
-                    <Card className="rounded-2xl border border-l-4 border-l-yellow-500 border-slate-100 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900/40">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium text-yellow-600">Estoque Baixo</CardTitle>
-                            <TrendingDown className="h-4 w-4 text-yellow-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-extrabold text-yellow-600">{summary.lowStock}</div>
-                        </CardContent>
-                    </Card>
-                    <Card className="rounded-2xl border border-l-4 border-l-red-500 border-slate-100 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900/40">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium text-red-600">Sem Estoque</CardTitle>
-                            <AlertTriangle className="h-4 w-4 text-red-500" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-extrabold text-red-600">{summary.outOfStock}</div>
-                        </CardContent>
-                    </Card>
-                    <Card className="rounded-md border border-border shadow-xs bg-card">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium text-slate-500 dark:text-slate-400">Valor Total</CardTitle>
-                            <Box className="h-4 w-4 text-slate-400" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-extrabold text-slate-800 dark:text-white">{formatCurrency(summary.totalValue)}</div>
-                        </CardContent>
-                    </Card>
+                <div className="rounded-xl border border-border bg-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground">Total de produtos</p>
+                        <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{summary.totalProducts}</p>
+                    </div>
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground">Estoque baixo</p>
+                        <p className={`text-lg font-semibold tabular-nums mt-0.5 ${summary.lowStock > 0 ? 'text-amber-700' : 'text-foreground'}`}>{summary.lowStock}</p>
+                    </div>
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground">Sem estoque</p>
+                        <p className={`text-lg font-semibold tabular-nums mt-0.5 ${summary.outOfStock > 0 ? 'text-rose-600' : 'text-foreground'}`}>{summary.outOfStock}</p>
+                    </div>
+                    <div className="px-4 py-3">
+                        <p className="text-[11px] font-medium text-muted-foreground">Valor em estoque</p>
+                        <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{formatCurrency(summary.totalValue)}</p>
+                    </div>
                 </div>
             )}
 
-            {/* Search */}
-            <div className="relative max-w-md">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400" />
-                <Input
-                    placeholder="Buscar produtos..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-11 pr-4 h-11 bg-slate-50/50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 rounded-xl focus-visible:ring-emerald-500/20 focus-visible:border-emerald-500 transition-all font-medium text-slate-700 dark:text-slate-200 placeholder:text-slate-400/80"
-                />
-            </div>
-
-            {/* Products List */}
-            {loading ? (
-                <div className="flex items-center justify-center h-64">
-                    <Loader2 className="h-8 w-8 animate-spin" />
+            {/* Busca + Lista em Card Único Padronizado */}
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="p-3.5 border-b border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="relative flex-1 max-w-md">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                        <Input
+                            placeholder="Buscar produtos ou código SKU..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="pl-8 h-9 text-xs bg-card"
+                        />
+                    </div>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                        {products.length} {products.length === 1 ? 'produto' : 'produtos'}
+                    </span>
                 </div>
-            ) : products.length === 0 ? (
-                <Card className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm bg-white dark:bg-slate-900/40">
-                    <CardContent className="flex flex-col items-center justify-center py-12">
-                        <Package className="h-12 w-12 text-slate-400 mb-4" />
-                        <h3 className="font-semibold text-slate-700 dark:text-slate-300">Nenhum produto cadastrado</h3>
-                        <p className="text-slate-400 text-sm mt-1">Adicione seu primeiro produto</p>
-                    </CardContent>
-                </Card>
-            ) : (
-                <div className="grid gap-2">
-                    {products.map((product) => {
-                        const status = getStockStatus(product)
-                        const qty = product.stock?.[0]?.quantity || 0
 
-                        return (
-                            <Card key={product.id} className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm bg-white dark:bg-slate-900/40 hover:shadow-md transition-all duration-200 group">
-                                <CardContent className="flex items-center justify-between py-4">
-                                    <div className="flex items-center gap-4">
-                                        <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl">
-                                            <Package className="h-5 w-5 text-slate-500 dark:text-slate-400" />
-                                        </div>
-                                        <div>
-                                            <h3 className="font-semibold text-slate-800 dark:text-slate-200">{product.name}</h3>
-                                            <p className="text-sm text-muted-foreground">
-                                                SKU: {product.sku} • {product.unit}
-                                            </p>
-                                        </div>
+                {loading ? (
+                    <div className="flex items-center justify-center py-14">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                ) : products.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                        <Package className="h-9 w-9 text-muted-foreground/40 mb-2.5" />
+                        <h3 className="font-medium text-sm text-foreground">Nenhum produto cadastrado</h3>
+                        <p className="text-muted-foreground text-xs mt-0.5">Clique em Novo Produto ou Importar Planilha para começar.</p>
+                    </div>
+                ) : (
+                    <div className="divide-y divide-border">
+                        {products.map((product) => {
+                            const status = getStockStatus(product)
+                            const qty = product.stock?.[0]?.quantity || 0
+
+                            return (
+                                <div key={product.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/25 transition-colors">
+                                    <div className="min-w-0">
+                                        <p className="font-medium text-sm text-foreground truncate">{product.name}</p>
+                                        <p className="text-xs text-muted-foreground tabular-nums mt-0.5">
+                                            {product.sku ? `SKU ${product.sku} · ` : ''}{product.unit} · Mín.: {product.min_stock}
+                                        </p>
                                     </div>
 
-                                    <div className="flex items-center gap-4">
-                                        <div className="text-right">
-                                            <p className="font-bold text-lg">{qty}</p>
-                                            <p className="text-xs text-muted-foreground">
-                                                Mín: {product.min_stock}
-                                            </p>
+                                    <div className="flex items-center gap-2.5 shrink-0">
+                                        <div className="text-right min-w-[52px]">
+                                            <p className="font-semibold text-sm text-foreground tabular-nums">{qty}</p>
+                                            <p className="text-[11px] text-muted-foreground">em estoque</p>
                                         </div>
-                                        <Badge className={status.color}>{status.label}</Badge>
+                                        <Badge variant="outline" className={`text-xs font-medium whitespace-nowrap ${status.color}`}>
+                                            {status.label}
+                                        </Badge>
                                         <Button
+                                            type="button"
                                             variant="outline"
                                             size="sm"
+                                            className="h-8 px-2.5 text-xs font-medium border-border bg-card shadow-none"
                                             onClick={() => {
                                                 setSelectedProduct(product)
                                                 setShowMovement(true)
                                             }}
                                         >
-                                            Movimento
+                                            Movimentar
                                         </Button>
                                         <Button
-                                            variant="outline"
+                                            type="button"
+                                            variant="ghost"
                                             size="icon"
+                                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
                                             onClick={() => openEditDialog(product)}
                                             title="Editar produto"
                                         >
-                                            <Pencil className="h-4 w-4" />
+                                            <Pencil className="h-3.5 w-3.5" />
                                         </Button>
                                         <Button
-                                            variant="destructive"
+                                            type="button"
+                                            variant="ghost"
                                             size="icon"
+                                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
                                             onClick={() => handleDeleteProduct(product)}
                                             disabled={deletingProduct === product.id}
                                             title="Excluir produto"
                                         >
                                             {deletingProduct === product.id
-                                                ? <Loader2 className="h-4 w-4 animate-spin" />
-                                                : <Trash2 className="h-4 w-4" />
+                                                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                : <Trash2 className="h-3.5 w-3.5" />
                                             }
                                         </Button>
                                     </div>
-                                </CardContent>
-                            </Card>
-                        )
-                    })}
-                </div>
-            )}
+                                </div>
+                            )
+                        })}
+                    </div>
+                )}
+            </div>
 
             {/* Movement Dialog */}
             <Dialog open={showMovement} onOpenChange={(v) => { setShowMovement(v); if (!v) setSelectedProduct(null) }}>
@@ -740,7 +722,7 @@ export default function InventoryPage() {
             </Dialog>
 
             {/* Import History Dialog */}
-            <Dialog open={imports.length > 0} onOpenChange={(v) => { if (!v) setImports([]) }}>
+            <Dialog open={showImportsDialog} onOpenChange={(v) => { setShowImportsDialog(v); if (!v) setImports([]) }}>
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">

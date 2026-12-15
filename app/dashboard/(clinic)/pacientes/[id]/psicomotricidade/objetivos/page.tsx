@@ -344,39 +344,41 @@ export default function PacienteObjetivosPage() {
     }
 
     return (
-        <div className="container py-6 sm:py-8 space-y-6 max-w-5xl">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-start sm:items-center gap-3 min-w-0">
+        <div className="space-y-5 max-w-[1400px] mx-auto px-1 sm:px-4 py-2 pb-12">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-border">
+                <div className="flex items-center gap-2.5 min-w-0">
                     <Button
-                        variant="ghost"
+                        type="button"
+                        variant="outline"
                         size="sm"
-                        className="min-h-[40px] shrink-0"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground border-border bg-card shadow-none shrink-0"
                         onClick={() =>
                             router.push(`/dashboard/pacientes/${patientId}/psicomotricidade`)
                         }
                     >
-                        <ArrowLeft className="w-4 h-4 mr-1.5" />
+                        <ArrowLeft className="w-3.5 h-3.5 mr-1" />
                         Voltar
                     </Button>
                     <div className="min-w-0">
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">
-                            Objetivos do Paciente
+                        <h1 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight whitespace-nowrap truncate leading-tight">
+                            Objetivos de Psicomotricidade
                         </h1>
-                        <p className="text-sm text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground truncate mt-0.5">
                             {patient?.full_name}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         onClick={() => setIsLibraryViewerOpen(true)}
-                        className="min-h-[42px] border-emerald-200 bg-emerald-50/70 text-[#155E4B] hover:bg-emerald-100/70 font-medium"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
                     >
-                        <BookOpen className="w-4 h-4 mr-2" />
+                        <BookOpen className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                         Ver Biblioteca ({biblioteca.length || OBJETIVOS_PSICOMOTRICIDADE_CATALOGO.length})
                     </Button>
 
@@ -388,15 +390,19 @@ export default function PacienteObjetivosPage() {
                         disabled={isRefreshing}
                         aria-label="Atualizar lista de objetivos"
                         title="Atualizar lista"
-                        className="min-h-[42px] min-w-[42px]"
+                        className="h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] border-border bg-card shadow-none"
                     >
-                        <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`w-3.5 h-3.5 text-muted-foreground ${isRefreshing ? 'animate-spin' : ''}`} />
                     </Button>
 
                     <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
                         <DialogTrigger asChild>
-                            <Button className="min-h-[42px] bg-[#155E4B] hover:bg-[#0F4C3A] text-white">
-                                <Plus className="w-4 h-4 mr-2" />
+                            <Button
+                                type="button"
+                                size="sm"
+                                className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap"
+                            >
+                                <Plus className="w-3.5 h-3.5 mr-1.5" />
                                 Adicionar Objetivo
                             </Button>
                         </DialogTrigger>

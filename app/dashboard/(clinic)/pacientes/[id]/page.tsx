@@ -33,7 +33,6 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { SessionPlansDropdown } from '@/components/session-plans/SessionPlansDropdown';
 import { FamilyPortalManager } from '@/components/family-portal/FamilyPortalManager';
 import { InsuranceRenewalReportButton } from '@/components/patients/InsuranceRenewalReportButton';
 import { PatientSessionPlansHub } from '@/components/patients/PatientSessionPlansHub';
@@ -135,9 +134,8 @@ type ConfirmActionState =
     | { type: 'toggle_active'; currentlyActive: boolean }
     | null;
 
-type MainTab = 'overview' | 'appointments' | 'clinical' | 'documents' | 'reimbursement';
+type MainTab = 'overview' | 'appointments' | 'evolutions' | 'assessments' | 'plans' | 'documents' | 'reimbursement';
 type OverviewSubTab = 'details' | 'biometrics';
-type ClinicalSubTab = 'evolutions' | 'assessments' | 'plans';
 type DocumentsSubTab = 'files' | 'contracts';
 type AppointmentFilter = 'all' | 'upcoming' | 'completed' | 'cancelled';
 
@@ -168,7 +166,6 @@ type PatientFormData = z.infer<typeof PatientFormSchema>;
 function mapTabParamToState(rawTab: string | null): {
     main: MainTab;
     overview?: OverviewSubTab;
-    clinical?: ClinicalSubTab;
     documents?: DocumentsSubTab;
 } {
     switch (rawTab) {
@@ -178,12 +175,12 @@ function mapTabParamToState(rawTab: string | null): {
             return { main: 'appointments' };
         case 'evolutions':
         case 'clinical':
-            return { main: 'clinical', clinical: 'evolutions' };
+            return { main: 'evolutions' };
         case 'assessments':
-            return { main: 'clinical', clinical: 'assessments' };
+            return { main: 'assessments' };
         case 'psicomotricidade':
         case 'plans':
-            return { main: 'clinical', clinical: 'plans' };
+            return { main: 'plans' };
         case 'documents':
             return { main: 'documents', documents: 'files' };
         case 'signatures':
@@ -248,9 +245,13 @@ export default function PatientDetailsPage() {
     const initialRouteState = mapTabParamToState(searchParams.get('tab'));
     const [activeTab, setActiveTab] = useState<MainTab>(initialRouteState.main);
     const [overviewSubTab, setOverviewSubTab] = useState<OverviewSubTab>(initialRouteState.overview || 'details');
-    const [clinicalSubTab, setClinicalSubTab] = useState<ClinicalSubTab>(initialRouteState.clinical || 'evolutions');
     const [documentsSubTab, setDocumentsSubTab] = useState<DocumentsSubTab>(initialRouteState.documents || 'files');
     const [appointmentFilter, setAppointmentFilter] = useState<AppointmentFilter>('all');
+    const [clinicalCounts, setClinicalCounts] = useState<{ evolutions: number; assessments: number; plans: number }>({
+        evolutions: 0,
+        assessments: 0,
+        plans: 0,
+    });
 
     useEffect(() => {
         const tabParam = searchParams.get('tab');
@@ -258,14 +259,39 @@ export default function PatientDetailsPage() {
         const mapped = mapTabParamToState(tabParam);
         setActiveTab(mapped.main);
         if (mapped.overview) setOverviewSubTab(mapped.overview);
-        if (mapped.clinical) setClinicalSubTab(mapped.clinical);
         if (mapped.documents) setDocumentsSubTab(mapped.documents);
     }, [searchParams]);
+
+    // Carrega contadores leves das abas clínicas em paralelo
+    useEffect(() => {
+        if (!patientId || !canSeeMedicalRecords) return;
+        let cancelled = false;
+        const supabase = createClient();
+        Promise.all([
+            supabase.from('session_evolutions').select('id', { count: 'exact', head: true }).eq('patient_id', patientId),
+            supabase.from('medical_records').select('id', { count: 'exact', head: true }).eq('patient_id', patientId),
+            supabase.from('patient_clinical_assessments').select('id', { count: 'exact', head: true }).eq('patient_id', patientId),
+            supabase.from('planos_sessao').select('id', { count: 'exact', head: true }).eq('paciente_id', patientId),
+        ])
+            .then(([sessRes, medRes, assRes, planRes]) => {
+                if (cancelled) return;
+                const evolTotal = Math.max(sessRes.count || 0, medRes.count || 0) + (planRes.count || 0);
+                setClinicalCounts({
+                    evolutions: evolTotal,
+                    assessments: assRes.count || 0,
+                    plans: planRes.count || 0,
+                });
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [patientId, canSeeMedicalRecords]);
 
     // Sanitiza aba ativa conforme RBAC do perfil logado
     useEffect(() => {
         if (!effectiveRole) return;
-        if (activeTab === 'clinical' && !canSeeMedicalRecords) {
+        if ((activeTab === 'evolutions' || activeTab === 'assessments' || activeTab === 'plans') && !canSeeMedicalRecords) {
             setActiveTab('overview');
         } else if (activeTab === 'reimbursement' && !canSeeReimbursement) {
             setActiveTab('overview');
@@ -453,7 +479,7 @@ export default function PatientDetailsPage() {
     }, [appointments, appointmentFilter]);
 
     const cancellableAppointments = useMemo(
-        () => filteredAppointments.filter((a) => a.status === 'CONFIRMED' || a.status === 'PENDING_PAYMENT'),
+        () => filteredAppointments.filter((a) => ['SCHEDULED', 'CONFIRMED', 'PENDING_PAYMENT'].includes(String(a.status || '').toUpperCase())),
         [filteredAppointments]
     );
 
@@ -611,10 +637,13 @@ export default function PatientDetailsPage() {
                 throw new Error(err.error || 'Erro ao cadastrar convênio');
             }
 
-            const newIns = await res.json();
+            const resJson = await res.json();
+            const createdIns = resJson.data ?? resJson;
             toast.success('Convênio cadastrado e selecionado');
-            setInsurances((prev) => [...prev, newIns]);
-            form.setValue('health_insurance_id', newIns.id);
+            if (createdIns?.id) {
+                setInsurances((prev) => [...prev, createdIns]);
+                form.setValue('health_insurance_id', createdIns.id);
+            }
             setQuickInsuranceName('');
             setQuickInsuranceCode('');
             setShowQuickInsuranceModal(false);
@@ -1038,7 +1067,7 @@ export default function PatientDetailsPage() {
                                     </span>
                                 )}
                                 {patient.cpf && (
-                                    <span className="inline-flex items-center gap-1 font-mono">
+                                    <span className="inline-flex items-center gap-1 tabular-nums">
                                         CPF: {formatCPF(patient.cpf)}
                                         <button
                                             type="button"
@@ -1051,7 +1080,7 @@ export default function PatientDetailsPage() {
                                     </span>
                                 )}
                                 {patient.phone && (
-                                    <span className="inline-flex items-center gap-1 font-mono">
+                                    <span className="inline-flex items-center gap-1 tabular-nums">
                                         {formatPhone(patient.phone)}
                                         <button
                                             type="button"
@@ -1063,7 +1092,7 @@ export default function PatientDetailsPage() {
                                         </button>
                                     </span>
                                 )}
-                                <span className="inline-flex items-center gap-1">
+                                <span className="inline-flex items-center gap-1 tabular-nums">
                                     <Calendar className="w-3.5 h-3.5" />
                                     Cadastro em {patient.created_at && typeof patient.created_at !== 'object' ? new Date(patient.created_at).toLocaleDateString('pt-BR') : '-'}
                                 </span>
@@ -1071,15 +1100,22 @@ export default function PatientDetailsPage() {
                         </div>
                     </div>
 
-                    {/* Máximo 2 ações diretas + menu Mais ações */}
+                    {/* Ações diretas limpas — Padrão Ethos/Edison */}
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {canSeeMedicalRecords ? (
-                            <SessionPlansDropdown patientId={patientId} />
+                            <Button
+                                type="button"
+                                onClick={() => router.push(`/dashboard/evolucoes?patient_id=${patientId}&action=new`)}
+                                className="min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 px-3.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-none"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                Nova Evolução
+                            </Button>
                         ) : canEditPatient ? (
                             <Button
                                 variant="default"
                                 onClick={() => setShowEditModal(true)}
-                                className="min-h-[44px] sm:min-h-[40px] px-4 text-xs font-medium bg-[#155E4B] hover:bg-[#114D3E] text-white gap-2"
+                                className="min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 px-3.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-none"
                             >
                                 <Edit2 className="w-3.5 h-3.5" />
                                 Editar cadastro
@@ -1091,7 +1127,7 @@ export default function PatientDetailsPage() {
                                 patientId={patientId}
                                 patientName={patientName}
                                 patientPhone={patient.phone}
-                                triggerClassName="min-h-[44px] sm:min-h-[40px] px-3.5 font-medium text-xs gap-2 rounded-md border shadow-none border-border text-foreground hover:bg-muted"
+                                triggerClassName="min-h-[44px] sm:min-h-[38px] h-11 sm:h-9 px-3.5 font-medium text-xs gap-1.5 rounded-md border shadow-none border-border text-foreground hover:bg-muted"
                             />
                         )}
 
@@ -1159,35 +1195,40 @@ export default function PatientDetailsPage() {
                 </div>
             </header>
 
-            {/* Navegação Principal — Máximo 5 Abas de Domínio */}
+            {/* Navegação Principal Plana — Zero módulos clínicos escondidos */}
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as MainTab)} className="space-y-5">
                 <TabsList className="w-full sm:w-auto justify-start">
-                    <TabsTrigger value="overview" className="gap-2 min-h-[36px] px-3.5">
-                        <User className="w-4 h-4" />
+                    <TabsTrigger value="overview" className="gap-1.5 min-h-[34px] px-3">
+                        <User className="w-3.5 h-3.5" />
                         Visão Geral
                     </TabsTrigger>
-                    <TabsTrigger value="appointments" className="gap-2 min-h-[36px] px-3.5">
-                        <CalendarDays className="w-4 h-4" />
+                    <TabsTrigger value="appointments" className="gap-1.5 min-h-[34px] px-3">
+                        <CalendarDays className="w-3.5 h-3.5" />
                         Agenda
-                        {appointments.length > 0 && (
-                            <span className="text-[11px] text-muted-foreground font-mono">
-                                ({appointments.length})
-                            </span>
-                        )}
                     </TabsTrigger>
                     {canSeeMedicalRecords && (
-                        <TabsTrigger value="clinical" className="gap-2 min-h-[36px] px-3.5">
-                            <Stethoscope className="w-4 h-4" />
-                            Prontuário
-                        </TabsTrigger>
+                        <>
+                            <TabsTrigger value="evolutions" className="gap-1.5 min-h-[34px] px-3">
+                                <Stethoscope className="w-3.5 h-3.5" />
+                                Evoluções
+                            </TabsTrigger>
+                            <TabsTrigger value="assessments" className="gap-1.5 min-h-[34px] px-3">
+                                <ClipboardCheck className="w-3.5 h-3.5" />
+                                Avaliações
+                            </TabsTrigger>
+                            <TabsTrigger value="plans" className="gap-1.5 min-h-[34px] px-3">
+                                <Layers className="w-3.5 h-3.5" />
+                                Planos de Sessão
+                            </TabsTrigger>
+                        </>
                     )}
-                    <TabsTrigger value="documents" className="gap-2 min-h-[36px] px-3.5">
-                        <FileText className="w-4 h-4" />
+                    <TabsTrigger value="documents" className="gap-1.5 min-h-[34px] px-3">
+                        <FileText className="w-3.5 h-3.5" />
                         Documentos
                     </TabsTrigger>
                     {canSeeReimbursement && (
-                        <TabsTrigger value="reimbursement" className="gap-2 min-h-[36px] px-3.5">
-                            <Receipt className="w-4 h-4" />
+                        <TabsTrigger value="reimbursement" className="gap-1.5 min-h-[34px] px-3">
+                            <Receipt className="w-3.5 h-3.5" />
                             Reembolso
                         </TabsTrigger>
                     )}
@@ -1220,7 +1261,7 @@ export default function PatientDetailsPage() {
                         >
                             <Camera className="w-3.5 h-3.5" />
                             Biometria Facial
-                            <span className="text-[11px] font-mono text-muted-foreground">
+                            <span className="text-[11px] tabular-nums text-muted-foreground">
                                 ({biometricStatus?.count || 0})
                             </span>
                         </button>
@@ -1735,7 +1776,7 @@ export default function PatientDetailsPage() {
                                             apt.doctors?.specialty ||
                                             'Profissional';
                                         const doctorSpecialty = apt.doctor_specialty || apt.doctors?.specialty;
-                                        const canCancel = apt.status === 'CONFIRMED' || apt.status === 'PENDING_PAYMENT';
+                                        const canCancel = ['SCHEDULED', 'CONFIRMED', 'PENDING_PAYMENT'].includes(String(apt.status || '').toUpperCase());
                                         const isSelected = selectedIds.has(apt.id);
 
                                         const dateObj = new Date(apt.appointment_date + 'T00:00:00');
@@ -1808,18 +1849,26 @@ export default function PatientDetailsPage() {
                                                     </div>
                                                 </div>
 
-                                                <div className="flex items-center justify-between sm:justify-end gap-2 pl-10 sm:pl-0">
-                                                    {getStatusBadge(apt.status)}
+                                                <div className="flex items-center justify-between sm:justify-end gap-2 pl-10 sm:pl-0 shrink-0">
+                                                    <div className="sm:w-[124px] flex sm:justify-end">
+                                                        {getStatusBadge(apt.status)}
+                                                    </div>
 
-                                                    {canSeeMedicalRecords && apt.status !== 'CANCELLED' && (
-                                                        <Button variant="ghost" size="sm" asChild className="min-h-[44px] sm:min-h-[36px] text-xs gap-1">
-                                                            <Link href={`/dashboard/prontuarios/${apt.id}`}>
-                                                                <span>Prontuário</span>
-                                                                <ExternalLink className="w-3.5 h-3.5" />
-                                                            </Link>
-                                                        </Button>
+                                                    {canSeeMedicalRecords && (
+                                                        <div className="sm:w-[112px] flex sm:justify-end">
+                                                            {apt.status !== 'CANCELLED' && (
+                                                                <Button variant="ghost" size="sm" asChild className="min-h-[44px] sm:min-h-[36px] text-xs gap-1">
+                                                                    <Link href={`/dashboard/prontuarios/${apt.id}`}>
+                                                                        <span>Prontuário</span>
+                                                                        <ExternalLink className="w-3.5 h-3.5" />
+                                                                    </Link>
+                                                                </Button>
+                                                            )}
+                                                        </div>
                                                     )}
 
+                                                    {cancellableAppointments.length > 0 && (
+                                                    <div className="sm:w-[96px] flex sm:justify-end">
                                                     {canCancel && (
                                                         <Button
                                                             variant="ghost"
@@ -1842,6 +1891,8 @@ export default function PatientDetailsPage() {
                                                             <span className="hidden sm:inline">Cancelar</span>
                                                         </Button>
                                                     )}
+                                                    </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         );
@@ -1852,68 +1903,37 @@ export default function PatientDetailsPage() {
                     </Card>
                 </TabsContent>
 
-                {/* ABA 3: PRONTUÁRIO (Evoluções | Avaliações e Protocolos | Planos de Sessão) */}
+                {/* ABA 3: EVOLUÇÕES CLÍNICAS */}
                 {canSeeMedicalRecords && (
-                    <TabsContent value="clinical" className="space-y-5">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted/60 border border-border/70 max-w-full overflow-x-auto">
-                                <button
-                                    type="button"
-                                    onClick={() => setClinicalSubTab('evolutions')}
-                                    className={cn(
-                                        'px-3.5 py-2 text-xs font-medium rounded-md transition-colors min-h-[36px] whitespace-nowrap',
-                                        clinicalSubTab === 'evolutions'
-                                            ? 'bg-card text-foreground shadow-2xs'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    )}
-                                >
-                                    Evoluções
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setClinicalSubTab('assessments')}
-                                    className={cn(
-                                        'px-3.5 py-2 text-xs font-medium rounded-md transition-colors min-h-[36px] whitespace-nowrap inline-flex items-center gap-1.5',
-                                        clinicalSubTab === 'assessments'
-                                            ? 'bg-card text-foreground shadow-2xs'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    )}
-                                >
-                                    <ClipboardCheck className="w-3.5 h-3.5 text-[#155E4B]" />
-                                    Avaliações e Protocolos
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setClinicalSubTab('plans')}
-                                    className={cn(
-                                        'px-3.5 py-2 text-xs font-medium rounded-md transition-colors min-h-[36px] whitespace-nowrap',
-                                        clinicalSubTab === 'plans'
-                                            ? 'bg-card text-foreground shadow-2xs'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    )}
-                                >
-                                    Planos de Sessão
-                                </button>
-                            </div>
-
-                            {isDoctor && (
+                    <TabsContent value="evolutions" className="space-y-4">
+                        {isDoctor && (
+                            <div className="flex justify-end">
                                 <InsuranceRenewalReportButton
                                     patientId={patientId}
                                     patientName={patientName}
-                                    triggerClassName="min-h-[44px] sm:min-h-[38px] px-3.5 font-medium text-xs gap-2 rounded-md border shadow-none border-border text-foreground hover:bg-muted"
+                                    triggerClassName="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 font-medium text-xs gap-2 rounded-md border shadow-none border-border text-foreground hover:bg-muted"
                                 />
-                            )}
-                        </div>
-
-                        {clinicalSubTab === 'evolutions' && <PatientEvolutions patientId={patientId} />}
-                        {clinicalSubTab === 'assessments' && (
-                            <PatientAssessmentsTab
-                                patientId={patientId}
-                                patientName={patientName}
-                                clinicName={clinic?.name}
-                            />
+                            </div>
                         )}
-                        {clinicalSubTab === 'plans' && <PatientSessionPlansHub patientId={patientId} />}
+                        <PatientEvolutions patientId={patientId} />
+                    </TabsContent>
+                )}
+
+                {/* ABA 4: AVALIAÇÕES E PROTOCOLOS */}
+                {canSeeMedicalRecords && (
+                    <TabsContent value="assessments" className="space-y-4">
+                        <PatientAssessmentsTab
+                            patientId={patientId}
+                            patientName={patientName}
+                            clinicName={clinic?.name}
+                        />
+                    </TabsContent>
+                )}
+
+                {/* ABA 5: PLANOS DE SESSÃO POR ESPECIALIDADE */}
+                {canSeeMedicalRecords && (
+                    <TabsContent value="plans" className="space-y-4">
+                        <PatientSessionPlansHub patientId={patientId} />
                     </TabsContent>
                 )}
 

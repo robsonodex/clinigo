@@ -20,6 +20,13 @@ interface MessageBubbleProps {
     onDelete: () => void
 }
 
+function getInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean)
+    if (parts.length === 0) return 'US'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
 export function MessageBubble({
     message,
     isOwn,
@@ -36,9 +43,9 @@ export function MessageBubble({
 
     if (message.is_deleted) {
         return (
-            <div className={cn("flex", isOwn ? "justify-end" : "justify-start", !showAvatar && "ml-10")}>
-                <div className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-400 text-xs italic max-w-xs">
-                    🗑️ Mensagem apagada
+            <div className={cn('flex', isOwn ? 'justify-end' : 'justify-start', !showAvatar && !isOwn && 'ml-10')}>
+                <div className="px-3 py-1.5 rounded-md bg-muted/60 border border-border/60 text-muted-foreground text-xs italic max-w-xs">
+                    Mensagem apagada
                 </div>
             </div>
         )
@@ -46,16 +53,16 @@ export function MessageBubble({
 
     const time = format(new Date(message.created_at), 'HH:mm', { locale: ptBR })
     const senderName = message.sender?.full_name || 'Usuário'
-    const initials = senderName.charAt(0).toUpperCase()
+    const initials = getInitials(senderName)
 
     const renderContent = () => {
         if (isEditing) {
             return (
-                <div className="space-y-2">
+                <div className="space-y-2 min-w-[200px]">
                     <textarea
                         value={editContent}
                         onChange={e => onEditContentChange(e.target.value)}
-                        className="w-full text-sm resize-none border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                        className="w-full text-xs resize-none border border-border bg-background text-foreground rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary"
                         rows={2}
                         autoFocus
                         onKeyDown={e => {
@@ -68,14 +75,18 @@ export function MessageBubble({
                     />
                     <div className="flex items-center gap-1 justify-end">
                         <button
+                            type="button"
                             onClick={onCancelEdit}
-                            className="p-1 rounded text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+                            className="p-1 rounded text-primary-foreground/80 hover:bg-white/10"
+                            title="Cancelar"
                         >
                             <X className="w-3.5 h-3.5" />
                         </button>
                         <button
+                            type="button"
                             onClick={onSaveEdit}
-                            className="p-1 rounded text-sky-600 hover:text-sky-700 hover:bg-sky-50"
+                            className="p-1 rounded text-primary-foreground hover:bg-white/15"
+                            title="Salvar"
                         >
                             <Check className="w-3.5 h-3.5" />
                         </button>
@@ -87,13 +98,18 @@ export function MessageBubble({
         switch (message.message_type) {
             case 'image':
                 return (
-                    <div className="space-y-1 py-1">
+                    <div className="py-0.5">
                         {message.attachment_url && (
-                            <a href={message.attachment_url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-slate-200/30 dark:border-slate-800/60 shadow-md">
+                            <a
+                                href={message.attachment_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block overflow-hidden rounded-md border border-border/40"
+                            >
                                 <img
                                     src={message.attachment_url}
                                     alt={message.attachment_name || 'Imagem'}
-                                    className="max-w-[280px] w-full rounded-xl cursor-pointer hover:scale-[1.03] active:scale-[0.99] transition-all duration-300 object-cover"
+                                    className="max-w-[280px] w-full rounded-md cursor-pointer object-cover"
                                     loading="lazy"
                                 />
                             </a>
@@ -108,24 +124,24 @@ export function MessageBubble({
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
-                            "flex items-center gap-3 p-3 rounded-xl border transition-all duration-200 shadow-sm max-w-xs",
-                            isOwn 
-                                ? "bg-white/10 border-white/20 hover:bg-white/15 text-white" 
-                                : "bg-slate-50 dark:bg-slate-950 border-slate-200/60 dark:border-slate-800/80 hover:bg-slate-100/80 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-250"
+                            'flex items-center gap-2.5 p-2.5 rounded-md border transition-colors max-w-xs',
+                            isOwn
+                                ? 'bg-white/10 border-white/20 hover:bg-white/15 text-primary-foreground'
+                                : 'bg-muted/40 border-border hover:bg-muted text-foreground'
                         )}
                     >
                         <div className={cn(
-                            "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-inner",
-                            isOwn ? "bg-white/20 text-white" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            'w-8 h-8 rounded-md flex items-center justify-center shrink-0',
+                            isOwn ? 'bg-white/15 text-primary-foreground' : 'bg-background border border-border text-muted-foreground'
                         )}>
-                            <Download className="w-4.5 h-4.5" />
+                            <Download className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold truncate">
+                            <p className="text-xs font-medium truncate">
                                 {message.attachment_name || 'Documento'}
                             </p>
                             {message.attachment_size && (
-                                <p className="text-[10px] opacity-75 mt-0.5">
+                                <p className="text-[11px] opacity-75 tabular-nums">
                                     {(message.attachment_size / 1024).toFixed(0)} KB
                                 </p>
                             )}
@@ -136,22 +152,16 @@ export function MessageBubble({
             case 'audio':
                 return (
                     <div className={cn(
-                        "min-w-[240px] p-2.5 rounded-xl border flex items-center gap-3 shadow-inner",
-                        isOwn 
-                            ? "bg-white/10 border-white/10 text-white" 
-                            : "bg-slate-50 dark:bg-slate-950 border-slate-200/40 dark:border-slate-800/80 text-slate-800 dark:text-slate-250"
+                        'min-w-[230px] p-2 rounded-md border flex items-center gap-2',
+                        isOwn
+                            ? 'bg-white/10 border-white/15 text-primary-foreground'
+                            : 'bg-muted/40 border-border text-foreground'
                     )}>
                         {message.attachment_url && (
-                            <div className="w-full flex items-center gap-2">
-                                <audio
-                                    controls
-                                    className="w-full h-8 custom-audio-player opacity-90"
-                                    preload="metadata"
-                                >
-                                    <source src={message.attachment_url} />
-                                    Seu navegador não suporta áudio.
-                                </audio>
-                            </div>
+                            <audio controls className="w-full h-8" preload="metadata">
+                                <source src={message.attachment_url} />
+                                Seu navegador não suporta áudio.
+                            </audio>
                         )}
                     </div>
                 )
@@ -168,83 +178,78 @@ export function MessageBubble({
     return (
         <div
             className={cn(
-                "flex gap-3 group animate-in fade-in duration-300 slide-in-from-bottom-1 relative",
-                isOwn ? "justify-end" : "justify-start",
-                showAvatar ? "mt-4" : "mt-1"
+                'flex gap-2.5 group relative',
+                isOwn ? 'justify-end' : 'justify-start',
+                showAvatar ? 'mt-3' : 'mt-1'
             )}
             onMouseEnter={() => setShowActions(true)}
             onMouseLeave={() => setShowActions(false)}
         >
-            {/* Avatar (left - other users) */}
             {!isOwn && showAvatar && (
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 shadow-md shadow-emerald-500/10 flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5 uppercase">
+                <div className="w-8 h-8 rounded-md bg-muted border border-border flex items-center justify-center text-foreground/80 text-xs font-medium shrink-0 mt-0.5">
                     {initials}
                 </div>
             )}
-            {!isOwn && !showAvatar && <div className="w-9 shrink-0" />}
+            {!isOwn && !showAvatar && <div className="w-8 shrink-0" />}
 
-            <div className={cn("max-w-[70%] min-w-[100px]", isOwn && "order-first")}>
-                {/* Sender name */}
+            <div className={cn('max-w-[72%] min-w-[96px]', isOwn && 'order-first')}>
                 {!isOwn && showAvatar && (
-                    <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 tracking-wider mb-1 ml-1 uppercase">
+                    <p className="text-[11px] font-medium text-muted-foreground mb-1 ml-0.5">
                         {senderName}
                     </p>
                 )}
 
-                {/* Bubble */}
                 <div className="relative">
                     <div
                         className={cn(
-                            "rounded-2xl px-4 py-2.5 relative shadow-sm transition-all duration-300",
+                            'rounded-lg px-3.5 py-2 relative',
                             isOwn
-                                ? "bg-gradient-to-tr from-emerald-600 to-teal-650 dark:from-emerald-500 dark:to-teal-600 text-white rounded-tr-sm shadow-emerald-500/5 hover:shadow-emerald-500/10"
-                                : "bg-white dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-tl-sm hover:border-slate-350 dark:hover:border-slate-700 shadow-slate-100/50 dark:shadow-none"
+                                ? 'bg-primary text-primary-foreground rounded-tr-none'
+                                : 'bg-card border border-border text-foreground rounded-tl-none'
                         )}
                     >
                         {renderContent()}
 
-                        {/* Time + edited indicator */}
                         <div className={cn(
-                            "flex items-center gap-1 mt-1 justify-end select-none",
-                            isOwn ? "text-emerald-100/80" : "text-slate-400 dark:text-slate-555"
+                            'flex items-center gap-1 mt-1 justify-end select-none tabular-nums',
+                            isOwn ? 'text-primary-foreground/75' : 'text-muted-foreground'
                         )}>
                             {message.is_edited && (
-                                <span className="text-[9px] italic font-medium opacity-80">editado</span>
+                                <span className="text-[10px] italic">editado</span>
                             )}
-                            <span className="text-[9px] font-semibold">{time}</span>
+                            <span className="text-[10px]">{time}</span>
                         </div>
                     </div>
 
-                    {/* Actions menu */}
                     {showActions && isOwn && !isEditing && !message.is_deleted && (
-                        <div className={cn(
-                            "absolute top-1/2 -translate-y-1/2 flex items-center gap-1 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border border-slate-250/60 dark:border-slate-800 rounded-xl shadow-lg px-1.5 py-1 z-10 animate-in fade-in zoom-in-95 duration-200",
-                            isOwn ? "right-full mr-2" : "left-full ml-2"
-                        )}>
+                        <div className="absolute top-1/2 -translate-y-1/2 right-full mr-2 flex items-center gap-0.5 bg-card border border-border rounded-md shadow-sm p-0.5 z-10">
                             {message.message_type === 'text' && (
                                 <button
+                                    type="button"
                                     onClick={onStartEdit}
-                                    className="w-7.5 h-7.5 flex items-center justify-center rounded-md text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-150 active:scale-90"
+                                    className="w-7 h-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                                     title="Editar"
                                 >
                                     <Pencil className="w-3.5 h-3.5" />
                                 </button>
                             )}
                             <button
+                                type="button"
                                 onClick={() => {
                                     if (message.content) {
                                         navigator.clipboard.writeText(message.content)
                                     }
                                 }}
-                                className="w-7.5 h-7.5 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-650 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all duration-150 active:scale-90"
+                                className="w-7 h-7 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                                 title="Copiar"
                             >
                                 <Copy className="w-3.5 h-3.5" />
                             </button>
                             <button
+                                type="button"
                                 onClick={onDelete}
-                                className="w-7.5 h-7.5 flex items-center justify-center rounded-md text-slate-400 hover:text-red-650 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all duration-150 active:scale-90"
-                                title="Deletar"
+                                className="w-7 h-7 flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                title="Excluir"
                             >
                                 <Trash2 className="w-3.5 h-3.5" />
                             </button>

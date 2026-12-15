@@ -43,6 +43,22 @@ export default function SessionEvolutionsPage() {
     const [filterStartDate, setFilterStartDate] = useState<string>('')
     const [filterEndDate, setFilterEndDate] = useState<string>('')
 
+    // Suporte a deep link vindo da Ficha 360º do paciente (?patient_id=...&action=new)
+    useEffect(() => {
+        if (typeof window === 'undefined') return
+        const params = new URLSearchParams(window.location.search)
+        const pid = params.get('patient_id')
+        const action = params.get('action')
+        if (pid) {
+            setFilterPatientId(pid)
+            setForm(prev => ({ ...prev, patient_id: pid }))
+        }
+        if (action === 'new') {
+            setEditingId(null)
+            setShowDialog(true)
+        }
+    }, [])
+
     const toggleExpand = (id: string) => {
         setExpandedEvolutions(prev => {
             const next = new Set(prev)

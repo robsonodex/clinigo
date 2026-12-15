@@ -77,22 +77,73 @@ const SUPER_ADMIN_EMAILS = (
 // Legacy single email support
 const MASTER_ADMIN_EMAIL = SUPER_ADMIN_EMAILS[0]
 
+// Headers internos injetados exclusivamente pelo middleware — nunca confiar em valores enviados pelo cliente
+const INTERNAL_AUTH_HEADERS = [
+    'x-user-id',
+    'x-user-role',
+    'x-user-email',
+    'x-clinic-id',
+    'x-plan-type',
+    'x-clinic-profile',
+    'x-impersonation-active',
+    'x-impersonation-clinic-name',
+    'x-patient-id',
+    'x-patient-name',
+    'x-middleware-full',
+] as const
+
+function createSanitizedHeaders(request: NextRequest): Headers {
+    const cleanHeaders = new Headers(request.headers)
+    for (const headerName of INTERNAL_AUTH_HEADERS) {
+        cleanHeaders.delete(headerName)
+    }
+    return cleanHeaders
+}
+
+function nextSanitized(request: NextRequest): NextResponse {
+    return NextResponse.next({
+        request: {
+            headers: createSanitizedHeaders(request),
+        },
+    })
+}
+
+function maskEmailForAuditLog(email?: string | null): string {
+    if (!email || !email.includes('@')) return 'redacted'
+    const [local, domain] = email.split('@')
+    if (!local) return `***@${domain}`
+    return `${local.slice(0, 2)}***@${domain}`
+}
+
+// Rotas de diagnóstico/debug — bloqueadas com 404 em produção
+const DEBUG_PROBE_PREFIXES = [
+    '/api/debug/',
+    '/api/debug-appt',
+    '/api/debug-doctor',
+    '/api/debug-appointment',
+    '/api/debug-user',
+    '/api/debug-clinic',
+    '/api/probe',
+    '/api/doctors/probe',
+    '/api/doctors/static-test',
+    '/api/appointments/test/',
+    '/api/appointments/test-static',
+    '/api/partners/test-dashboard',
+    '/api/ops/test-log',
+    '/apitest',
+]
+
 // Public routes that don't require any authentication
 const PUBLIC_ROUTES = [
     '/api/health', // Health check público para monitores externos (UptimeRobot, Sentry, etc.)
     '/api/appointments-list', // Moved list/create endpoint (POST public, GET auth)
-    '/api/appointments/', // Allow dynamic appointment routes like /api/appointments/[id]
-    '/api/appointments/details/', // Temporary fix for 404 issue in production
+    '/api/appointments', // Agendamento público (somente POST na raiz; subrotas exigem autenticação)
     '/api/appointments/available-slots',
-    '/api/debug-appt', // Temporary debug route
-    '/api-v2/appointments/', // V2 routing fix
-    '/apitest', // Root level test
     '/api/payments/webhook',
     '/api/billing/webhook', // Mercado Pago webhook - CRITICAL for payment confirmation
     '/api/billing/create-preference', // Create payment preference
     '/api/billing/create-subscription', // Create subscription
     '/api/auth/login',
-    '/api/auth/signup',
     '/api/auth/register',
     '/api/auth/pre-register', // Self-registration with Banco Inter boleto - public for new clinics
     '/api/auth/boleto-pdf', // Boleto PDF download for registration - public
@@ -100,38 +151,32 @@ const PUBLIC_ROUTES = [
     '/api/auth/reset-password', // Redefinição de senha pública via token
     '/api/auth/activate-account', // Ativação pública de conta via token
     '/api/webhooks/bancointer', // Banco Inter webhook - CRITICAL for payment confirmation
-    '/api/doctors',
-    '/api/doctors/', // Allow dynamic doctor routes (profile, schedules)
+    '/api/doctors', // Apenas GET liberado na verificação abaixo (nunca POST/PATCH/DELETE)
     '/api/clinics/by-slug/', // Public clinic lookup by slug for booking pages
     '/api/patient/auth',
     '/api/marketplace',
     '/api/aia/triage',
     '/api/plans', // New public plans API
-    '/api/debug/', // DEBUG ROUTES
-    '/api/probe', // Root probe
-    '/api/doctors/probe', // Doctors probe
-    '/api/debug-doctor', // DB Debug tool
-    '/api/debug-appointment', // Temp debug for appointment lookup
     '/api/video/validate-token', // Patient video room access via token link
     '/api/partners/register', // Partner registration - public for new affiliates
-    '/api/partners/test-dashboard', // TEMP: Debug endpoint for partner dashboard
     '/api/qr/', // QR Code images for email - dynamic route (legacy)
     '/api/qr', // QR Code images for email - query parameter route
-    '/api/checkin/', // Pre-checkin API routes (public for patients)
     '/api/checkin/pre-checkin', // Pre-checkin submission (public)
     '/api/checkin/ocr', // OCR processing for documents (public)
     '/api/checkin/validate', // QR Code validation (public)
-    '/api/checkin/verify', // QR Code verification and queue (public)
+    '/api/checkin/verify', // QR Code verification (public)
+    '/api/checkin/face-recognize', // Totem facial check-in (public)
+    '/api/checkin/face-confirm', // Totem facial confirmation (public)
     '/partners/login', // Partner login page
     '/partners/register', // Partner registration page
     '/m/login', // PWA mobile login page
     '/api/chatbot', // Chatbot API - chamado pelo bot Railway sem auth cookies (tem rate limiting próprio)
-    '/api/cron/', // Cron jobs - chamados pelo pg_cron do Supabase sem auth cookies (processamento automático de fila)
+    '/api/cron/', // Cron jobs - chamados pelo pg_cron do Supabase sem auth cookies (autenticação própria via CRON_SECRET)
     '/api/totem/', // Totem public APIs - gate de plano feito internamente na rota
     '/api/consulting-rooms', // Public TV panel access (controlled by clinicId param)
-    '/api/reception/queue', // Public TV panel access (controlled by clinicId param)
+    '/api/reception/queue', // Public TV panel access (PII oculto quando não autenticado)
     '/api/device/', // Dispositivos pareados - autenticacao via header x-clinigo-device-token
-    '/api/reception/pin-login', // Login temporario por PIN no terminal da recepcao
+    '/api/reception/pin-login', // Login temporario por PIN no terminal da recepcao (exige device_token)
     '/api/public/intake/', // Pre-cadastro public APIs (sem login para pacientes)
 ]
 
@@ -210,7 +255,7 @@ if (typeof console !== 'undefined' && !(globalThis as any).__clinigo_auth_logger
 }
 
 function createSupabaseClient(request: NextRequest) {
-    const response = NextResponse.next()
+    const response = nextSanitized(request)
 
     const supabase = createServerClient(
         SUPABASE_URL,
@@ -285,15 +330,39 @@ export async function middleware(request: NextRequest) {
     }
 
     // ----------------------------------------
-    // PREFETCH & OPTIONS IGNORE
+    // DEBUG & PROBE SHIELD IN PRODUCTION (Zero exposure of diagnostic routes)
     // ----------------------------------------
     if (
-        request.method === 'OPTIONS' ||
-        request.headers.get('purpose') === 'prefetch' ||
-        request.headers.get('x-purpose') === 'prefetch' ||
-        request.headers.get('next-router-prefetch') !== null
+        process.env.NODE_ENV === 'production' &&
+        DEBUG_PROBE_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(prefix))
     ) {
-        return NextResponse.next()
+        return new NextResponse('Not Found', { status: 404 })
+    }
+
+    // ----------------------------------------
+    // PREFETCH & OPTIONS IGNORE (Segurança: nunca bypassar /api, /dashboard, /system-master-hub ou métodos mutáveis)
+    // ----------------------------------------
+    if (request.method === 'OPTIONS') {
+        return nextSanitized(request)
+    }
+
+    const isProtectedPrefetchTarget =
+        pathname.startsWith('/api') ||
+        pathname.startsWith('/api-v2') ||
+        pathname.startsWith('/dashboard') ||
+        pathname.startsWith('/system-master-hub') ||
+        pathname.startsWith('/partners')
+
+    if (
+        request.method === 'GET' &&
+        !isProtectedPrefetchTarget &&
+        (
+            request.headers.get('purpose') === 'prefetch' ||
+            request.headers.get('x-purpose') === 'prefetch' ||
+            request.headers.get('next-router-prefetch') !== null
+        )
+    ) {
+        return nextSanitized(request)
     }
 
     // ----------------------------------------
@@ -311,11 +380,10 @@ export async function middleware(request: NextRequest) {
     }
 
     // ----------------------------------------
-    // OPTIMIZATION: BYPASS AUTH & FAST ROUTES
+    // OPTIMIZATION: BYPASS AUTH & FAST ROUTES (sempre sanitizando headers internos x-*)
     // ----------------------------------------
     const AUTH_API_ROUTES = [
         '/api/auth/login',
-        '/api/auth/signup',
         '/api/auth/register',
         '/api/auth/reset-password',
         '/api/auth/callback',
@@ -333,7 +401,7 @@ export async function middleware(request: NextRequest) {
     ]
 
     if (AUTH_API_ROUTES.some(route => pathname.startsWith(route)) || FAST_BYPASS_ROUTES.some(route => pathname.startsWith(route))) {
-        return NextResponse.next()
+        return nextSanitized(request)
     }
 
     const STATIC_PUBLIC_ROUTES = [
@@ -413,19 +481,19 @@ export async function middleware(request: NextRequest) {
         }
     }
 
-    // Bypass imediato para qualquer rota pública (zero chamadas de rede ou DB)
+    // Bypass imediato para qualquer rota pública (zero chamadas de rede ou DB, sempre com headers sanitizados)
     if (isPublicPage) {
-        return NextResponse.next()
+        return nextSanitized(request)
     }
 
     if (
         pathname.startsWith('/_next') ||
         pathname.startsWith('/api/public') ||
         pathname.startsWith('/pre-cadastro/') ||
-        pathname.includes('.') ||
+        (!pathname.startsWith('/api') && !pathname.startsWith('/api-v2') && !pathname.startsWith('/dashboard') && !pathname.startsWith('/system-master-hub') && pathname.includes('.')) ||
         pathname === '/favicon.ico'
     ) {
-        return NextResponse.next()
+        return nextSanitized(request)
     }
 
     // ----------------------------------------
@@ -666,11 +734,15 @@ export async function middleware(request: NextRequest) {
             )
         }
 
-        // Set patient headers
-        const response = NextResponse.next()
-        response.headers.set('x-patient-id', patient.sub)
-        response.headers.set('x-patient-name', patient.name)
-        return response
+        // Set patient headers apenas nos request headers downstream (nunca expor na response pública)
+        const patientHeaders = createSanitizedHeaders(request)
+        patientHeaders.set('x-patient-id', patient.sub)
+        patientHeaders.set('x-patient-name', patient.name)
+        return NextResponse.next({
+            request: {
+                headers: patientHeaders,
+            },
+        })
     }
 
     // ----------------------------------------
@@ -716,40 +788,34 @@ export async function middleware(request: NextRequest) {
 
     // Public routes that don't require any authentication
     const isPublicRoute = PUBLIC_ROUTES.some((route) => {
-        if (route === '/api/appointments-list' && pathname === '/api/appointments-list') {
-            return request.method === 'POST'
+        if (route === '/api/appointments-list') {
+            return pathname === '/api/appointments-list' && request.method === 'POST'
+        }
+        if (route === '/api/appointments') {
+            return pathname === '/api/appointments' && request.method === 'POST'
+        }
+        if (route === '/api/appointments/available-slots') {
+            return pathname === '/api/appointments/available-slots' && request.method === 'GET'
         }
         if (route === '/api/doctors') {
             // GET /api/doctors (list) and GET /api/doctors/[id] are public for marketplace
-            // Also allow /api/doctors/[id]/health-insurances for public booking
+            // Also allow /api/doctors/[id]/health-insurances and schedules for public booking
             if (request.method === 'GET') {
-                // NUCLEAR OPTION: Allow ALL /api/doctors/* requests
-                if (pathname.startsWith('/api/doctors')) {
-                    console.log('[MIDDLEWARE ALLOW] Permitting /api/doctors path:', pathname)
-                    return true
-                }
-
-                // FALLBACK (Commented out for debug)
-                /*
-                const isDocRoot = pathname === '/api/doctors'
-                const isDocId = pathname.match(/^\/api\/doctors\/[a-f0-9-]+$/)
-                const isInsurances = pathname.match(/^\/api\/doctors\/[a-f0-9-]+\/health-insurances$/)
-                const isSchedules = pathname.match(/^\/api\/doctors\/[a-f0-9-]+\/schedules$/)
-                const isDynamicProbe = pathname.match(/^\/api\/doctors\/[a-f0-9-]+\/probe$/)
-
-                // DEBUG MATCH
-                if (pathname.includes('/schedules') || pathname.includes('/probe')) {
-                    console.log('[MIDDLEWARE MATCH]', { pathname, isSchedules: !!isSchedules, isDynamicProbe: !!isDynamicProbe })
-                }
-
-                return isDocRoot || isDocId || isInsurances || isSchedules || isDynamicProbe
-                */
-                return false
+                return (
+                    pathname === '/api/doctors' ||
+                    /^\/api\/doctors\/[0-9a-f-]{36}$/i.test(pathname) ||
+                    /^\/api\/doctors\/[0-9a-f-]{36}\/(health-insurances|schedules)$/i.test(pathname)
+                )
             }
             return false
         }
-        return pathname.startsWith(route)
-    })
+        return pathname === route || pathname.startsWith(route)
+    }) || (
+        // Check-in por capture_token efêmero (celular do paciente /c/[token] e terminal pareado):
+        // a própria rota valida o token de uso único em checkin_capture_tokens.
+        request.method === 'POST' &&
+        /^\/api\/checkin\/[A-Za-z0-9_-]{8,}\/(confirm|escalate|signature)$/.test(pathname)
+    )
 
     // Public API routes without user = allow
     if (isPublicRoute && !user) {
@@ -775,31 +841,34 @@ export async function middleware(request: NextRequest) {
     // ROLE-BASED ACCESS CONTROL
     // ----------------------------------------
     if (user) {
-        let userRole = user.user_metadata?.role as string | undefined
-        let userClinicId = user.user_metadata?.clinic_id as string | undefined
+        // SEGURANÇA: nunca confiar em user.user_metadata (editável pelo próprio usuário no Supabase Auth)
+        // para autorização (role, clinic_id, is_coordinator). Resolver sempre via tabela public.users com cache 60s.
+        let userRole: string | undefined = undefined
+        let userClinicId: string | undefined = undefined
         let userFullName = (user.user_metadata?.full_name as string | undefined) || undefined
-        let userIsCoordinator = Boolean(user.user_metadata?.is_coordinator)
+        let userIsCoordinator = false
         let userPlanType: PlanType = 'BASICO'
         let userClinicProfile = 'CLINICA_GERAL'
         let activeClinic: any = null
 
-        const needsCoordinatorLookup =
-            userRole === 'DOCTOR' &&
-            !userIsCoordinator &&
-            (pathname === '/dashboard/agenda' ||
-                pathname.startsWith('/dashboard/agenda/') ||
-                pathname === '/dashboard/terapia/conformidade-evolucao' ||
-                pathname.startsWith('/dashboard/terapia/conformidade-evolucao/'))
+        const isCoordinatorSensitiveRoute =
+            pathname === '/dashboard/agenda' ||
+            pathname.startsWith('/dashboard/agenda/') ||
+            pathname === '/dashboard/terapia/conformidade-evolucao' ||
+            pathname.startsWith('/dashboard/terapia/conformidade-evolucao/')
 
-        // Get role from database (com cache em memória de 60s TTL e fallback imediato no user_metadata)
         const cachedProfile = _userProfileCache.get(user.id)
-        if (cachedProfile && now < cachedProfile.expiresAt) {
+        const shouldRefreshCoordinator =
+            cachedProfile?.role === 'DOCTOR' &&
+            !cachedProfile.is_coordinator &&
+            isCoordinatorSensitiveRoute
+
+        if (cachedProfile && now < cachedProfile.expiresAt && !shouldRefreshCoordinator) {
             userRole = cachedProfile.role
             userClinicId = cachedProfile.clinic_id
             userIsCoordinator = Boolean(cachedProfile.is_coordinator)
             if (cachedProfile.full_name) userFullName = cachedProfile.full_name
-        } else if (!userRole || !userClinicId || needsCoordinatorLookup) {
-            // Só vai ao banco se não tiver role/clinic_id no JWT ou se DOCTOR precisa confirmar is_coordinator em /dashboard/agenda
+        } else {
             let profile: any = null
             const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
             if (serviceKey) {
@@ -1111,8 +1180,8 @@ export async function middleware(request: NextRequest) {
             }
         }
 
-        // Set headers for downstream use (pass to API routes)
-        const requestHeaders = new Headers(request.headers)
+        // Set headers for downstream use (sempre partindo de headers sanitizados)
+        const requestHeaders = createSanitizedHeaders(request)
         requestHeaders.set('x-pathname', pathname)
         requestHeaders.set('x-method', request.method)
         requestHeaders.set('x-user-id', user.id)
@@ -1236,8 +1305,13 @@ export async function middleware(request: NextRequest) {
         finalResponse.headers.set('x-debug-mw-matched', 'true')
         finalResponse.headers.set('x-debug-mw-ts', Date.now().toString())
 
-        // Log de atividade limpo em 1 linha (Dozzle) para acompanhar uso real das clínicas sem poluir com cliques do Super Admin
-        if (userRole !== 'SUPER_ADMIN' && request.method === 'GET' && pathname.startsWith('/dashboard')) {
+        // Log de atividade limpo em 1 linha (Dozzle) apenas para navegações reais (ignora prefetches automáticos de <Link>)
+        const isPrefetchRequest =
+            request.headers.get('next-router-prefetch') === '1' ||
+            request.headers.get('purpose') === 'prefetch' ||
+            request.headers.get('sec-purpose') === 'prefetch'
+
+        if (!isPrefetchRequest && userRole !== 'SUPER_ADMIN' && request.method === 'GET' && pathname.startsWith('/dashboard')) {
             const throttleKey = `${user.id}:${pathname}`
             const lastLogged = _activityLogThrottle.get(throttleKey) || 0
             if (now - lastLogged >= 5_000) {
@@ -1246,7 +1320,7 @@ export async function middleware(request: NextRequest) {
                 const clinicLabel = formatClinicAuditLabel(activeClinic?.name || userClinicId, activeClinic?.address)
                 const clientIp = sanitizeAuditField((request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '').split(',')[0])
                 console.log(
-                    `INFO [ACESSO] clinica="${clinicLabel}" | user="${sanitizeAuditField(userFullName || user.user_metadata?.full_name)}" email="${sanitizeAuditField(user.email)}" role="${sanitizeAuditField(userRole)}" | tela="${sanitizeAuditField(pathname)}" | ip=${clientIp}`
+                    `INFO [ACESSO] clinica="${clinicLabel}" | userId="${user.id}" email="${maskEmailForAuditLog(user.email)}" role="${sanitizeAuditField(userRole)}" | tela="${sanitizeAuditField(pathname)}" | ip=${clientIp}`
                 )
             }
         }

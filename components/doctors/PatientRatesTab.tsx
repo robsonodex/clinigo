@@ -639,31 +639,28 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* 1. TOPO: TÍTULO, BADGE NOVO E RESUMO */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent p-5 rounded-2xl border border-emerald-500/20">
+    <div className="space-y-4">
+      {/* 1. CABEÇALHO EDITORIAL COMPACTO */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 rounded-lg border border-border">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-bold text-foreground">
-              Valores por Paciente (Overrides de Repasse)
-            </h2>
-          </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            Defina repasses específicos para cada paciente deste profissional. Valores
-            customizados prevalecem sobre o contrato geral.
+          <h2 className="text-base font-semibold text-foreground">
+            Repasses por Paciente
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Defina regras específicas por paciente. Valores personalizados prevalecem sobre o contrato geral.
           </p>
         </div>
 
         {/* Toggle WhatsApp e Botão Salvar Geral */}
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2 bg-background/80 px-3 py-2 rounded-xl border border-border shadow-2xs">
+        <div className="flex items-center gap-3 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-md border border-border h-9">
             <Switch
               id="notify-whatsapp-toggle"
               checked={notifyWhatsApp}
               onCheckedChange={setNotifyWhatsApp}
             />
-            <Label htmlFor="notify-whatsapp-toggle" className="text-xs font-medium cursor-pointer">
-              Avisar profissional no WhatsApp
+            <Label htmlFor="notify-whatsapp-toggle" className="text-xs font-medium text-foreground cursor-pointer whitespace-nowrap">
+              Avisar no WhatsApp
             </Label>
           </div>
 
@@ -671,12 +668,12 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
             <Button
               onClick={() => saveBatchMutation.mutate()}
               disabled={saveBatchMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-md min-h-[44px] px-4"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium gap-1.5 h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs rounded-md shadow-none"
             >
               {saveBatchMutation.isPending ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Save className="w-4 h-4" />
+                <Save className="w-3.5 h-3.5" />
               )}
               <span>Salvar alterações ({pendingCount})</span>
             </Button>
@@ -684,52 +681,43 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
         </div>
       </div>
 
-      {/* 2. OS 3 CARDS DE INSIGHT COM EFEITO UAU */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1: Valor Médio de Repasse */}
-        <div className="bg-card p-5 rounded-2xl border border-border shadow-xs relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Média de Repasse
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-              <DollarSign className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="text-3xl font-extrabold text-foreground">
+      {/* 2. FAIXA COMPACTA DE INDICADORES (PADRÃO CLINIGO DESIGN SYSTEM) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Métrica 1: Média de Repasse */}
+        <div className="bg-card px-4 py-3.5 rounded-lg border border-border flex flex-col justify-between">
+          <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+            Média de Repasse
+          </span>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-xl font-semibold text-foreground tabular-nums">
               {stats?.average_rate || 0}%
-            </div>
-            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-              <span>Contrato padrão geral:</span>
-              <strong className="text-foreground">
-                {stats?.contract_default?.percentage_private || 70}%
-              </strong>
-            </p>
+            </span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              Padrão: <strong className="font-medium text-foreground">{stats?.contract_default?.percentage_private || 70}%</strong>
+            </span>
           </div>
         </div>
 
-        {/* Card 2: Customizados vs Padrão */}
-        <div className="bg-card p-5 rounded-2xl border border-border shadow-xs relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Personalizados vs Padrão
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center">
-              <Users className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="text-3xl font-extrabold text-foreground">
-              {stats?.custom_count || 0}{' '}
-              <span className="text-sm font-normal text-muted-foreground">
-                de {stats?.total_patients || 0} pacientes
+        {/* Métrica 2: Personalizados vs Padrão */}
+        <div className="bg-card px-4 py-3.5 rounded-lg border border-border flex flex-col justify-between">
+          <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+            Regras Personalizadas
+          </span>
+          <div className="mt-1.5 space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xl font-semibold text-foreground tabular-nums">
+                {stats?.custom_count || 0}
+                <span className="text-xs font-normal text-muted-foreground ml-1">
+                  de {stats?.total_patients || 0} pacientes
+                </span>
+              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {stats?.default_count || 0} no padrão
               </span>
             </div>
-            {/* Barra de progresso visual */}
-            <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-2.5 overflow-hidden flex">
+            <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden flex">
               <div
-                className="bg-emerald-500 h-full transition-all duration-500"
+                className="bg-primary h-full transition-all duration-300"
                 style={{
                   width: `${
                     stats?.total_patients
@@ -738,85 +726,64 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
                   }%`,
                 }}
               />
-              <div
-                className="bg-slate-300 dark:bg-slate-700 h-full transition-all duration-500"
-                style={{
-                  width: `${
-                    stats?.total_patients
-                      ? ((stats.default_count || 0) / stats.total_patients) * 100
-                      : 100
-                  }%`,
-                }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] text-muted-foreground mt-1.5 font-medium">
-              <span className="text-emerald-600 dark:text-emerald-400">
-                ● {stats?.custom_count || 0} personalizados
-              </span>
-              <span>● {stats?.default_count || 0} contrato padrão</span>
             </div>
           </div>
         </div>
 
-        {/* Card 3: Extremos (Maior & Menor) */}
-        <div className="bg-card p-5 rounded-2xl border border-border shadow-xs relative overflow-hidden flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Extremos de Repasse
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-4 space-y-1.5 text-xs">
-            <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/60 p-2 rounded-lg">
-              <span className="text-muted-foreground truncate max-w-[130px]" title={stats?.max_rate?.patient_name}>
-                Maior: <strong>{stats?.max_rate?.patient_name || 'Nenhum'}</strong>
+        {/* Métrica 3: Faixa de Repasse */}
+        <div className="bg-card px-4 py-3.5 rounded-lg border border-border flex flex-col justify-between">
+          <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+            Faixa de Repasse
+          </span>
+          <div className="mt-1.5 space-y-1 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground truncate" title={stats?.max_rate?.patient_name}>
+                Maior: <span className="font-medium text-foreground">{stats?.max_rate?.patient_name || 'Nenhum'}</span>
               </span>
-              <strong className="text-emerald-600 dark:text-emerald-400 font-bold">
+              <span className="font-semibold text-primary tabular-nums shrink-0">
                 {stats?.max_rate
                   ? stats.max_rate.rate_type === 'FIXED'
                     ? `R$ ${stats.max_rate.value.toFixed(2)}`
                     : `${stats.max_rate.value}%`
                   : '-'}
-              </strong>
-            </div>
-            <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-900/60 p-2 rounded-lg">
-              <span className="text-muted-foreground truncate max-w-[130px]" title={stats?.min_rate?.patient_name}>
-                Menor: <strong>{stats?.min_rate?.patient_name || 'Nenhum'}</strong>
               </span>
-              <strong className="text-blue-600 dark:text-blue-400 font-bold">
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground truncate" title={stats?.min_rate?.patient_name}>
+                Menor: <span className="font-medium text-foreground">{stats?.min_rate?.patient_name || 'Nenhum'}</span>
+              </span>
+              <span className="font-medium text-foreground tabular-nums shrink-0">
                 {stats?.min_rate
                   ? stats.min_rate.rate_type === 'FIXED'
                     ? `R$ ${stats.min_rate.value.toFixed(2)}`
                     : `${stats.min_rate.value}%`
                   : '-'}
-              </strong>
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 3. BARRA DE FERRAMENTAS: BUSCA, FILTROS E IMPORT/EXPORT */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card p-4 rounded-2xl border border-border shadow-2xs">
+      {/* 3. BARRA DE FERRAMENTAS: BUSCA, FILTROS E AÇÕES */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card p-3.5 rounded-lg border border-border">
         {/* Busca e Filtros Rápidos */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar paciente por nome..."
-              className="pl-9 h-11 text-base rounded-xl"
+              className="pl-8 h-9 min-h-[44px] sm:min-h-[36px] text-xs rounded-md border-input bg-card shadow-none"
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-muted/50 p-1 rounded-md border border-border/60">
             <Button
               size="sm"
               variant={filterType === 'ALL' ? 'default' : 'ghost'}
               onClick={() => setFilterType('ALL')}
-              className="text-xs h-9 px-3 rounded-md min-h-[36px]"
+              className="text-xs h-7 px-2.5 rounded-md font-medium"
             >
               Todos ({patientRates.length})
             </Button>
@@ -824,7 +791,7 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
               size="sm"
               variant={filterType === 'CUSTOM' ? 'default' : 'ghost'}
               onClick={() => setFilterType('CUSTOM')}
-              className="text-xs h-9 px-3 rounded-md min-h-[36px] text-emerald-600 dark:text-emerald-400"
+              className="text-xs h-7 px-2.5 rounded-md font-medium"
             >
               Personalizados ({stats?.custom_count || 0})
             </Button>
@@ -832,7 +799,7 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
               size="sm"
               variant={filterType === 'DEFAULT' ? 'default' : 'ghost'}
               onClick={() => setFilterType('DEFAULT')}
-              className="text-xs h-9 px-3 rounded-md min-h-[36px]"
+              className="text-xs h-7 px-2.5 rounded-md font-medium"
             >
               Padrão ({stats?.default_count || 0})
             </Button>
@@ -851,21 +818,21 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
               setNewPatientRateType('PERCENTAGE');
               setNewPatientValue(70);
             }}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 h-11 min-h-[44px] rounded-md px-3 text-xs font-semibold"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 h-9 min-h-[44px] sm:min-h-[36px] rounded-md px-3 text-xs font-medium shadow-none"
             title="Adicionar paciente com valor personalizado de repasse"
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-3.5 h-3.5" />
             <span>Adicionar Paciente</span>
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportExcel}
-            className="gap-1.5 h-11 min-h-[44px] rounded-md px-3 text-xs font-semibold"
+            className="gap-1.5 h-9 min-h-[44px] sm:min-h-[36px] rounded-md px-3 text-xs font-medium border-border bg-card shadow-none"
             title="Baixar planilha com pacientes e repasses vigentes"
           >
-            <Download className="w-4 h-4 text-emerald-600" />
-            <span>Baixar Modelo (.xlsx)</span>
+            <Download className="w-3.5 h-3.5 text-muted-foreground" />
+            <span>Modelo (.xlsx)</span>
           </Button>
 
           <Button
@@ -873,13 +840,13 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
             size="sm"
             onClick={() => fileInputRef.current?.click()}
             disabled={isImporting}
-            className="gap-1.5 h-11 min-h-[44px] rounded-md px-3 text-xs font-semibold"
+            className="gap-1.5 h-9 min-h-[44px] sm:min-h-[36px] rounded-md px-3 text-xs font-medium border-border bg-card shadow-none"
             title="Importar planilha de repasses com pré-visualização de diff"
           >
             {isImporting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Upload className="w-4 h-4 text-blue-600" />
+              <Upload className="w-3.5 h-3.5 text-muted-foreground" />
             )}
             <span>Importar Planilha</span>
           </Button>
@@ -895,7 +862,7 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
             <Button
               size="sm"
               onClick={() => setBulkModalOpen(true)}
-              className="bg-primary text-primary-foreground font-semibold gap-1.5 h-11 min-h-[44px] rounded-md px-3 text-xs"
+              className="bg-primary text-primary-foreground font-medium gap-1.5 h-9 min-h-[44px] sm:min-h-[36px] rounded-md px-3 text-xs shadow-none"
             >
               <span>Editar em Lote ({selectedPatientIds.length})</span>
             </Button>
@@ -903,8 +870,8 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
         </div>
       </div>
 
-      {/* 4. TABELA ESTILO PLANILHA COM EDIÇÃO INLINE */}
-      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+      {/* 4. TABELA EDITORIAL COM EDIÇÃO INLINE */}
+      <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>
@@ -992,33 +959,38 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
                       </td>
 
                       {/* Nome do Paciente e Consultas */}
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-foreground">
+                      <td className="py-2.5 px-4">
+                        <div className="text-sm font-medium text-foreground">
                           {item.patient_name}
                         </div>
-                        <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+                        <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5 tabular-nums">
                           <span>
                             {item.total_appointments}{' '}
                             {item.total_appointments === 1 ? 'consulta' : 'consultas'}
                           </span>
                           {item.last_appointment_date && (
                             <>
-                              <span>•</span>
-                              <span>Último: {item.last_appointment_date}</span>
+                              <span>·</span>
+                              <span>
+                                Último:{' '}
+                                {/^\d{4}-\d{2}-\d{2}/.test(item.last_appointment_date)
+                                  ? item.last_appointment_date.slice(0, 10).split('-').reverse().join('/')
+                                  : item.last_appointment_date}
+                              </span>
                             </>
                           )}
                         </div>
                       </td>
 
                       {/* Tipo de Repasse: FIXED ou PERCENTAGE */}
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         <Select
                           value={displayType}
                           onValueChange={(val: 'FIXED' | 'PERCENTAGE') =>
                             handleInlineChange(item.patient_id, 'rate_type', val, item)
                           }
                         >
-                          <SelectTrigger className="h-10 text-xs rounded-xl font-medium w-[130px] min-h-[44px]">
+                          <SelectTrigger className="h-9 text-xs rounded-md font-medium w-[136px] min-h-[44px] sm:min-h-[36px] shadow-none">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1028,9 +1000,9 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
                         </Select>
                       </td>
 
-                      {/* Valor do Repasse (Input Inline Estilo Planilha) */}
-                      <td className="py-3 px-4">
-                        <div className="relative max-w-[130px]">
+                      {/* Valor do Repasse (Input Inline) */}
+                      <td className="py-2.5 px-4">
+                        <div className="relative max-w-[110px]">
                           <Input
                             type="number"
                             step={displayType === 'FIXED' ? '1.00' : '0.5'}
@@ -1040,41 +1012,40 @@ export function PatientRatesTab({ doctorId, doctorName = 'Profissional' }: Patie
                             onChange={(e) =>
                               handleInlineChange(item.patient_id, 'value', e.target.value, item)
                             }
-                            className={`h-10 text-base font-bold pr-7 rounded-xl min-h-[44px] ${
+                            className={`h-9 text-sm font-medium tabular-nums pr-7 rounded-md min-h-[44px] sm:min-h-[36px] shadow-none ${
                               isDirty
-                                ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300 ring-1 ring-amber-500'
-                                : 'border-border'
+                                ? 'border-amber-500 bg-amber-50/50 text-amber-900 ring-1 ring-amber-500'
+                                : 'border-input'
                             }`}
                           />
-                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground pointer-events-none">
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground pointer-events-none">
                             {displayType === 'FIXED' ? 'R$' : '%'}
                           </span>
                         </div>
                       </td>
 
                       {/* Status e Origem da Regra */}
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         {isDirty ? (
                           <Badge
                             variant="outline"
-                            className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-amber-300 gap-1 text-[11px] font-semibold"
+                            className="bg-amber-50 text-amber-800 border-amber-300 text-[11px] font-medium rounded-md"
                           >
-                            <span>● Alteração pendente</span>
+                            Alteração pendente
                           </Badge>
                         ) : item.has_override ? (
                           <Badge
                             variant="outline"
-                            className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 gap-1 text-[11px] font-semibold"
+                            className="bg-accent text-primary border-primary/20 text-[11px] font-medium rounded-md"
                           >
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            <span>Personalizado</span>
+                            Personalizado
                           </Badge>
                         ) : (
                           <Badge
                             variant="outline"
-                            className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300 gap-1 text-[11px] font-medium"
+                            className="bg-muted text-muted-foreground border-border text-[11px] font-medium rounded-md"
                           >
-                            <span>Padrão do contrato</span>
+                            Padrão do contrato
                           </Badge>
                         )}
                       </td>

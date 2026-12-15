@@ -6,6 +6,17 @@
  * - Rateio proporcional com distribuição determinística de resíduo de centavos (soma exata 100%).
  */
 
+function roundToCents(num: number): number {
+    if (!Number.isFinite(num) || num === 0) return 0
+    const sign = num < 0 ? -1 : 1
+    const abs = Math.abs(num)
+    const shifted = Number(`${abs}e2`)
+    if (Number.isFinite(shifted)) {
+        return sign * Math.round(shifted)
+    }
+    return sign * Math.round(abs * 100)
+}
+
 /**
  * Converte valor monetário (number | string | null) para centavos inteiros.
  */
@@ -13,7 +24,7 @@ export function toCents(value: number | string | null | undefined): number {
     if (value === null || value === undefined || value === '') return 0
     if (typeof value === 'number') {
         if (!Number.isFinite(value)) return 0
-        return Math.round((value + Number.EPSILON) * 100)
+        return roundToCents(value)
     }
     const normalized = String(value).trim().replace(/\s+/g, '')
     // Suporta formato pt-BR "1.234,56" e ISO "1234.56"
@@ -23,7 +34,7 @@ export function toCents(value: number | string | null | undefined): number {
         : normalized
     const num = Number(clean)
     if (!Number.isFinite(num)) return 0
-    return Math.round((num + Number.EPSILON) * 100)
+    return roundToCents(num)
 }
 
 /**

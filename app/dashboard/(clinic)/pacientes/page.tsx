@@ -521,17 +521,16 @@ export default function PacientesPage() {
         window.open(`https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`, '_blank')
     }
 
-    // Normalização e sanitização de caracteres oriundos de encodings antigos do banco
+    // Normalização segura de caracteres oriundos de encodings antigos (sem corromper "André" ou "Andressa")
     const cleanPatientName = (name?: string) => {
         return (name || '')
-            .replace(/Joo/g, 'João')
-            .replace(/Andr/g, 'André')
-            .replace(/Antnio/g, 'Antônio')
+            .replace(/\bJoo\b/g, 'João')
+            .replace(/\bAndr(?=\s|$)/g, 'André')
+            .replace(/\bAntnio\b/g, 'Antônio')
             .replace(/Clavi\?o/g, 'Clavião')
-            .replace(/Clavio/g, 'Clavião')
-            .replace(/S\?o/g, 'São')
+            .replace(/\bClavio\b/g, 'Clavião')
+            .replace(/\bS\?o\b/g, 'São')
             .replace(/\uFFFD/g, 'a')
-            .replace(/\?/g, 'ã')
     }
 
     // Alfabeto completo para o Diretório A-Z
@@ -597,16 +596,16 @@ export default function PacientesPage() {
 
     return (
         <div className="space-y-6 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
-            {/* Header Corporativo Enterprise */}
+            {/* Header Editorial */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
                 <div className="flex items-center gap-2.5">
-                    <UserPlus className="w-5 h-5 text-muted-foreground shrink-0" />
+                    <UserPlus className="w-5 h-5 text-primary shrink-0" />
                     <div>
                         <h1 className="text-xl font-semibold text-foreground tracking-tight">
                             Pacientes
                         </h1>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                            Gerencie os pacientes de sua clínica
+                            Gerencie os pacientes e prontuários da sua clínica
                         </p>
                     </div>
                 </div>
@@ -615,7 +614,7 @@ export default function PacientesPage() {
                         <Button
                             onClick={() => router.push('/dashboard/importacao')}
                             variant="outline"
-                            className="h-8 min-h-[44px] sm:min-h-[32px] rounded-md border-border text-foreground px-3 text-xs font-medium shadow-none"
+                            className="h-9 min-h-[44px] sm:min-h-[36px] rounded-md border-border text-foreground px-3 text-xs font-medium shadow-none"
                         >
                             <Upload className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                             Importar
@@ -626,7 +625,7 @@ export default function PacientesPage() {
                             <Button
                                 variant="outline"
                                 disabled={isExporting || (patients && patients.length === 0)}
-                                className="h-8 min-h-[44px] sm:min-h-[32px] rounded-md border-border text-foreground px-3 text-xs font-medium shadow-none"
+                                className="h-9 min-h-[44px] sm:min-h-[36px] rounded-md border-border text-foreground px-3 text-xs font-medium shadow-none"
                             >
                                 {isExporting ? (
                                     <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin text-muted-foreground" />
@@ -638,18 +637,18 @@ export default function PacientesPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52 bg-popover border border-border shadow-md">
                             <DropdownMenuItem onClick={handleExportExcel} className="cursor-pointer text-xs py-2">
-                                <FileSpreadsheet className="w-4 h-4 mr-2 text-emerald-600" />
+                                <FileSpreadsheet className="w-4 h-4 mr-2 text-primary" />
                                 Exportar Excel (.xlsx)
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={handleExportCSV} className="cursor-pointer text-xs py-2">
-                                <FileText className="w-4 h-4 mr-2 text-blue-600" />
+                                <FileText className="w-4 h-4 mr-2 text-muted-foreground" />
                                 Exportar CSV (.csv)
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                     <Button
                         onClick={() => setShowCreateModal(true)}
-                        className="h-8 min-h-[44px] sm:min-h-[32px] rounded-md bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white px-3 text-xs font-medium shadow-none border-0"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] rounded-md bg-primary hover:bg-primary/90 text-primary-foreground px-4 text-xs font-medium shadow-none border-0"
                     >
                         <Plus className="w-3.5 h-3.5 mr-1.5" />
                         <span>Novo Paciente</span>
@@ -657,81 +656,72 @@ export default function PacientesPage() {
                 </div>
             </div>
 
-            {/* Stats Dashboard - Premium Design */}
-            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-                <Card className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm hover:shadow-md transition-all duration-300 bg-white dark:bg-slate-900/40">
-                    <CardContent className="p-4 flex items-center justify-between">
+            {/* Indicadores Sobrios */}
+            <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+                <Card className="rounded-xl border border-border shadow-none bg-card">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
                         <div>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-550 font-bold uppercase tracking-wider">Total de Pacientes</p>
+                            <p className="text-xs text-muted-foreground font-medium">Total de Pacientes</p>
                             {isLoading ? (
-                                <Skeleton className="h-8 w-16 mt-1" />
+                                <Skeleton className="h-7 w-14 mt-1.5" />
                             ) : (
-                                <div className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 mt-1 tracking-tight">{stats.total}</div>
+                                <div className="text-2xl font-semibold text-foreground mt-1 tracking-tight tabular-nums">{stats.total}</div>
                             )}
                         </div>
-                        <div className="p-2.5 bg-blue-50 dark:bg-blue-955/20 text-blue-500 rounded-xl">
-                            <User className="w-5 h-5" />
-                        </div>
+                        <User className="w-4 h-4 text-muted-foreground shrink-0" />
                     </CardContent>
                 </Card>
 
-                <Card className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm hover:shadow-md transition-all duration-300 bg-white dark:bg-slate-900/40">
-                    <CardContent className="p-4 flex items-center justify-between">
+                <Card className="rounded-xl border border-border shadow-none bg-card">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
                         <div>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-550 font-bold uppercase tracking-wider">Novos este mês</p>
+                            <p className="text-xs text-muted-foreground font-medium">Novos este mês</p>
                             {isLoading ? (
-                                <Skeleton className="h-8 w-16 mt-1" />
+                                <Skeleton className="h-7 w-14 mt-1.5" />
                             ) : (
-                                <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-550 mt-1 tracking-tight">{stats.thisMonth}</div>
+                                <div className="text-2xl font-semibold text-primary mt-1 tracking-tight tabular-nums">{stats.thisMonth}</div>
                             )}
                         </div>
-                        <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-500 rounded-xl">
-                            <UserPlus className="w-5 h-5" />
-                        </div>
+                        <UserPlus className="w-4 h-4 text-primary shrink-0" />
                     </CardContent>
                 </Card>
 
-                <Card className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm hover:shadow-md transition-all duration-300 bg-white dark:bg-slate-900/40">
-                    <CardContent className="p-4 flex items-center justify-between">
+                <Card className="rounded-xl border border-border shadow-none bg-card">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
                         <div>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-550 font-bold uppercase tracking-wider">Particular</p>
+                            <p className="text-xs text-muted-foreground font-medium">Particular</p>
                             {isLoading ? (
-                                <Skeleton className="h-8 w-16 mt-1" />
+                                <Skeleton className="h-7 w-14 mt-1.5" />
                             ) : (
-                                <div className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 mt-1 tracking-tight">{stats.particular}</div>
+                                <div className="text-2xl font-semibold text-foreground mt-1 tracking-tight tabular-nums">{stats.particular}</div>
                             )}
                         </div>
-                        <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-500 rounded-xl">
-                            <User className="w-5 h-5" />
-                        </div>
+                        <User className="w-4 h-4 text-muted-foreground shrink-0" />
                     </CardContent>
                 </Card>
 
-                <Card className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm hover:shadow-md transition-all duration-300 bg-white dark:bg-slate-900/40">
-                    <CardContent className="p-4 flex items-center justify-between">
+                <Card className="rounded-xl border border-border shadow-none bg-card">
+                    <CardContent className="p-4 flex items-center justify-between gap-2">
                         <div>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-550 font-bold uppercase tracking-wider">Convênios</p>
+                            <p className="text-xs text-muted-foreground font-medium">Convênios</p>
                             {isLoading ? (
-                                <Skeleton className="h-8 w-16 mt-1" />
+                                <Skeleton className="h-7 w-14 mt-1.5" />
                             ) : (
-                                <div className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1 tracking-tight">{stats.convenio}</div>
+                                <div className="text-2xl font-semibold text-foreground mt-1 tracking-tight tabular-nums">{stats.convenio}</div>
                             )}
                         </div>
-                        <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 rounded-xl">
-                            <Shield className="w-5 h-5" />
-                        </div>
+                        <Shield className="w-4 h-4 text-muted-foreground shrink-0" />
                     </CardContent>
                 </Card>
             </div>
 
-            {/* Search Box - Premium Rounded Design */}
-            {/* Search Box & Filters - Premium Responsive Design */}
-            <div className="bg-white dark:bg-slate-900/40 p-4 rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center gap-3">
+            {/* Barra de Busca e Filtros */}
+            <div className="bg-card p-3 rounded-xl border border-border flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
                 <div className="relative flex-1">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400" />
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
                         placeholder="Buscar paciente por nome, CPF ou telefone..."
-                        className="pl-11 pr-10 h-11 bg-slate-50/50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800 rounded-xl focus-visible:ring-emerald-500/20 focus-visible:border-emerald-500 transition-all font-medium text-slate-700 dark:text-slate-200 placeholder:text-slate-400/80"
+                        className="pl-9 pr-9 h-9 bg-card border-input rounded-md text-sm text-foreground placeholder:text-muted-foreground/80"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
@@ -739,25 +729,25 @@ export default function PacientesPage() {
                         <button
                             type="button"
                             onClick={() => setSearch('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md transition-colors"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground rounded-md transition-colors"
                             title="Limpar busca"
                         >
-                            <X className="w-4 h-4" />
+                            <X className="w-3.5 h-3.5" />
                         </button>
                     )}
                 </div>
 
-                {/* Filter by billing type (Todos / Particular / Convênio) - Oculto para DOCTOR */}
+                {/* Filtro por categoria de faturamento - Oculto para DOCTOR */}
                 {!isDoctor && (
-                    <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-850 rounded-xl shrink-0 self-start md:self-auto overflow-x-auto max-w-full">
+                    <div className="flex items-center gap-1 p-0.5 bg-muted/70 border border-border/80 rounded-md shrink-0 self-start md:self-auto overflow-x-auto max-w-full">
                         <button
                             type="button"
                             onClick={() => setBillingFilter('ALL')}
                             className={cn(
-                                "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[36px] flex items-center gap-1.5",
+                                "px-3 py-1.5 text-xs font-medium rounded-md transition-colors min-h-[34px] flex items-center gap-1.5 whitespace-nowrap",
                                 billingFilter === 'ALL'
-                                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                    ? "bg-card text-foreground shadow-2xs"
+                                    : "text-foreground/70 hover:text-foreground"
                             )}
                         >
                             Todos
@@ -766,39 +756,36 @@ export default function PacientesPage() {
                             type="button"
                             onClick={() => setBillingFilter('particular')}
                             className={cn(
-                                "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[36px] flex items-center gap-1.5",
+                                "px-3 py-1.5 text-xs font-medium rounded-md transition-colors min-h-[34px] flex items-center gap-1.5 whitespace-nowrap",
                                 billingFilter === 'particular'
-                                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                    ? "bg-card text-foreground shadow-2xs"
+                                    : "text-foreground/70 hover:text-foreground"
                             )}
                         >
-                            <User className="w-3.5 h-3.5 text-slate-500" />
                             Particular
                         </button>
                         <button
                             type="button"
                             onClick={() => setBillingFilter('convenio')}
                             className={cn(
-                                "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[36px] flex items-center gap-1.5",
+                                "px-3 py-1.5 text-xs font-medium rounded-md transition-colors min-h-[34px] flex items-center gap-1.5 whitespace-nowrap",
                                 billingFilter === 'convenio'
-                                    ? "bg-emerald-600 text-white shadow-xs"
-                                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                    ? "bg-primary text-primary-foreground shadow-2xs"
+                                    : "text-foreground/70 hover:text-foreground"
                             )}
                         >
-                            <Shield className="w-3.5 h-3.5" />
                             Convênio
                         </button>
                         <button
                             type="button"
                             onClick={() => setBillingFilter('ambos')}
                             className={cn(
-                                "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[36px] flex items-center gap-1.5",
+                                "px-3 py-1.5 text-xs font-medium rounded-md transition-colors min-h-[34px] flex items-center gap-1.5 whitespace-nowrap",
                                 billingFilter === 'ambos'
-                                    ? "bg-blue-600 text-white shadow-xs"
-                                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                    ? "bg-primary text-primary-foreground shadow-2xs"
+                                    : "text-foreground/70 hover:text-foreground"
                             )}
                         >
-                            <ShieldCheck className="w-3.5 h-3.5 text-blue-200" />
                             Ambos
                         </button>
                     </div>
@@ -809,10 +796,10 @@ export default function PacientesPage() {
                     type="button"
                     onClick={() => setShowInactive(!showInactive)}
                     className={cn(
-                        "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[36px] flex items-center gap-1.5 border shrink-0",
+                        "px-3 py-1.5 text-xs font-medium rounded-md transition-colors min-h-[36px] flex items-center gap-1.5 border shrink-0 whitespace-nowrap",
                         showInactive
-                            ? "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                            : "bg-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-amber-300"
+                            ? "bg-amber-50 text-amber-800 border-amber-300"
+                            : "bg-card text-foreground/75 hover:text-foreground border-border hover:bg-muted/40"
                     )}
                 >
                     <UserX className="w-3.5 h-3.5" />
@@ -820,21 +807,21 @@ export default function PacientesPage() {
                 </button>
             </div>
 
-            {/* Diretório Alfabético A-Z Inteligente */}
-            <div className="bg-white dark:bg-slate-900/40 p-2.5 rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-xs flex items-center gap-1 overflow-x-auto scrollbar-thin">
+            {/* Diretório Alfabético A-Z */}
+            <div className="bg-card px-2.5 py-2 rounded-xl border border-border flex items-center gap-1 overflow-x-auto scrollbar-thin">
                 <button
                     type="button"
                     onClick={() => setSelectedLetter('ALL')}
                     className={cn(
-                        "px-3 py-1.5 text-xs font-bold rounded-md transition-all shrink-0 min-h-[36px]",
+                        "px-3 py-1.5 text-xs font-medium rounded-md transition-colors shrink-0 min-h-[32px] tabular-nums",
                         selectedLetter === 'ALL'
-                            ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs"
-                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-foreground/80 hover:bg-muted"
                     )}
                 >
                     Todos ({patients?.length || 0})
                 </button>
-                <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1 shrink-0" />
+                <div className="h-4 w-[1px] bg-border mx-1 shrink-0" />
                 {ALPHABET.map((letter) => {
                     const count = letterCounts[letter] || 0
                     const isSelected = selectedLetter === letter
@@ -847,20 +834,20 @@ export default function PacientesPage() {
                             disabled={!hasPatients}
                             onClick={() => setSelectedLetter(isSelected ? 'ALL' : letter)}
                             className={cn(
-                                "min-w-[34px] h-[34px] px-1.5 text-xs font-semibold rounded-md transition-all shrink-0 flex items-center justify-center gap-0.5 relative",
+                                "min-w-[30px] h-[30px] px-1.5 text-xs rounded-md transition-colors shrink-0 flex items-center justify-center gap-1",
                                 isSelected
-                                    ? "bg-emerald-600 text-white shadow-xs font-bold"
+                                    ? "bg-primary text-primary-foreground font-medium"
                                     : hasPatients
-                                    ? "text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:text-emerald-600"
-                                    : "text-slate-300 dark:text-slate-700 opacity-40 cursor-not-allowed"
+                                        ? "text-foreground font-medium hover:bg-accent hover:text-accent-foreground"
+                                        : "text-muted-foreground/55 font-normal cursor-default"
                             )}
                             title={hasPatients ? `${count} paciente(s) com a letra ${letter}` : `Nenhum paciente com ${letter}`}
                         >
                             <span>{letter}</span>
                             {hasPatients && (
                                 <span className={cn(
-                                    "text-[9px] px-1 py-0.2 rounded-full leading-none font-bold",
-                                    isSelected ? "bg-emerald-700 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                                    "text-[10px] leading-none tabular-nums",
+                                    isSelected ? "text-primary-foreground/85" : "text-muted-foreground"
                                 )}>
                                     {count}
                                 </span>
@@ -871,14 +858,14 @@ export default function PacientesPage() {
             </div>
 
             {/* Barra de Controle de Visualização e Resumo */}
-            <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-0.5 text-xs text-muted-foreground">
                 <div className="flex items-center gap-2">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                        Exibindo <strong className="text-slate-900 dark:text-white">{filteredPatients.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1}–{Math.min(safeCurrentPage * pageSize, filteredPatients.length)}</strong> de <strong className="text-slate-900 dark:text-white">{filteredPatients.length}</strong> pacientes encontrados
+                    <span className="tabular-nums">
+                        Exibindo <span className="font-medium text-foreground">{filteredPatients.length === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1}–{Math.min(safeCurrentPage * pageSize, filteredPatients.length)}</span> de <span className="font-medium text-foreground">{filteredPatients.length}</span> pacientes
                         {selectedLetter !== 'ALL' && (
-                            <span className="ml-2 inline-flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md font-semibold text-[11px]">
+                            <span className="ml-2 inline-flex items-center gap-1 bg-accent text-accent-foreground px-2 py-0.5 rounded-md font-medium text-[11px]">
                                 Letra &quot;{selectedLetter}&quot;
-                                <button type="button" onClick={() => setSelectedLetter('ALL')} className="hover:text-emerald-900"><X className="w-3 h-3" /></button>
+                                <button type="button" onClick={() => setSelectedLetter('ALL')} className="hover:opacity-75"><X className="w-3 h-3" /></button>
                             </span>
                         )}
                     </span>
@@ -886,15 +873,15 @@ export default function PacientesPage() {
 
                 <div className="flex items-center gap-3">
                     {/* Toggle Tabela vs Cards */}
-                    <div className="flex items-center bg-slate-100 dark:bg-slate-850 p-1 rounded-xl">
+                    <div className="flex items-center bg-muted/70 border border-border/80 p-0.5 rounded-md">
                         <button
                             type="button"
                             onClick={() => setViewMode('table')}
                             className={cn(
-                                "px-2.5 py-1 text-xs font-semibold rounded-md flex items-center gap-1.5 transition-all min-h-[32px]",
+                                "px-2.5 py-1 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors min-h-[30px]",
                                 viewMode === 'table'
-                                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                    ? "bg-card text-foreground shadow-2xs"
+                                    : "text-foreground/70 hover:text-foreground"
                             )}
                             title="Modo Tabela Compacta"
                         >
@@ -905,10 +892,10 @@ export default function PacientesPage() {
                             type="button"
                             onClick={() => setViewMode('cards')}
                             className={cn(
-                                "px-2.5 py-1 text-xs font-semibold rounded-md flex items-center gap-1.5 transition-all min-h-[32px]",
+                                "px-2.5 py-1 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors min-h-[30px]",
                                 viewMode === 'cards'
-                                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                                    : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                    ? "bg-card text-foreground shadow-2xs"
+                                    : "text-foreground/70 hover:text-foreground"
                             )}
                             title="Modo Cartões Visuais"
                         >
@@ -919,9 +906,9 @@ export default function PacientesPage() {
 
                     {/* Itens por página */}
                     <div className="flex items-center gap-1.5">
-                        <span className="hidden sm:inline text-slate-400">Por pág:</span>
+                        <span className="hidden sm:inline text-muted-foreground">Por pág.:</span>
                         <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
-                            <SelectTrigger className="h-8 w-[76px] text-xs font-semibold bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                            <SelectTrigger className="h-8 w-[76px] text-xs font-medium bg-card border-input">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent align="end">
@@ -937,7 +924,7 @@ export default function PacientesPage() {
             </div>
 
             {/* Patients Grid / Table */}
-            <Card className="rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-xs overflow-hidden bg-card">
+            <Card className="rounded-xl border border-border shadow-none overflow-hidden bg-card">
                 <CardContent className="p-0">
                     {isLoading ? (
                         <div className="p-6 space-y-3">
@@ -954,7 +941,7 @@ export default function PacientesPage() {
                                     const initials = cleanName
                                         ? cleanName.split(' ').filter(Boolean).map(n => n[0]).slice(0, 2).join('').toUpperCase()
                                         : 'PA'
-                                    
+
                                     const isBirthdayToday = (() => {
                                         if (!patient.date_of_birth) return false
                                         const parts = patient.date_of_birth.split('-')
@@ -977,39 +964,36 @@ export default function PacientesPage() {
                                                         {initials}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <h3 
+                                                        <h3
                                                             onClick={() => router.push(`/dashboard/pacientes/${patient.id}`)}
-                                                            className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 cursor-pointer transition-colors" 
+                                                            className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 cursor-pointer transition-colors"
                                                             title={cleanName}
                                                         >
                                                             {cleanName}
                                                         </h3>
-                                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                                        <div className="flex items-center gap-1.5 mt-1 min-w-0">
                                                             {!isDoctor && (
                                                                 patient.billing_type === 'convenio' ? (
-                                                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 px-1.5 py-0.2 rounded">
-                                                                        <Shield className="w-2.5 h-2.5" />
+                                                                    <span className="inline-flex items-center text-[11px] font-medium text-[#114D3E] bg-[#E6F2EE] border border-[#C4E1D7] px-2 py-0.5 rounded-md truncate max-w-[190px]">
                                                                         {patient.health_insurances?.name || 'Convênio'}
                                                                     </span>
                                                                 ) : patient.billing_type === 'ambos' ? (
-                                                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200/60 dark:border-sky-800/40 px-1.5 py-0.2 rounded">
-                                                                        <Layers className="w-2.5 h-2.5" />
+                                                                    <span className="inline-flex items-center text-[11px] font-medium text-foreground/85 bg-muted border border-border px-2 py-0.5 rounded-md truncate max-w-[190px]">
                                                                         Particular e {patient.health_insurances?.name || 'Convênio'}
                                                                     </span>
                                                                 ) : (
-                                                                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
+                                                                    <span className="inline-flex items-center text-[11px] font-medium text-muted-foreground bg-muted/70 border border-border/80 px-2 py-0.5 rounded-md">
                                                                         Particular
                                                                     </span>
                                                                 )
                                                             )}
                                                             {isBirthdayToday && (
-                                                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-600 bg-amber-50 dark:bg-amber-955/40 px-1.5 py-0.2 rounded" title="Aniversariante hoje">
-                                                                    <Cake className="w-2.5 h-2.5" />
+                                                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0" title="Aniversariante hoje">
+                                                                    <Cake className="w-3 h-3" />
                                                                 </span>
                                                             )}
                                                             {patient.is_active === false && (
-                                                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40 px-1.5 py-0.2 rounded">
-                                                                    <UserX className="w-2.5 h-2.5" />
+                                                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0">
                                                                     Inativo
                                                                 </span>
                                                             )}
@@ -1063,14 +1047,14 @@ export default function PacientesPage() {
                                             </div>
 
                                             {/* Dados de Contato e CPF */}
-                                            <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-350 border-t border-slate-100 dark:border-slate-800/80 pt-2.5">
-                                                <div className="flex items-center justify-between text-[11px]">
-                                                    <span className="text-slate-400">CPF:</span>
-                                                    <span className="font-mono text-slate-700 dark:text-slate-300">{patient.cpf ? formatCPF(patient.cpf) : '—'}</span>
+                                            <div className="space-y-1.5 text-xs text-foreground/80 border-t border-border/70 pt-2.5">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-muted-foreground">CPF</span>
+                                                    <span className="tabular-nums whitespace-nowrap text-foreground">{patient.cpf ? formatCPF(patient.cpf) : '—'}</span>
                                                 </div>
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-slate-400 text-[11px]">Tel:</span>
-                                                    <span className="font-medium text-slate-700 dark:text-slate-300">{formatPhone(patient.phone)}</span>
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-muted-foreground">Telefone</span>
+                                                    <span className="tabular-nums whitespace-nowrap font-medium text-foreground">{formatPhone(patient.phone)}</span>
                                                 </div>
                                             </div>
 
@@ -1092,8 +1076,8 @@ export default function PacientesPage() {
                                                         cardQuickActionsCount === 3
                                                             ? 'grid-cols-3'
                                                             : cardQuickActionsCount === 2
-                                                              ? 'grid-cols-2'
-                                                              : 'grid-cols-1'
+                                                                ? 'grid-cols-2'
+                                                                : 'grid-cols-1'
                                                     )}
                                                 >
                                                     {canSeeMedicalRecords && (
@@ -1144,16 +1128,16 @@ export default function PacientesPage() {
                             /* Modo Tabela */
                             <div className="overflow-x-auto">
                                 <Table>
-                                    <TableHeader className="bg-slate-50/75 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-850">
+                                    <TableHeader className="bg-muted/40 border-b border-border">
                                         <TableRow className="hover:bg-transparent border-none">
-                                            <TableHead className="py-3 px-4 sm:px-6 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Paciente</TableHead>
-                                            <TableHead className="py-3 px-4 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hidden lg:table-cell">CPF</TableHead>
-                                            <TableHead className="py-3 px-4 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hidden md:table-cell">Contato</TableHead>
-                                            <TableHead className="py-3 px-4 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider hidden 2xl:table-cell">Cadastro</TableHead>
-                                            <TableHead className="py-3 px-4 sm:px-6 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider text-right">Ações Rápidas</TableHead>
+                                            <TableHead className="py-3 px-4 sm:px-5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Paciente</TableHead>
+                                            <TableHead className="py-3 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider hidden lg:table-cell whitespace-nowrap">CPF</TableHead>
+                                            <TableHead className="py-3 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider hidden md:table-cell">Contato</TableHead>
+                                            <TableHead className="py-3 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider hidden xl:table-cell whitespace-nowrap">Cadastro</TableHead>
+                                            <TableHead className="py-3 px-4 sm:px-5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider text-right whitespace-nowrap">Ações</TableHead>
                                         </TableRow>
                                     </TableHeader>
-                                    <TableBody className="divide-y divide-slate-100/60 dark:divide-slate-850/60">
+                                    <TableBody className="divide-y divide-border/60">
                                         {paginatedPatients.map((patient) => {
                                             const cleanName = cleanPatientName(patient.full_name)
                                             const initials = cleanName
@@ -1164,21 +1148,20 @@ export default function PacientesPage() {
                                                 <TableRow
                                                     key={patient.id}
                                                     onClick={() => router.push(`/dashboard/pacientes/${patient.id}`)}
-                                                    className="group hover:bg-[#FAFAF8] dark:hover:bg-slate-850/30 border-none transition-all duration-200 cursor-pointer"
+                                                    className="group hover:bg-muted/35 border-none transition-colors cursor-pointer"
                                                 >
-                                                    <TableCell className="py-3 px-4 sm:px-6">
-                                                        <div className="flex items-center gap-3">
-                                                            <div 
-                                                                className="w-8 h-8 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-xs font-medium shrink-0 group-hover:border-[#155E4B]/40 group-hover:bg-[#E6F2EE] group-hover:text-[#114D3E] transition-colors"
+                                                    <TableCell className="py-3 px-4 sm:px-5">
+                                                        <div className="flex items-center gap-3 min-w-0">
+                                                            <div
+                                                                className="w-8 h-8 rounded-md bg-muted text-foreground/80 border border-border flex items-center justify-center text-xs font-medium shrink-0 group-hover:border-primary/40 group-hover:bg-accent group-hover:text-accent-foreground transition-colors"
                                                             >
                                                                 {initials}
                                                             </div>
                                                             <div className="min-w-0">
                                                                 <div className="flex items-center gap-1.5">
-                                                                    <p className="font-semibold text-slate-800 dark:text-slate-200 text-sm group-hover:text-[#155E4B] dark:group-hover:text-emerald-400 group-hover:underline underline-offset-2 transition-colors truncate">
+                                                                    <p className="font-medium text-foreground text-sm group-hover:text-primary transition-colors truncate">
                                                                         {cleanName}
                                                                     </p>
-                                                                    <ChevronRight className="w-3.5 h-3.5 text-[#155E4B] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                                                                     {(() => {
                                                                         if (!patient.date_of_birth) return null
                                                                         const parts = patient.date_of_birth.split('-')
@@ -1188,127 +1171,91 @@ export default function PacientesPage() {
                                                                         const today = new Date()
                                                                         if (birthDay === today.getDate() && birthMonth === (today.getMonth() + 1)) {
                                                                             return (
-                                                                                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded-xs shrink-0" title="Aniversariante hoje">
+                                                                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0" title="Aniversariante hoje">
                                                                                     <Cake className="w-3 h-3" />
-                                                                                    Aniversariante hoje
+                                                                                    Aniversariante
                                                                                 </span>
                                                                             )
                                                                         }
                                                                         return null
                                                                     })()}
-                                                                </div>
-                                                                <div className="flex flex-wrap items-center gap-2 mt-1">
-                                                                    {patient.gender && (
-                                                                        <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium leading-none">
-                                                                            {patient.gender === 'M' ? 'Masculino' : patient.gender === 'F' ? 'Feminino' : 'Outro'}
-                                                                        </p>
-                                                                    )}
-                                                                    {!isDoctor && (
-                                                                        patient.billing_type === 'convenio' ? (
-                                                                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 px-1.5 py-0.5 rounded-md">
-                                                                                <Shield className="w-3 h-3 text-emerald-600" />
-                                                                                {patient.health_insurances?.name || 'Convênio'}
-                                                                                {patient.insurance_card_number && ` • ${patient.insurance_card_number}`}
-                                                                            </span>
-                                                                        ) : patient.billing_type === 'ambos' ? (
-                                                                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200/60 dark:border-sky-800/40 px-1.5 py-0.5 rounded-md">
-                                                                                <Layers className="w-3 h-3 text-sky-600" />
-                                                                                Particular e {patient.health_insurances?.name || 'Convênio'}
-                                                                                {patient.insurance_card_number && ` • ${patient.insurance_card_number}`}
-                                                                            </span>
-                                                                        ) : (
-                                                                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/50 px-1.5 py-0.5 rounded-md">
-                                                                                Particular
-                                                                            </span>
-                                                                        )
-                                                                    )}
                                                                     {patient.is_active === false && (
-                                                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40 px-1.5 py-0.5 rounded-md">
-                                                                            <UserX className="w-3 h-3" />
+                                                                        <span className="inline-flex items-center text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md shrink-0">
                                                                             Inativo
                                                                         </span>
                                                                     )}
                                                                 </div>
+                                                                {!isDoctor && (
+                                                                    <div className="flex items-center gap-2 mt-1 min-w-0">
+                                                                        {patient.billing_type === 'convenio' ? (
+                                                                            <>
+                                                                                <span className="inline-flex items-center text-[11px] font-medium text-[#114D3E] bg-[#E6F2EE] border border-[#C4E1D7] px-2 py-0.5 rounded-md truncate max-w-[200px]">
+                                                                                    {patient.health_insurances?.name || 'Convênio'}
+                                                                                </span>
+                                                                                {patient.insurance_card_number && (
+                                                                                    <span className="text-[11px] text-muted-foreground tabular-nums truncate max-w-[140px]">
+                                                                                        Cart. {patient.insurance_card_number}
+                                                                                    </span>
+                                                                                )}
+                                                                            </>
+                                                                        ) : patient.billing_type === 'ambos' ? (
+                                                                            <>
+                                                                                <span className="inline-flex items-center text-[11px] font-medium text-foreground/85 bg-muted border border-border px-2 py-0.5 rounded-md truncate max-w-[220px]">
+                                                                                    Particular e {patient.health_insurances?.name || 'Convênio'}
+                                                                                </span>
+                                                                                {patient.insurance_card_number && (
+                                                                                    <span className="text-[11px] text-muted-foreground tabular-nums truncate max-w-[140px]">
+                                                                                        Cart. {patient.insurance_card_number}
+                                                                                    </span>
+                                                                                )}
+                                                                            </>
+                                                                        ) : (
+                                                                            <span className="inline-flex items-center text-[11px] font-medium text-muted-foreground bg-muted/70 border border-border/80 px-2 py-0.5 rounded-md">
+                                                                                Particular
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell className="py-3 px-4 hidden lg:table-cell">
-                                                        <code className="text-xs bg-slate-50 dark:bg-slate-900 px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 font-mono tracking-tight">
+                                                    <TableCell className="py-3 px-4 hidden lg:table-cell whitespace-nowrap">
+                                                        <span className="text-xs text-foreground/85 tabular-nums whitespace-nowrap">
                                                             {patient.cpf ? formatCPF(patient.cpf) : '—'}
-                                                        </code>
+                                                        </span>
                                                     </TableCell>
                                                     <TableCell className="py-3 px-4 hidden md:table-cell">
-                                                        <div className="space-y-1">
-                                                            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-350 font-medium">
-                                                                <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                                        <div className="space-y-0.5">
+                                                            <div className="flex items-center gap-1.5 text-xs text-foreground/90 font-medium tabular-nums whitespace-nowrap">
+                                                                <Phone className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                                                                 {formatPhone(patient.phone)}
                                                             </div>
                                                             {patient.email && (
-                                                                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                                                                    <Mail className="w-3 h-3 text-slate-400/80 shrink-0" />
-                                                                    <span className="truncate max-w-[180px]">{patient.email}</span>
+                                                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                                    <Mail className="w-3 h-3 text-muted-foreground/80 shrink-0" />
+                                                                    <span className="truncate max-w-[190px]">{patient.email}</span>
                                                                 </div>
                                                             )}
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell className="py-3 px-4 text-xs text-slate-500 dark:text-slate-400 font-medium hidden 2xl:table-cell">
+                                                    <TableCell className="py-3 px-4 text-xs text-muted-foreground tabular-nums whitespace-nowrap hidden xl:table-cell">
                                                         {formatDate(patient.created_at)}
                                                     </TableCell>
                                                     <TableCell
-                                                        className="py-3 px-4 sm:px-6 text-right"
+                                                        className="py-3 px-4 sm:px-5 text-right whitespace-nowrap"
                                                         onClick={(e) => e.stopPropagation()}
                                                     >
-                                                        <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                                                        <div className="inline-flex items-center justify-end gap-1.5">
                                                             <Button
                                                                 type="button"
                                                                 size="sm"
+                                                                variant="outline"
                                                                 onClick={() => router.push(`/dashboard/pacientes/${patient.id}`)}
-                                                                className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md bg-[#E6F2EE] hover:bg-[#155E4B] text-[#114D3E] hover:text-white border border-[#C4E1D7] text-xs font-semibold gap-1.5 shadow-none transition-colors whitespace-nowrap"
+                                                                className="h-8 min-h-[36px] sm:min-h-[32px] px-3 rounded-md border-border bg-card hover:bg-accent hover:text-accent-foreground hover:border-primary/30 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
                                                                 title="Abrir ficha completa do paciente"
                                                             >
-                                                                <Eye className="w-3.5 h-3.5 shrink-0" />
+                                                                <Eye className="w-3.5 h-3.5 text-primary shrink-0" />
                                                                 <span>Abrir Ficha</span>
-                                                            </Button>
-
-                                                            {canSeeMedicalRecords && (
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() => router.push(`/dashboard/prontuarios?search=${encodeURIComponent(patient.full_name)}`)}
-                                                                    className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
-                                                                    title="Abrir prontuários do paciente"
-                                                                >
-                                                                    <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                                                    <span className="hidden sm:inline">Prontuário</span>
-                                                                </Button>
-                                                            )}
-
-                                                            {canSeeContracts && (
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() => router.push(`/dashboard/pacientes/${patient.id}?tab=signatures`)}
-                                                                    className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
-                                                                    title="Abrir contratos e termos"
-                                                                >
-                                                                    <ShieldCheck className="w-3.5 h-3.5 text-[#155E4B] shrink-0" />
-                                                                    <span className="hidden sm:inline">Contratos</span>
-                                                                </Button>
-                                                            )}
-
-                                                            <Button
-                                                                type="button"
-                                                                variant="outline"
-                                                                size="sm"
-                                                                disabled={!patient.phone}
-                                                                onClick={() => openWhatsApp(patient.phone, patient.full_name)}
-                                                                className="h-8 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-md border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-medium gap-1.5 shadow-none whitespace-nowrap"
-                                                                title={patient.phone ? 'Enviar mensagem no WhatsApp' : 'Paciente sem telefone cadastrado'}
-                                                            >
-                                                                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
-                                                                <span className="hidden sm:inline">WhatsApp</span>
                                                             </Button>
 
                                                             <DropdownMenu>
@@ -1317,19 +1264,55 @@ export default function PacientesPage() {
                                                                         type="button"
                                                                         variant="ghost"
                                                                         size="sm"
-                                                                        className="h-8 w-8 min-h-[36px] sm:min-h-[32px] p-0 rounded-md border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-850 shrink-0"
+                                                                        className="h-8 w-8 min-h-[36px] sm:min-h-[32px] p-0 rounded-md border border-border hover:bg-muted shrink-0"
                                                                         title="Mais ações"
                                                                         aria-label="Mais ações"
                                                                     >
-                                                                        <MoreHorizontal className="w-4 h-4 text-slate-500" />
+                                                                        <MoreHorizontal className="w-4 h-4 text-muted-foreground" />
                                                                     </Button>
                                                                 </DropdownMenuTrigger>
-                                                                <DropdownMenuContent align="end" className="rounded-xl p-1.5 shadow-md border-slate-100 dark:border-slate-855 min-w-[190px]">
+                                                                <DropdownMenuContent align="end" className="rounded-lg p-1.5 shadow-md border-border min-w-[210px]">
+                                                                    {canSeeMedicalRecords && (
+                                                                        <DropdownMenuItem
+                                                                            onClick={() => router.push(`/dashboard/pacientes/${patient.id}?tab=evolutions`)}
+                                                                            className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                        >
+                                                                            <FileText className="w-4 h-4 mr-2 text-muted-foreground" />
+                                                                            Prontuário e Evoluções
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {canSeeMedicalRecords && (
+                                                                        <DropdownMenuItem
+                                                                            onClick={() => router.push(`/dashboard/pacientes/${patient.id}?tab=assessments`)}
+                                                                            className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                        >
+                                                                            <ShieldCheck className="w-4 h-4 mr-2 text-primary" />
+                                                                            Avaliações e Protocolos
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {canSeeContracts && (
+                                                                        <DropdownMenuItem
+                                                                            onClick={() => router.push(`/dashboard/pacientes/${patient.id}?tab=signatures`)}
+                                                                            className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                        >
+                                                                            <Shield className="w-4 h-4 mr-2 text-muted-foreground" />
+                                                                            Contratos e Termos
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {patient.phone && (
+                                                                        <DropdownMenuItem
+                                                                            onClick={() => openWhatsApp(patient.phone, patient.full_name)}
+                                                                            className="rounded-md py-1.5 text-xs cursor-pointer"
+                                                                        >
+                                                                            <MessageCircle className="w-4 h-4 mr-2 text-primary" />
+                                                                            Enviar WhatsApp
+                                                                        </DropdownMenuItem>
+                                                                    )}
                                                                     <DropdownMenuItem
                                                                         onClick={() => router.push(`/dashboard/pacientes/${patient.id}?tab=appointments`)}
-                                                                        className="rounded-lg py-1.5 cursor-pointer"
+                                                                        className="rounded-md py-1.5 text-xs cursor-pointer"
                                                                     >
-                                                                        <History className="w-4 h-4 mr-2 text-slate-500" />
+                                                                        <History className="w-4 h-4 mr-2 text-muted-foreground" />
                                                                         Histórico de Agendamentos
                                                                     </DropdownMenuItem>
                                                                     <DropdownMenuItem
@@ -1337,29 +1320,29 @@ export default function PacientesPage() {
                                                                             setPatientToPromote(patient)
                                                                             setShowPromoteModal(true)
                                                                         }}
-                                                                        className="rounded-lg py-1.5 text-emerald-700 dark:text-emerald-400 font-medium hover:bg-emerald-50 dark:hover:bg-emerald-950/20 cursor-pointer"
+                                                                        className="rounded-md py-1.5 text-xs cursor-pointer"
                                                                     >
-                                                                        <BookOpen className="w-4 h-4 mr-2 text-emerald-600" />
+                                                                        <BookOpen className="w-4 h-4 mr-2 text-muted-foreground" />
                                                                         Converter em Mentoria
                                                                     </DropdownMenuItem>
                                                                     {patient.email && (
                                                                         <DropdownMenuItem
                                                                             onClick={() => window.open(`mailto:${patient.email}`)}
-                                                                            className="rounded-lg py-1.5 cursor-pointer"
+                                                                            className="rounded-md py-1.5 text-xs cursor-pointer"
                                                                         >
-                                                                            <Mail className="w-4 h-4 mr-2 text-slate-500" />
+                                                                            <Mail className="w-4 h-4 mr-2 text-muted-foreground" />
                                                                             Enviar e-mail
                                                                         </DropdownMenuItem>
                                                                     )}
-                                                                    <DropdownMenuSeparator className="my-1 border-slate-100 dark:border-slate-850" />
+                                                                    <DropdownMenuSeparator className="my-1" />
                                                                     <DropdownMenuItem
-                                                                        className="text-rose-600 dark:text-rose-450 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg py-1.5 cursor-pointer"
+                                                                        className="text-destructive hover:bg-destructive/10 rounded-md py-1.5 text-xs cursor-pointer"
                                                                         onClick={() => {
                                                                             setSelectedPatient(patient)
                                                                             setShowDeleteDialog(true)
                                                                         }}
                                                                     >
-                                                                        <Trash2 className="w-4 h-4 mr-2 text-rose-550" />
+                                                                        <Trash2 className="w-4 h-4 mr-2" />
                                                                         Excluir (LGPD)
                                                                     </DropdownMenuItem>
                                                                 </DropdownMenuContent>
@@ -1386,13 +1369,13 @@ export default function PacientesPage() {
                                     : 'Cadastre pacientes para começar a gerenciar consultas e prontuários médicos.'}
                             </p>
                             {(selectedLetter !== 'ALL' || search || billingFilter !== 'ALL') ? (
-                                <Button 
+                                <Button
                                     variant="outline"
                                     onClick={() => {
                                         setSelectedLetter('ALL')
                                         setSearch('')
                                         setBillingFilter('ALL')
-                                    }} 
+                                    }}
                                     className="h-9 font-semibold rounded-md text-xs"
                                 >
                                     Limpar todos os filtros
@@ -1410,9 +1393,9 @@ export default function PacientesPage() {
 
             {/* Barra de Paginação Inferior */}
             {totalPages > 1 && (
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 bg-white dark:bg-slate-900/40 rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-xs">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        Página <strong className="text-slate-800 dark:text-slate-200">{safeCurrentPage}</strong> de <strong className="text-slate-800 dark:text-slate-200">{totalPages}</strong> ({filteredPatients.length} pacientes)
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-card rounded-xl border border-border">
+                    <div className="text-xs text-muted-foreground tabular-nums">
+                        Página <span className="font-medium text-foreground">{safeCurrentPage}</span> de <span className="font-medium text-foreground">{totalPages}</span> ({filteredPatients.length} pacientes)
                     </div>
                     <div className="flex items-center gap-1.5">
                         <Button
@@ -1425,7 +1408,7 @@ export default function PacientesPage() {
                             <ChevronLeft className="w-4 h-4 mr-1" />
                             Anterior
                         </Button>
-                        
+
                         {/* Páginas numéricas */}
                         <div className="hidden sm:flex items-center gap-1">
                             {Array.from({ length: totalPages }, (_, i) => i + 1)
@@ -1434,15 +1417,15 @@ export default function PacientesPage() {
                                     const showEllipsisBefore = idx > 0 && page - arr[idx - 1] > 1
                                     return (
                                         <div key={page} className="flex items-center gap-1">
-                                            {showEllipsisBefore && <span className="px-1 text-slate-400">...</span>}
+                                            {showEllipsisBefore && <span className="px-1 text-muted-foreground">...</span>}
                                             <button
                                                 type="button"
                                                 onClick={() => setCurrentPage(page)}
                                                 className={cn(
-                                                    "w-8 h-8 rounded-md text-xs font-semibold transition-all",
+                                                    "w-8 h-8 rounded-md text-xs font-medium tabular-nums transition-colors",
                                                     safeCurrentPage === page
-                                                        ? "bg-emerald-600 text-white shadow-xs"
-                                                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                                        ? "bg-primary text-primary-foreground"
+                                                        : "text-foreground/75 hover:bg-muted"
                                                 )}
                                             >
                                                 {page}
@@ -1467,23 +1450,11 @@ export default function PacientesPage() {
                 </div>
             )}
 
-            {/* LGPD Security Banner - Extremely Sophisticated Shield Design */}
-            <div className="bg-slate-50/60 dark:bg-slate-900/30 border border-slate-150/40 dark:border-slate-850/60 rounded-2xl p-4.5 shadow-sm flex gap-3.5">
-                <div className="p-2 bg-indigo-50/60 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 rounded-xl h-fit border border-indigo-100/50 dark:border-indigo-900/20">
-                    <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-250 flex items-center gap-1.5 uppercase tracking-wide">
-                        Conformidade LGPD
-                        <span className="text-[9px] bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400 border border-emerald-100/30 px-1.5 py-0.5 rounded-full font-bold">Ativa</span>
-                    </h4>
-                    <p className="text-xs text-slate-450 dark:text-slate-450 mt-1 leading-relaxed font-medium">
-                        Os dados pessoais dos pacientes são protegidos em conformidade com a Lei Geral de Proteção de Dados (LGPD). 
-                        A exclusão de pacientes realiza uma anonimização estrutural dos dados (soft delete), 
-                        preservando a integridade histórica de consultas e faturamento exclusivamente para fins de auditoria médica e legal.
-                    </p>
-                </div>
-            </div>
+            {/* Nota discreta de privacidade LGPD */}
+            <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 px-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>Dados protegidos pela LGPD. Exclusões aplicam anonimização estrutural preservando integridade de auditoria clínica.</span>
+            </p>
 
             {/* Create Patient Modal */}
             <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>

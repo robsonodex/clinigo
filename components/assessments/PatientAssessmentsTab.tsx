@@ -32,6 +32,13 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { toast } from 'sonner'
 import {
     BarChart3,
@@ -41,6 +48,7 @@ import {
     Copy,
     FileSpreadsheet,
     Loader2,
+    MoreHorizontal,
     Plus,
     Printer,
     RefreshCw,
@@ -653,74 +661,90 @@ export function PatientAssessmentsTab({
 
     return (
         <div className="space-y-4">
-            {/* Cabecalho Principal + Barra de Acoes */}
-            <Card className="border-border bg-card shadow-xs">
-                <CardHeader className="pb-3 border-b border-border/60">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {/* Cabecalho Principal — Padrão Editorial Ethos (1 CTA primário + menu Opções) */}
+            <Card className="rounded-xl border border-border bg-card shadow-none">
+                <CardHeader className="pb-3 border-b border-border">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <CardTitle className="text-base font-semibold flex items-center gap-2 text-foreground">
-                                <ClipboardCheck className="w-4 h-4 text-[#155E4B]" />
-                                Avaliações, Protocolos e Reavaliações
+                                <ClipboardCheck className="w-4 h-4 text-primary" />
+                                Avaliações e Protocolos
                             </CardTitle>
-                            <CardDescription className="text-xs mt-0.5">
-                                Modelo Denver (ESDM · 4 Níveis), Fonoaudiologia, Psicologia, Psicopedagogia e protocolos próprios em CSV com gráficos automáticos e controle de prazo de reavaliação.
+                            <CardDescription className="text-xs mt-0.5 text-muted-foreground">
+                                Protocolos clínicos padronizados com gráficos comparativos e controle de reavaliação.
                             </CardDescription>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <Button
                                 type="button"
                                 size="sm"
-                                className="min-h-[40px] px-3.5 text-xs gap-1.5 bg-[#155E4B] hover:bg-[#114D3E] text-white"
+                                className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-medium gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-none"
                                 onClick={() => {
                                     setNewCloneSourceId('none')
                                     setNewModalOpen(true)
                                 }}
                             >
-                                <Plus className="w-4 h-4" />
+                                <Plus className="w-3.5 h-3.5" />
                                 Nova Avaliação
                             </Button>
 
-                            {activeAssessment && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="min-h-[40px] px-3 text-xs gap-1.5"
-                                    disabled={isCreating}
-                                    onClick={() =>
-                                        handleCreateAssessment({
-                                            protocolKey: activeAssessment.protocol_key,
-                                            cloneFromId: activeAssessment.id,
-                                        })
-                                    }
-                                >
-                                    <Copy className="w-3.5 h-3.5" />
-                                    Nova Reavaliação (Clonar)
-                                </Button>
-                            )}
-
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="min-h-[40px] px-3 text-xs gap-1.5"
-                                onClick={() => setBuilderOpen(true)}
-                            >
-                                <FileSpreadsheet className="w-3.5 h-3.5" />
-                                Protocolos / CSV
-                            </Button>
-
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="min-h-[40px] px-2.5 text-xs gap-1"
-                                onClick={() => loadData(selectedAssessmentId)}
-                            >
-                                <RefreshCw className="w-3.5 h-3.5" />
-                                Atualizar
-                            </Button>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium gap-1.5 border-border shadow-none"
+                                    >
+                                        <MoreHorizontal className="w-4 h-4 text-muted-foreground" />
+                                        <span>Opções</span>
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-56 rounded-lg p-1.5 border-border shadow-md">
+                                    {activeAssessment && (
+                                        <DropdownMenuItem
+                                            disabled={isCreating}
+                                            onClick={() =>
+                                                handleCreateAssessment({
+                                                    protocolKey: activeAssessment.protocol_key,
+                                                    cloneFromId: activeAssessment.id,
+                                                })
+                                            }
+                                            className="rounded-md py-2 text-xs cursor-pointer gap-2"
+                                        >
+                                            <Copy className="w-3.5 h-3.5 text-muted-foreground" />
+                                            Nova Reavaliação (Clonar Ciclo)
+                                        </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuItem
+                                        onClick={() => setBuilderOpen(true)}
+                                        className="rounded-md py-2 text-xs cursor-pointer gap-2"
+                                    >
+                                        <FileSpreadsheet className="w-3.5 h-3.5 text-muted-foreground" />
+                                        Gerenciar Protocolos e CSV
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() => loadData(selectedAssessmentId)}
+                                        className="rounded-md py-2 text-xs cursor-pointer gap-2"
+                                    >
+                                        <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
+                                        Atualizar Avaliações
+                                    </DropdownMenuItem>
+                                    {activeAssessment && (
+                                        <>
+                                            <DropdownMenuSeparator className="my-1" />
+                                            <DropdownMenuItem
+                                                onClick={() => setDeleteTargetId(activeAssessment.id)}
+                                                className="rounded-md py-2 text-xs cursor-pointer gap-2 text-destructive focus:text-destructive"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                                Excluir avaliação ativa
+                                            </DropdownMenuItem>
+                                        </>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </div>
                     </div>
                 </CardHeader>
@@ -823,34 +847,34 @@ export function PatientAssessmentsTab({
                             </div>
 
                             {/* Alternador Graficos vs Checklist */}
-                            <div className="inline-flex rounded-md border border-border p-0.5 bg-muted/40 self-start">
+                            <div className="inline-flex rounded-md border border-border p-0.5 bg-muted/60 self-start">
                                 <Button
                                     type="button"
                                     size="sm"
                                     variant={viewMode === 'charts' ? 'default' : 'ghost'}
-                                    className={`h-9 px-3 text-xs gap-1.5 ${
+                                    className={`h-8 px-3 text-xs font-medium gap-1.5 ${
                                         viewMode === 'charts'
-                                            ? 'bg-[#155E4B] hover:bg-[#114D3E] text-white'
-                                            : ''
+                                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground'
+                                            : 'text-foreground/75 hover:text-foreground'
                                     }`}
                                     onClick={() => setViewMode('charts')}
                                 >
                                     <BarChart3 className="w-3.5 h-3.5" />
-                                    Gráficos e Evolução
+                                    Gráficos
                                 </Button>
                                 <Button
                                     type="button"
                                     size="sm"
                                     variant={viewMode === 'checklist' ? 'default' : 'ghost'}
-                                    className={`h-9 px-3 text-xs gap-1.5 ${
+                                    className={`h-8 px-3 text-xs font-medium gap-1.5 ${
                                         viewMode === 'checklist'
-                                            ? 'bg-[#155E4B] hover:bg-[#114D3E] text-white'
-                                            : ''
+                                            ? 'bg-primary hover:bg-primary/90 text-primary-foreground'
+                                            : 'text-foreground/75 hover:text-foreground'
                                     }`}
                                     onClick={() => setViewMode('checklist')}
                                 >
                                     <ClipboardCheck className="w-3.5 h-3.5" />
-                                    Checklist de Pontuação
+                                    Checklist
                                 </Button>
                             </div>
                         </div>
@@ -858,18 +882,18 @@ export function PatientAssessmentsTab({
                         {/* 4 KPIs + Semaforo de Reavaliacao */}
                         {activeAssessment && liveComputed && reassessmentInfo && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                                <div className="rounded-lg border border-border bg-[#FAFAF8] dark:bg-slate-900/40 p-3.5">
-                                    <p className="text-[11px] font-medium text-muted-foreground">
+                                <div className="rounded-lg border border-border bg-muted/25 p-3.5">
+                                    <p className="text-xs font-medium text-muted-foreground">
                                         Adquirido Pleno (+)
                                     </p>
                                     <div className="mt-1 flex items-baseline gap-2">
-                                        <span className="text-2xl font-bold text-[#155E4B] tabular-nums">
+                                        <span className="text-2xl font-semibold text-primary tabular-nums">
                                             {liveComputed.overallAcquiredPct}%
                                         </span>
                                         {baselineComputed && (
                                             <Badge
                                                 variant="outline"
-                                                className="bg-[#E6F2EE] text-[#114D3E] border-[#B7DDD0] text-[10px]"
+                                                className="bg-[#E6F2EE] text-[#114D3E] border-[#C4E1D7] text-[11px] tabular-nums"
                                             >
                                                 {liveComputed.overallAcquiredPct -
                                                     baselineComputed.overallAcquiredPct >=
@@ -885,7 +909,7 @@ export function PatientAssessmentsTab({
                                             </Badge>
                                         )}
                                     </div>
-                                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
                                         Ciclo {activeAssessment.cycle_number} ·{' '}
                                         {activeAssessment.status === 'completed'
                                             ? 'Concluída'
@@ -893,36 +917,36 @@ export function PatientAssessmentsTab({
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg border border-border bg-[#FAFAF8] dark:bg-slate-900/40 p-3.5">
-                                    <p className="text-[11px] font-medium text-muted-foreground">
+                                <div className="rounded-lg border border-border bg-muted/25 p-3.5">
+                                    <p className="text-xs font-medium text-muted-foreground">
                                         Em Emergência (+/-)
                                     </p>
-                                    <p className="mt-1 text-2xl font-bold text-amber-700 tabular-nums">
+                                    <p className="mt-1 text-2xl font-semibold text-amber-700 tabular-nums">
                                         {liveComputed.overallEmergingPct}%
                                     </p>
-                                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                                        {goalCandidates.length} candidato(s) a meta de sessão
+                                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                                        {goalCandidates.length} candidato(s) a meta
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg border border-border bg-[#FAFAF8] dark:bg-slate-900/40 p-3.5">
-                                    <p className="text-[11px] font-medium text-muted-foreground">
+                                <div className="rounded-lg border border-border bg-muted/25 p-3.5">
+                                    <p className="text-xs font-medium text-muted-foreground">
                                         Itens Avaliados
                                     </p>
-                                    <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+                                    <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">
                                         {liveComputed.evaluatedItems}/{liveComputed.totalItems}
                                     </p>
-                                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                                        Níveis ativos: {draftLevels.join(', ')}
+                                    <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
+                                        Níveis: {draftLevels.join(', ')}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg border border-border bg-[#FAFAF8] dark:bg-slate-900/40 p-3.5">
+                                <div className="rounded-lg border border-border bg-muted/25 p-3.5">
                                     <div className="flex items-center justify-between gap-1">
-                                        <p className="text-[11px] font-medium text-muted-foreground">
-                                            Controle de Reavaliação
+                                        <p className="text-xs font-medium text-muted-foreground">
+                                            Reavaliação
                                         </p>
-                                        <CalendarClock className="w-3.5 h-3.5 text-[#155E4B]" />
+                                        <CalendarClock className="w-3.5 h-3.5 text-muted-foreground" />
                                     </div>
                                     <div className="mt-1.5">
                                         <Badge
@@ -932,14 +956,14 @@ export function PatientAssessmentsTab({
                                                     ? 'bg-rose-50 text-rose-800 border-rose-200 text-[11px]'
                                                     : reassessmentInfo.status === 'vence_em_breve'
                                                       ? 'bg-amber-50 text-amber-900 border-amber-200 text-[11px]'
-                                                      : 'bg-[#E6F2EE] text-[#114D3E] border-[#B7DDD0] text-[11px]'
+                                                      : 'bg-[#E6F2EE] text-[#114D3E] border-[#C4E1D7] text-[11px]'
                                             }
                                         >
                                             {reassessmentInfo.label}
                                         </Badge>
                                     </div>
-                                    <p className="text-[11px] text-muted-foreground mt-1.5">
-                                        Última há {reassessmentInfo.daysSinceLast}d · Próx.:{' '}
+                                    <p className="text-[11px] text-muted-foreground mt-1.5 tabular-nums">
+                                        Há {reassessmentInfo.daysSinceLast}d · Próx.:{' '}
                                         {formatDateBr(draftNextDate)}
                                     </p>
                                 </div>
@@ -955,40 +979,30 @@ export function PatientAssessmentsTab({
                     {viewMode === 'charts' ? (
                         <div className="space-y-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-xs text-muted-foreground">
-                                    Avaliador: <strong className="text-foreground">{activeAssessment.evaluator_name || 'Equipe Clínica'}</strong>{' '}
-                                    · Data: <strong className="text-foreground">{formatDateBr(draftDate)}</strong>
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    Avaliador: <span className="font-medium text-foreground">{activeAssessment.evaluator_name || 'Equipe Clínica'}</span>{' '}
+                                    · Data: <span className="font-medium text-foreground">{formatDateBr(draftDate)}</span>
                                 </p>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="min-h-[40px] text-xs gap-1.5"
+                                        className="h-9 min-h-[40px] sm:min-h-[34px] text-xs font-medium gap-1.5 shadow-none"
                                         onClick={handleOpenPromoteModal}
                                     >
-                                        <Target className="w-3.5 h-3.5 text-[#155E4B]" />
-                                        Promover Metas (+/- e -)
+                                        <Target className="w-3.5 h-3.5 text-primary" />
+                                        Promover Metas
                                     </Button>
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="min-h-[40px] text-xs gap-1.5"
+                                        className="h-9 min-h-[40px] sm:min-h-[34px] text-xs font-medium gap-1.5 shadow-none"
                                         onClick={handlePrintWhiteLabelPdf}
                                     >
-                                        <Printer className="w-3.5 h-3.5" />
-                                        Imprimir / PDF White-Label
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="min-h-[40px] text-xs gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
-                                        onClick={() => setDeleteTargetId(activeAssessment.id)}
-                                    >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                        Excluir
+                                        <Printer className="w-3.5 h-3.5 text-muted-foreground" />
+                                        Imprimir Relatório
                                     </Button>
                                 </div>
                             </div>
@@ -1178,10 +1192,10 @@ export function PatientAssessmentsTab({
                                                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                                                     <div className="min-w-0 space-y-0.5">
                                                         <div className="flex flex-wrap items-center gap-1.5">
-                                                            <Badge variant="outline" className="text-[10px] font-mono">
+                                                            <Badge variant="outline" className="text-[11px] tabular-nums font-medium">
                                                                 {item.code}
                                                             </Badge>
-                                                            <Badge variant="secondary" className="text-[10px]">
+                                                            <Badge variant="secondary" className="text-[11px] font-medium">
                                                                 Nível {item.level} · {domLabel}
                                                             </Badge>
                                                         </div>
@@ -1490,7 +1504,7 @@ export function PatientAssessmentsTab({
                                     />
                                     <div className="min-w-0 space-y-0.5">
                                         <div className="flex flex-wrap items-center gap-1.5">
-                                            <Badge variant="outline" className="text-[10px] font-mono">
+                                            <Badge variant="outline" className="text-[11px] tabular-nums font-medium">
                                                 {cand.code}
                                             </Badge>
                                             <Badge

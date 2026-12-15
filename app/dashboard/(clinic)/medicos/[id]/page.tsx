@@ -57,6 +57,12 @@ export default function DoctorProfilePage({ params }: PageProps) {
 
   const doctor = doctorResponse;
   const doctorName = doctor?.user?.full_name || doctor?.name || 'Profissional';
+  const doctorInitials = (() => {
+    const clean = doctorName.replace(/^(dr\.?|dra\.?|prof\.?)\s+/i, '').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase() || 'PR';
+  })();
   const specialty = doctor?.specialty || 'Especialista';
   const crm = doctor?.crm ? `CRM ${doctor.crm}/${doctor.crm_state || ''}` : '';
   const email = doctor?.user?.email || '';
@@ -93,28 +99,26 @@ export default function DoctorProfilePage({ params }: PageProps) {
             </div>
           ) : (
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-lg font-semibold shadow-xs">
-                  {doctorName.charAt(0).toUpperCase()}
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-md bg-muted text-foreground border border-border flex items-center justify-center text-sm font-semibold shrink-0">
+                  {doctorInitials}
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">{doctorName}</h1>
+                    <h1 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">{doctorName}</h1>
                     <Badge
                       variant="outline"
-                      className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300/60 font-medium text-[11px] rounded-xs px-2 py-0.5"
+                      className="bg-accent text-primary border-primary/20 font-medium text-[11px] rounded-md px-2 py-0.5"
                     >
-                      <ShieldCheck className="w-3 h-3 mr-1" />
                       {doctor?.is_accepting_appointments ? 'Ativo na Clínica' : 'Indisponível'}
                     </Badge>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
-                    <span className="flex items-center gap-1 font-medium text-foreground/80">
-                      <Stethoscope className="w-3.5 h-3.5 text-emerald-600" />
+                  <div className="flex items-center gap-2.5 text-xs text-muted-foreground mt-1 flex-wrap">
+                    <span className="font-medium text-foreground/80">
                       {specialty}
                     </span>
-                    {crm && <span>• {crm}</span>}
+                    {crm && <span>· {crm}</span>}
                     {email && (
                       <span className="flex items-center gap-1">
                         <Mail className="w-3.5 h-3.5" />
@@ -163,28 +167,28 @@ export default function DoctorProfilePage({ params }: PageProps) {
 
       {/* 3. ABAS DO PERFIL */}
       <Tabs defaultValue={initialTab} className="w-full space-y-4">
-        <TabsList className="bg-muted/40 p-1 rounded-md h-auto border border-border inline-flex flex-wrap gap-1">
+        <TabsList className="bg-muted/50 p-1 rounded-md h-auto border border-border inline-flex flex-wrap gap-1">
           <TabsTrigger
             value="valores-paciente"
-            className="rounded-md px-3.5 py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs min-h-[36px] flex items-center gap-2"
+            className="rounded-md px-3.5 py-1.5 text-xs font-medium text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs min-h-[34px] flex items-center gap-1.5"
           >
-            <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+            <DollarSign className="w-3.5 h-3.5" />
             <span>Valores por Paciente</span>
           </TabsTrigger>
 
           <TabsTrigger
             value="dados-contrato"
-            className="rounded-md px-3.5 py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs min-h-[36px] flex items-center gap-2"
+            className="rounded-md px-3.5 py-1.5 text-xs font-medium text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs min-h-[34px] flex items-center gap-1.5"
           >
-            <FileText className="w-3.5 h-3.5 text-muted-foreground" />
+            <FileText className="w-3.5 h-3.5" />
             <span>Contrato Geral</span>
           </TabsTrigger>
 
           <TabsTrigger
             value="contratos-termos"
-            className="rounded-md px-3.5 py-2 text-xs font-medium data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs min-h-[36px] flex items-center gap-2 text-emerald-700 font-semibold"
+            className="rounded-md px-3.5 py-1.5 text-xs font-medium text-muted-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs min-h-[34px] flex items-center gap-1.5"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <ShieldCheck className="w-3.5 h-3.5" />
             <span>Contratos e Termos</span>
           </TabsTrigger>
         </TabsList>

@@ -150,11 +150,11 @@ export function NotificationBell() {
                 </div>
                 {(isClinicAdmin || role === 'FINANCIAL' || isSuperAdmin) && (
                     <div className="p-2 border-t text-center">
-                        <Link href="/dashboard/notificacoes" prefetch={false} passHref>
-                            <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground" onClick={() => setOpen(false)}>
+                        <Button asChild variant="ghost" size="sm" className="w-full text-xs text-muted-foreground" onClick={() => setOpen(false)}>
+                            <Link href="/dashboard/notificacoes" prefetch={false}>
                                 Ver histórico completo
-                            </Button>
-                        </Link>
+                            </Link>
+                        </Button>
                     </div>
                 )}
             </PopoverContent>

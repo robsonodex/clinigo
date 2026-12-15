@@ -46,7 +46,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ success: false, error: { message: 'Clínica não encontrada' } }, { status: 400 })
         }
 
-        const userRole = currentUser.role || request.headers.get('x-user-role') || ''
+        const userRole = currentUser.role || ''
+        if (userRole !== 'CLINIC_ADMIN' && userRole !== 'SUPER_ADMIN') {
+            return NextResponse.json({
+                success: false,
+                error: { message: 'Acesso negado. Apenas administradores podem convidar usuários.' }
+            }, { status: 403 })
+        }
         const clinic = currentUser.clinics as any
 
         // Check if clinic is active

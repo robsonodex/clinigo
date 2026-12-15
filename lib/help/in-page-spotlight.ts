@@ -107,3 +107,4 @@ export function triggerHelpSpotlight(
     options?.onResolved?.(resolved);
     return resolved;
 }
+

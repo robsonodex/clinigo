@@ -149,7 +149,7 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        const [{ data: patient }, { data: clinic }] = await Promise.all([
+        const [{ data: patient }, { data: clinic }, { data: waIntegration }] = await Promise.all([
             serviceClient
                 .from('patients')
                 .select('id, full_name, phone')
@@ -161,6 +161,15 @@ export async function POST(request: NextRequest) {
                 .select('id, name, logo_url')
                 .eq('id', clinicId)
                 .maybeSingle(),
+            body.sendWhatsapp
+                ? serviceClient
+                      .from('clinic_integrations')
+                      .select('id, is_active')
+                      .eq('clinic_id', clinicId)
+                      .eq('type', 'WHATSAPP')
+                      .eq('is_active', true)
+                      .maybeSingle()
+                : Promise.resolve({ data: null }),
         ])
 
         if (!patient) {
@@ -259,34 +268,64 @@ export async function POST(request: NextRequest) {
 
         let whatsappResult: { success: boolean; fallback_url?: string; error?: string } | null = null
 
+        const cleanPhone = recipientPhone ? recipientPhone.replace(/\D/g, '') : ''
+        const waFallbackUrl =
+            cleanPhone.length >= 10
+                ? `https://wa.me/${cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`}?text=${encodeURIComponent(whatsappMessage)}`
+                : undefined
+
         if (body.sendWhatsapp && recipientPhone) {
-            const sendRes = await sendWhatsAppMessage(
-                clinicId,
-                recipientPhone,
-                whatsappMessage,
-                shareType === 'school_doctor' ? 'family_portal_school_doctor' : 'family_portal_weekly'
-            )
-            whatsappResult = {
-                success: sendRes.success,
-                fallback_url: sendRes.fallback_url,
-                error: sendRes.error,
-            }
-            if (sendRes.success) {
-                await serviceClient
-                    .from('family_portal_shares')
-                    .update({ whatsapp_sent_at: new Date().toISOString() })
-                    .eq('id', created.id)
-                    .eq('clinic_id', clinicId)
-                created.whatsapp_sent_at = new Date().toISOString()
-            }
-        } else if (recipientPhone) {
-            const cleanPhone = recipientPhone.replace(/\D/g, '')
-            if (cleanPhone.length >= 10) {
-                const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`
+            if (!waIntegration) {
                 whatsappResult = {
                     success: false,
-                    fallback_url: `https://wa.me/${fullPhone}?text=${encodeURIComponent(whatsappMessage)}`,
+                    fallback_url: waFallbackUrl,
+                    error: 'WhatsApp automático não configurado nesta clínica; link direto wa.me pronto.',
                 }
+            } else {
+                // Limita a espera do provedor externo de WhatsApp a 1.8s para nunca travar a entrega do link
+                const timeoutFallback = new Promise<{ success: false; fallback_url?: string; error: string }>((resolve) =>
+                    setTimeout(
+                        () =>
+                            resolve({
+                                success: false,
+                                fallback_url: waFallbackUrl,
+                                error: 'Envio direto indisponível no momento; link wa.me liberado.',
+                            }),
+                        1800
+                    )
+                )
+
+                const sendRes = await Promise.race([
+                    sendWhatsAppMessage(
+                        clinicId,
+                        recipientPhone,
+                        whatsappMessage,
+                        shareType === 'school_doctor' ? 'family_portal_school_doctor' : 'family_portal_weekly'
+                    ),
+                    timeoutFallback,
+                ])
+
+                whatsappResult = {
+                    success: sendRes.success,
+                    fallback_url: sendRes.fallback_url || waFallbackUrl,
+                    error: sendRes.error,
+                }
+                if (sendRes.success) {
+                    const sentAt = new Date().toISOString()
+                    created.whatsapp_sent_at = sentAt
+                    serviceClient
+                        .from('family_portal_shares')
+                        .update({ whatsapp_sent_at: sentAt })
+                        .eq('id', created.id)
+                        .eq('clinic_id', clinicId)
+                        .then(() => {})
+                        .catch(() => {})
+                }
+            }
+        } else if (waFallbackUrl) {
+            whatsappResult = {
+                success: false,
+                fallback_url: waFallbackUrl,
             }
         }
 

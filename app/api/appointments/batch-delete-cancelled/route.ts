@@ -25,8 +25,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 401 })
         }
 
-        const headerClinicId = request.headers.get('x-clinic-id')
-        const effectiveClinicId = headerClinicId || currentUser.clinic_id
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST'].includes(currentUser.role)) {
+            return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
+        }
+
+        const effectiveClinicId = currentUser.role === 'SUPER_ADMIN'
+            ? (request.headers.get('x-clinic-id') || currentUser.clinic_id)
+            : currentUser.clinic_id
 
         if (!effectiveClinicId && currentUser.role !== 'SUPER_ADMIN') {
             return NextResponse.json({ error: 'Clínica não identificada' }, { status: 400 })
@@ -41,23 +46,49 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         const adminDb = createServiceRoleClient() as any
 
-        // Limpar dependências
-        await adminDb.from('patient_checkin_events').delete().in('appointment_id', appointmentIds)
-        await adminDb.from('appointment_qr_codes').delete().in('appointment_id', appointmentIds)
-        await adminDb.from('video_rooms').delete().in('appointment_id', appointmentIds)
-
-        // Excluir agendamentos cancelados respeitando o isolamento por clínica
-        let query = adminDb
+        // 1. Validar PRIMEIRO quais IDs pertencem à clínica autenticada E estão realmente CANCELLED
+        let eligibleQuery = adminDb
             .from('appointments')
-            .delete()
+            .select('id')
             .in('id', appointmentIds)
             .eq('status', 'CANCELLED')
 
-        if (currentUser.role !== 'SUPER_ADMIN') {
-            query = query.eq('clinic_id', effectiveClinicId)
+        if (effectiveClinicId) {
+            eligibleQuery = eligibleQuery.eq('clinic_id', effectiveClinicId)
         }
 
-        const { data, error } = await query.select('id')
+        const { data: eligibleAppointments, error: eligibleError } = await eligibleQuery
+        if (eligibleError) {
+            console.error('[BATCH_DELETE_CANCELLED] Eligibility error:', eligibleError)
+            return NextResponse.json({ error: 'Erro ao validar agendamentos: ' + eligibleError.message }, { status: 500 })
+        }
+
+        const validatedIds = (eligibleAppointments || []).map((a: any) => a.id)
+        if (validatedIds.length === 0) {
+            return NextResponse.json({
+                success: true,
+                deletedCount: 0,
+                message: '0 agendamento(s) cancelado(s) elegível(is) encontrado(s)'
+            })
+        }
+
+        // 2. Limpar dependências SOMENTE dos IDs já validados para esta clínica
+        await adminDb.from('patient_checkin_events').delete().in('appointment_id', validatedIds)
+        await adminDb.from('appointment_qr_codes').delete().in('appointment_id', validatedIds)
+        await adminDb.from('video_rooms').delete().in('appointment_id', validatedIds)
+
+        // 3. Excluir agendamentos cancelados já validados
+        let deleteQuery = adminDb
+            .from('appointments')
+            .delete()
+            .in('id', validatedIds)
+            .eq('status', 'CANCELLED')
+
+        if (effectiveClinicId) {
+            deleteQuery = deleteQuery.eq('clinic_id', effectiveClinicId)
+        }
+
+        const { data, error } = await deleteQuery.select('id')
 
         if (error) {
             console.error('[BATCH_DELETE_CANCELLED] Error:', error)

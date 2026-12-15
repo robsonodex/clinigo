@@ -274,38 +274,34 @@ export default function FechamentoFinanceiroPage() {
     const profPctDenominator = Math.max(data?.summary.total_income || 0, totalProfRevenue)
 
     return (
-        <div className="max-w-[1600px] mx-auto py-5 px-2 sm:px-4 space-y-6">
-            {/* Cabeçalho */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-[#E8F2EE] border border-[#155E4B]/20 rounded-lg text-[#155E4B] flex items-center justify-center shrink-0">
-                        <FileText className="h-4 w-4" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-                            Fechamento Mensal
-                        </h1>
-                        <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                            Resumo consolidado de receitas, despesas, produtividade e pendências
-                        </p>
-                    </div>
+        <div className="max-w-[1600px] mx-auto py-2 px-1 sm:px-4 space-y-5">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 pb-4 border-b border-border">
+                <div>
+                    <h1 className="text-xl font-semibold tracking-tight text-foreground whitespace-nowrap">
+                        Fechamento Mensal
+                    </h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                        Resumo consolidado de receitas, despesas, produtividade e pendências
+                    </p>
                 </div>
 
-                {/* Navegação de Competência + Exportações */}
-                <div className="flex flex-wrap items-center gap-2">
+                {/* Navegação de Competência + Exportações — altura uniforme 36px */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
+                        type="button"
                         variant="outline"
                         size="icon"
                         onClick={prevMonth}
-                        className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]"
+                        className="h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] border-border bg-card shadow-none"
                         title="Mês anterior"
                     >
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
 
                     <Select value={String(month)} onValueChange={(v) => setMonth(parseInt(v))}>
-                        <SelectTrigger className="w-36 min-h-[44px] sm:min-h-[40px] text-xs font-medium">
-                            <Calendar className="h-3.5 w-3.5 mr-1.5" />
+                        <SelectTrigger className="w-36 h-9 min-h-[44px] sm:min-h-[36px] text-xs font-medium bg-card border-border shadow-none">
+                            <Calendar className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -318,7 +314,7 @@ export default function FechamentoFinanceiroPage() {
                     </Select>
 
                     <Select value={String(year)} onValueChange={(v) => setYear(parseInt(v))}>
-                        <SelectTrigger className="w-24 min-h-[44px] sm:min-h-[40px] text-xs font-medium">
+                        <SelectTrigger className="w-24 h-9 min-h-[44px] sm:min-h-[36px] text-xs font-medium bg-card border-border shadow-none tabular-nums">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -331,174 +327,150 @@ export default function FechamentoFinanceiroPage() {
                     </Select>
 
                     <Button
+                        type="button"
                         variant="outline"
                         size="icon"
                         onClick={nextMonth}
                         disabled={isCurrentMonth}
-                        className="min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]"
+                        className="h-9 w-9 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] border-border bg-card shadow-none"
                         title="Próximo mês"
                     >
                         <ChevronRight className="h-4 w-4" />
                     </Button>
 
                     <Button
+                        type="button"
                         variant="outline"
+                        size="sm"
                         onClick={handleExportExcel}
                         disabled={!data || exporting !== null}
-                        className="min-h-[44px] sm:min-h-[40px] text-xs gap-1.5"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none gap-1.5"
                     >
-                        {exporting === 'excel' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4 text-[#155E4B]" />}
+                        {exporting === 'excel' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5 text-muted-foreground" />}
                         Excel
                     </Button>
 
                     <Button
+                        type="button"
                         variant="outline"
+                        size="sm"
                         onClick={handleExportPdf}
                         disabled={!data || exporting !== null}
-                        className="min-h-[44px] sm:min-h-[40px] text-xs gap-1.5"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none gap-1.5"
                     >
-                        {exporting === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-[#155E4B]" />}
+                        {exporting === 'pdf' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5 text-muted-foreground" />}
                         PDF
                     </Button>
                 </div>
             </div>
 
             {/* Metadados da Competência */}
-            <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-xs px-3 py-1 font-medium">
-                    <Calendar className="h-3.5 w-3.5 mr-1.5" />
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 font-medium text-foreground">
+                    <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                     {MONTH_NAMES[month - 1]} de {year}
-                </Badge>
+                </span>
                 {isCurrentMonth && (
-                    <Badge variant="outline" className="bg-[#E8F2EE] text-[#155E4B] border-[#155E4B]/25 text-xs font-medium">
+                    <span className="inline-flex items-center rounded-md border border-primary/25 bg-accent px-2.5 py-1 font-medium text-primary">
                         Mês em andamento
-                    </Badge>
+                    </span>
                 )}
                 {data?.revenue_source && data.revenue_source !== 'entries' && (
-                    <Badge variant="outline" className="text-xs text-muted-foreground font-normal">
+                    <span className="text-muted-foreground">
                         {data.revenue_source === 'payroll'
-                            ? 'Receita consolidada via Folha de Repasse (sem lançamentos manuais liquidados)'
+                            ? 'Receita consolidada via Folha de Repasse'
                             : 'Receita consolidada via Produção de Atendimentos'}
-                    </Badge>
+                    </span>
                 )}
             </div>
 
             {loading ? (
-                <div className="space-y-6">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                        {[1, 2, 3, 4, 5, 6].map((i) => (
-                            <Skeleton key={i} className="h-28 rounded-xl" />
-                        ))}
-                    </div>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <Skeleton className="h-72 rounded-xl" />
-                        <Skeleton className="h-72 rounded-xl" />
+                <div className="space-y-5">
+                    <Skeleton className="h-20 w-full rounded-xl" />
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <Skeleton className="h-64 rounded-xl" />
+                        <Skeleton className="h-64 rounded-xl" />
                     </div>
                 </div>
             ) : data ? (
                 <>
-                    {/* KPIs do Fechamento */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-                        <Card className="border-border shadow-xs">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Receitas</CardTitle>
-                                <ArrowUpCircle className="h-4 w-4 text-[#155E4B]" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-xl font-semibold text-[#155E4B] tabular-nums">{fmt(data.summary.total_income)}</div>
-                                <div className={`flex items-center gap-1 text-xs mt-1 ${getVariationColor(data.comparison.income_variation)}`}>
-                                    {getVariationIcon(data.comparison.income_variation)}
-                                    {fmtPct(data.comparison.income_variation)} vs mês anterior
-                                </div>
-                            </CardContent>
-                        </Card>
+                    {/* Faixa Compacta de Indicadores — mesmo alinhamento horizontal, sem cores gritantes */}
+                    <div className="rounded-xl border border-border bg-card grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-border">
+                        <div className="px-4 py-3">
+                            <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Receitas</p>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                                {fmt(data.summary.total_income)}
+                            </p>
+                            <p className={`flex items-center gap-1 text-[11px] mt-0.5 tabular-nums whitespace-nowrap ${getVariationColor(data.comparison.income_variation)}`}>
+                                {getVariationIcon(data.comparison.income_variation)}
+                                {fmtPct(data.comparison.income_variation)} mês ant.
+                            </p>
+                        </div>
 
-                        <Card className="border-border shadow-xs">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Despesas</CardTitle>
-                                <ArrowDownCircle className="h-4 w-4 text-rose-600" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-xl font-semibold text-rose-600 tabular-nums">{fmt(data.summary.total_expense)}</div>
-                                <div className={`flex items-center gap-1 text-xs mt-1 ${getVariationColor(data.comparison.expense_variation, true)}`}>
-                                    {getVariationIcon(data.comparison.expense_variation)}
-                                    {fmtPct(data.comparison.expense_variation)} vs mês anterior
-                                </div>
-                            </CardContent>
-                        </Card>
+                        <div className="px-4 py-3">
+                            <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Despesas</p>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                                {fmt(data.summary.total_expense)}
+                            </p>
+                            <p className={`flex items-center gap-1 text-[11px] mt-0.5 tabular-nums whitespace-nowrap ${getVariationColor(data.comparison.expense_variation, true)}`}>
+                                {getVariationIcon(data.comparison.expense_variation)}
+                                {fmtPct(data.comparison.expense_variation)} mês ant.
+                            </p>
+                        </div>
 
-                        <Card className="border-border shadow-xs">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Resultado Líquido</CardTitle>
-                                {data.summary.net_result >= 0 ? (
-                                    <TrendingUp className="h-4 w-4 text-[#155E4B]" />
-                                ) : (
-                                    <TrendingDown className="h-4 w-4 text-rose-600" />
-                                )}
-                            </CardHeader>
-                            <CardContent>
-                                <div className={`text-xl font-semibold tabular-nums ${data.summary.net_result >= 0 ? 'text-[#155E4B]' : 'text-rose-600'}`}>
-                                    {fmt(data.summary.net_result)}
-                                </div>
-                                <div className={`flex items-center gap-1 text-xs mt-1 ${getVariationColor(data.comparison.result_variation)}`}>
-                                    {getVariationIcon(data.comparison.result_variation)}
-                                    {fmtPct(data.comparison.result_variation)} vs mês anterior
-                                </div>
-                            </CardContent>
-                        </Card>
+                        <div className="px-4 py-3">
+                            <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Resultado Líquido</p>
+                            <p className={`text-lg font-semibold tabular-nums mt-0.5 whitespace-nowrap ${data.summary.net_result >= 0 ? 'text-primary' : 'text-rose-600'}`}>
+                                {fmt(data.summary.net_result)}
+                            </p>
+                            <p className={`flex items-center gap-1 text-[11px] mt-0.5 tabular-nums whitespace-nowrap ${getVariationColor(data.comparison.result_variation)}`}>
+                                {getVariationIcon(data.comparison.result_variation)}
+                                {fmtPct(data.comparison.result_variation)} mês ant.
+                            </p>
+                        </div>
 
-                        <Card className="border-border shadow-xs">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Sessões</CardTitle>
-                                <Users className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-xl font-semibold text-foreground tabular-nums">{data.summary.total_sessions}</div>
-                                <div className={`flex items-center gap-1 text-xs mt-1 ${getVariationColor(data.comparison.session_variation)}`}>
-                                    {getVariationIcon(data.comparison.session_variation)}
-                                    {fmtPct(data.comparison.session_variation)} vs mês anterior
-                                </div>
-                            </CardContent>
-                        </Card>
+                        <div className="px-4 py-3">
+                            <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Sessões</p>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                                {data.summary.total_sessions}
+                            </p>
+                            <p className={`flex items-center gap-1 text-[11px] mt-0.5 tabular-nums whitespace-nowrap ${getVariationColor(data.comparison.session_variation)}`}>
+                                {getVariationIcon(data.comparison.session_variation)}
+                                {fmtPct(data.comparison.session_variation)} mês ant.
+                            </p>
+                        </div>
 
-                        <Card className="border-border shadow-xs">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Ticket Médio</CardTitle>
-                                <DollarSign className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-xl font-semibold text-foreground tabular-nums">{fmt(data.summary.ticket_medio)}</div>
-                                <p className="text-xs text-muted-foreground mt-1">Por sessão realizada</p>
-                            </CardContent>
-                        </Card>
+                        <div className="px-4 py-3">
+                            <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Ticket Médio</p>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                                {fmt(data.summary.ticket_medio)}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 whitespace-nowrap">Por sessão</p>
+                        </div>
 
-                        <Card className="border-border shadow-xs">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Pendências</CardTitle>
-                                <AlertTriangle className="h-4 w-4 text-amber-600" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-xl font-semibold text-amber-700 tabular-nums">{fmt(data.summary.total_pending)}</div>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                    {data.summary.pending_count} {data.summary.pending_count === 1 ? 'lançamento' : 'lançamentos'}
-                                </p>
-                            </CardContent>
-                        </Card>
+                        <div className="px-4 py-3">
+                            <p className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">Pendências</p>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5 whitespace-nowrap">
+                                {fmt(data.summary.total_pending)}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums whitespace-nowrap">
+                                {data.summary.pending_count} {data.summary.pending_count === 1 ? 'lançamento' : 'lançamentos'}
+                            </p>
+                        </div>
                     </div>
 
                     {/* Tabelas Analíticas */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <Card className="border-border shadow-xs">
-                            <CardHeader>
-                                <CardTitle className="text-base font-semibold flex items-center gap-2">
-                                    <Users className="h-4 w-4 text-[#155E4B]" />
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <Card className="rounded-xl border border-border shadow-none">
+                            <CardHeader className="py-3.5 px-5 border-b border-border bg-muted/20">
+                                <CardTitle className="text-sm font-semibold text-foreground">
                                     Receita por Profissional
                                 </CardTitle>
                                 <CardDescription className="text-xs">Produtividade individual na competência</CardDescription>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="pt-3 px-5">
                                 {data.breakdown.by_professional.length === 0 ? (
-                                    <p className="text-sm text-muted-foreground text-center py-6">Nenhum dado para este mês</p>
+                                    <p className="text-xs text-muted-foreground text-center py-6">Nenhum dado para este mês</p>
                                 ) : (
                                     <div className="overflow-x-auto">
                                         <Table>
@@ -514,10 +486,10 @@ export default function FechamentoFinanceiroPage() {
                                                 {data.breakdown.by_professional.map((item, i) => (
                                                     <TableRow key={i}>
                                                         <TableCell className="font-medium text-foreground">{item.name}</TableCell>
-                                                        <TableCell className="text-center">
-                                                            <Badge variant="secondary" className="font-mono">{item.sessions}</Badge>
+                                                        <TableCell className="text-center text-muted-foreground tabular-nums">
+                                                            {item.sessions}
                                                         </TableCell>
-                                                        <TableCell className="text-right font-medium text-[#155E4B] tabular-nums">
+                                                        <TableCell className="text-right font-medium text-foreground tabular-nums">
                                                             {fmt(item.revenue)}
                                                         </TableCell>
                                                         <TableCell className="text-right text-muted-foreground tabular-nums">
@@ -527,12 +499,12 @@ export default function FechamentoFinanceiroPage() {
                                                         </TableCell>
                                                     </TableRow>
                                                 ))}
-                                                <TableRow className="bg-muted/40 font-semibold">
+                                                <TableRow className="bg-muted/30 font-semibold">
                                                     <TableCell>Total</TableCell>
-                                                    <TableCell className="text-center font-mono">
+                                                    <TableCell className="text-center tabular-nums">
                                                         {data.breakdown.by_professional.reduce((a, b) => a + b.sessions, 0)}
                                                     </TableCell>
-                                                    <TableCell className="text-right text-[#155E4B] tabular-nums">
+                                                    <TableCell className="text-right text-primary tabular-nums">
                                                         {fmt(totalProfRevenue)}
                                                     </TableCell>
                                                     <TableCell className="text-right tabular-nums">
@@ -548,10 +520,9 @@ export default function FechamentoFinanceiroPage() {
                             </CardContent>
                         </Card>
 
-                        <Card className="border-border shadow-xs">
-                            <CardHeader>
-                                <CardTitle className="text-base font-semibold flex items-center gap-2">
-                                    <CreditCard className="h-4 w-4 text-[#155E4B]" />
+                        <Card className="rounded-xl border border-border shadow-none">
+                            <CardHeader className="py-3.5 px-5 border-b border-border bg-muted/20">
+                                <CardTitle className="text-sm font-semibold text-foreground">
                                     Receita por Forma de Pagamento
                                 </CardTitle>
                                 <CardDescription className="text-xs">Distribuição dos recebimentos liquidados</CardDescription>

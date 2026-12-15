@@ -646,242 +646,193 @@ export default function CentralNotasEDemonstrativosPage() {
     }
 
     return (
-        <div className="space-y-6 max-w-[1600px] mx-auto px-2 sm:px-4 py-3">
-            {/* Header Corporativo */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border">
-                <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40">
-                        <Receipt className="w-6 h-6" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
-                            Demonstrativos e Comprovantes Fiscais (Prestadores)
-                        </h1>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                            Gestão de demonstrativos de repasse enviados pela clínica e conferência de documentos fiscais anexados pelos profissionais prestadores
-                        </p>
-                    </div>
+        <div className="space-y-5 max-w-[1600px] mx-auto px-1 sm:px-4 py-2">
+            {/* Cabeçalho Editorial Padronizado — 1 linha limpa sem ícones duplicados */}
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between pb-4 border-b border-border">
+                <div className="min-w-0">
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight whitespace-nowrap truncate">
+                        Demonstrativos e Comprovantes Fiscais
+                    </h1>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                        Gestão de demonstrativos de repasse e conferência de documentos fiscais dos prestadores
+                    </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
+                        type="button"
                         variant="outline"
+                        size="sm"
                         onClick={() => setBiometricAuditOpen(true)}
-                        className="h-10 px-3.5 text-xs font-semibold rounded-md gap-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 min-h-[44px]"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium rounded-md gap-1.5 border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
                     >
-                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>Auditoria de Biometrias</span>
                     </Button>
 
-                    {/* Seletor de Competência com Botões Mês Anterior / Próximo */}
-                    <div className="flex items-center gap-2 bg-white dark:bg-slate-900/60 p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
+                    {/* Seletor de Competência com altura uniforme 36px e apenas 1 ícone nativo */}
+                    <div className="flex items-center h-9 min-h-[44px] sm:min-h-[36px] bg-card rounded-md border border-border overflow-hidden">
                         <Button
+                            type="button"
                             variant="ghost"
                             size="icon"
                             onClick={handlePrevMonth}
-                            className="h-8 w-8 rounded-md min-w-[36px]"
+                            className="h-full w-8 rounded-none border-r border-border text-muted-foreground hover:text-foreground"
                             title="Mês anterior"
                         >
-                            <ChevronLeft className="w-4 h-4" />
+                            <ChevronLeft className="w-3.5 h-3.5" />
                         </Button>
-                        <div className="flex items-center gap-1.5 px-2">
-                            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                            <input
-                                type="month"
-                                value={selectedMonth}
-                                onChange={(e) => setSelectedMonth(e.target.value)}
-                                className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
-                            />
-                        </div>
+                        <input
+                            type="month"
+                            aria-label="Competência"
+                            value={selectedMonth}
+                            onChange={(e) => setSelectedMonth(e.target.value)}
+                            className="bg-transparent px-2.5 text-xs font-medium text-foreground outline-none cursor-pointer tabular-nums"
+                        />
                         <Button
+                            type="button"
                             variant="ghost"
                             size="icon"
                             onClick={handleNextMonth}
-                            className="h-8 w-8 rounded-md min-w-[36px]"
+                            className="h-full w-8 rounded-none border-l border-border text-muted-foreground hover:text-foreground"
                             title="Próximo mês"
                         >
-                            <ChevronRight className="w-4 h-4" />
+                            <ChevronRight className="w-3.5 h-3.5" />
                         </Button>
                     </div>
                 </div>
             </div>
 
-            {/* KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-                <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Profissionais</p>
-                            <p className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 mt-0.5">{metrics.totalDoctors}</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">{metrics.withStatement} c/ demonstrativo</p>
-                        </div>
-                        <div className="p-2.5 bg-blue-50 dark:bg-blue-950/30 text-blue-600 rounded-lg">
-                            <User className="w-5 h-5" />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aguardando Comprovante</p>
-                            <p className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{metrics.waitingInvoice}</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">Terapeutas a enviar</p>
-                        </div>
-                        <div className="p-2.5 bg-amber-50 dark:bg-amber-950/30 text-amber-600 rounded-lg">
-                            <Clock className="w-5 h-5" />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Enviados</p>
-                            <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{metrics.invoiceSent}</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">Prontas p/ conferir</p>
-                        </div>
-                        <div className="p-2.5 bg-blue-50 dark:bg-blue-950/30 text-blue-600 rounded-lg">
-                            <FileCheck className="w-5 h-5" />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aprovados</p>
-                            <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{metrics.invoiceApproved}</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">Autorizadas p/ pagar</p>
-                        </div>
-                        <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 rounded-lg">
-                            <CheckCircle2 className="w-5 h-5" />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 shadow-xs col-span-2 lg:col-span-1">
-                    <CardContent className="p-4 flex items-center justify-between">
-                        <div>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Repasses</p>
-                            <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">{formatCurrency(metrics.totalAmountToPay)}</p>
-                            <p className="text-[11px] text-purple-600 font-semibold mt-0.5">{metrics.paid} repasses pagos</p>
-                        </div>
-                        <div className="p-2.5 bg-purple-50 dark:bg-purple-950/30 text-purple-600 rounded-lg">
-                            <CreditCard className="w-5 h-5" />
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Barra de Filtros e Busca */}
-            <div className="bg-white dark:bg-slate-900/40 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center gap-3">
-                <div className="relative flex-1">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <Input
-                        placeholder="Buscar por profissional ou especialidade..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="pl-10 pr-9 h-10 text-xs rounded-lg bg-slate-50/50 dark:bg-slate-950/30 border-slate-200 dark:border-slate-800"
-                    />
-                    {search && (
-                        <button
-                            type="button"
-                            onClick={() => setSearch('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
-                        >
-                            <X className="w-3.5 h-3.5" />
-                        </button>
+            {/* Faixa Compacta de Indicadores — sem blocos gigantes nem arco-íris */}
+            <div className="rounded-xl border border-border bg-card grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-border">
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Profissionais</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-12 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{metrics.totalDoctors}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">{metrics.withStatement} com demonstrativo</p>
+                        </>
                     )}
                 </div>
 
-                {/* Filtro de Status Pills */}
-                <div className="flex items-center gap-1.5 overflow-x-auto p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl">
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter('ALL')}
-                        className={cn(
-                            "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[34px]",
-                            statusFilter === 'ALL'
-                                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                                : "text-slate-500 hover:text-slate-700"
-                        )}
-                    >
-                        Todos ({consolidatedRoster.length})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter('INVOICE_SENT')}
-                        className={cn(
-                            "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[34px] flex items-center gap-1.5",
-                            statusFilter === 'INVOICE_SENT'
-                                ? "bg-blue-600 text-white shadow-xs"
-                                : "text-slate-500 hover:text-slate-700"
-                        )}
-                    >
-                        Pendentes de Conferência ({metrics.invoiceSent})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter('PENDING_INVOICE')}
-                        className={cn(
-                            "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[34px]",
-                            statusFilter === 'PENDING_INVOICE'
-                                ? "bg-amber-600 text-white shadow-xs"
-                                : "text-slate-500 hover:text-slate-700"
-                        )}
-                    >
-                        Aguardando NF ({metrics.waitingInvoice})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter('INVOICE_APPROVED')}
-                        className={cn(
-                            "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[34px]",
-                            statusFilter === 'INVOICE_APPROVED'
-                                ? "bg-emerald-600 text-white shadow-xs"
-                                : "text-slate-500 hover:text-slate-700"
-                        )}
-                    >
-                        Aprovadas ({metrics.invoiceApproved})
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setStatusFilter('PAID')}
-                        className={cn(
-                            "px-3 py-1.5 text-xs font-semibold rounded-md transition-all min-h-[34px]",
-                            statusFilter === 'PAID'
-                                ? "bg-purple-600 text-white shadow-xs"
-                                : "text-slate-500 hover:text-slate-700"
-                        )}
-                    >
-                        Pagos ({metrics.paid})
-                    </button>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Aguardando comprovante</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-12 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{metrics.waitingInvoice}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">Terapeutas a enviar</p>
+                        </>
+                    )}
+                </div>
+
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Enviados</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-12 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{metrics.invoiceSent}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">Prontos para conferir</p>
+                        </>
+                    )}
+                </div>
+
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Aprovados</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-12 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{metrics.invoiceApproved}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">Autorizados para pagar</p>
+                        </>
+                    )}
+                </div>
+
+                <div className="px-4 py-3 col-span-2 lg:col-span-1">
+                    <p className="text-[11px] font-medium text-muted-foreground">Total repasses</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-24 mt-1" />
+                    ) : (
+                        <>
+                            <p className="text-lg font-semibold text-primary tabular-nums mt-0.5">{formatCurrency(metrics.totalAmountToPay)}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">{metrics.paid} pago(s)</p>
+                        </>
+                    )}
                 </div>
             </div>
 
-            {/* Tabela dos Profissionais */}
-            <Card className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-card shadow-xs">
+            {/* Tabela com Busca e Filtros integrados */}
+            <Card className="rounded-xl border border-border overflow-hidden bg-card shadow-none">
+                <div className="p-3.5 border-b border-border bg-muted/20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                    <div className="relative flex-1 max-w-md">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                        <Input
+                            placeholder="Buscar por profissional ou especialidade..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="pl-8 pr-8 h-9 text-xs bg-card"
+                        />
+                        {search && (
+                            <button
+                                type="button"
+                                onClick={() => setSearch('')}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-1 overflow-x-auto p-1 bg-muted/60 border border-border rounded-lg">
+                        {[
+                            { id: 'ALL', label: `Todos (${consolidatedRoster.length})` },
+                            { id: 'INVOICE_SENT', label: `Conferir (${metrics.invoiceSent})` },
+                            { id: 'PENDING_INVOICE', label: `Aguardando NF (${metrics.waitingInvoice})` },
+                            { id: 'INVOICE_APPROVED', label: `Aprovadas (${metrics.invoiceApproved})` },
+                            { id: 'PAID', label: `Pagos (${metrics.paid})` },
+                        ].map((tab) => (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setStatusFilter(tab.id)}
+                                className={cn(
+                                    'px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap h-7',
+                                    statusFilter === tab.id
+                                        ? 'bg-card text-foreground border border-border/80'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                )}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
                 <CardContent className="p-0">
                     {isLoading ? (
-                        <div className="p-6 space-y-3">
-                            {[...Array(6)].map((_, i) => (
-                                <Skeleton key={i} className="h-16 w-full rounded-xl" />
+                        <div className="p-5 space-y-2.5">
+                            {[...Array(5)].map((_, i) => (
+                                <Skeleton key={i} className="h-12 w-full rounded-lg" />
                             ))}
                         </div>
                     ) : filteredRoster.length > 0 ? (
                         <div className="overflow-x-auto">
                             <Table>
-                                <TableHeader className="bg-slate-50/75 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800">
+                                <TableHeader className="bg-muted/30 border-b border-border">
                                     <TableRow className="border-none">
-                                        <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Profissional</TableHead>
-                                        <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Demonstrativo da Clínica</TableHead>
-                                        <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">Comprovante do Prestador</TableHead>
-                                        <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center">Status</TableHead>
-                                        <TableHead className="py-3 px-5 text-[11px] font-bold text-slate-500 uppercase tracking-wider text-right">Ações</TableHead>
+                                        <TableHead className="py-2.5 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Profissional</TableHead>
+                                        <TableHead className="py-2.5 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Demonstrativo</TableHead>
+                                        <TableHead className="py-2.5 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Comprovante Fiscal</TableHead>
+                                        <TableHead className="py-2.5 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Situação</TableHead>
+                                        <TableHead className="py-2.5 px-4 text-[11px] font-medium text-muted-foreground uppercase tracking-wider text-right">Ações</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody className="divide-y divide-slate-100 dark:divide-slate-850">
+                                <TableBody className="divide-y divide-border">
                                     {filteredRoster.map((item) => {
                                         const doctorName = item.doctor?.user?.full_name || 'Profissional'
                                         const specialty = item.doctor?.specialty || 'Terapeuta'
@@ -889,172 +840,144 @@ export default function CentralNotasEDemonstrativosPage() {
                                         const statusCfg = STATUS_CONFIG[item.status] || STATUS_CONFIG.NO_STATEMENT
 
                                         return (
-                                            <TableRow key={item.doctor.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition-colors">
+                                            <TableRow key={item.doctor.id} className="hover:bg-muted/25 transition-colors">
                                                 {/* Coluna 1: Profissional */}
-                                                <TableCell className="py-3 px-5">
+                                                <TableCell className="py-3 px-4">
                                                     <div className="flex items-center gap-3">
-                                                        <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-xs font-bold shrink-0">
+                                                        <div className="w-8 h-8 rounded-md bg-muted text-foreground/80 border border-border flex items-center justify-center text-xs font-medium shrink-0">
                                                             {initials}
                                                         </div>
-                                                        <div>
-                                                            <p className="font-semibold text-sm text-slate-800 dark:text-slate-100">
+                                                        <div className="min-w-0">
+                                                            <p className="font-medium text-sm text-foreground truncate">
                                                                 {doctorName}
                                                             </p>
-                                                            <p className="text-xs text-slate-500">
-                                                                {specialty} {item.doctor?.crm && `• ${item.doctor.crm}`}
+                                                            <p className="text-xs text-muted-foreground truncate">
+                                                                {specialty}{item.doctor?.crm ? ` · ${item.doctor.crm}` : ''}
                                                             </p>
                                                         </div>
                                                     </div>
                                                 </TableCell>
 
-                                                {/* Coluna 2: Demonstrativo da Clínica */}
-                                                <TableCell className="py-3 px-5">
+                                                {/* Coluna 2: Demonstrativo da Clínica (sem botão Anexar duplicado) */}
+                                                <TableCell className="py-3 px-4 whitespace-nowrap">
                                                     {item.statementFileUrl || item.statementAmount > 0 ? (
-                                                        <div className="space-y-1">
-                                                            <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100 text-sm">
-                                                                <DollarSign className="w-4 h-4 text-emerald-600 shrink-0" />
-                                                                <span>{formatCurrency(item.statementAmount)}</span>
+                                                        <div className="space-y-0.5">
+                                                            <div className="font-medium text-foreground text-sm tabular-nums">
+                                                                {formatCurrency(item.statementAmount)}
                                                             </div>
                                                             {item.statementFileUrl ? (
                                                                 <a
                                                                     href={item.statementFileUrl}
                                                                     target="_blank"
                                                                     rel="noreferrer"
-                                                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
+                                                                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                                                                     title="Baixar demonstrativo anexado"
                                                                 >
-                                                                    <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
-                                                                    <span className="truncate max-w-[140px]">{item.statementFileName || 'Demonstrativo'}</span>
                                                                     <Download className="w-3 h-3 shrink-0" />
+                                                                    <span className="truncate max-w-[150px]">{item.statementFileName || 'Baixar arquivo'}</span>
                                                                 </a>
                                                             ) : (
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className="text-[11px] text-slate-400 italic">Sem arquivo anexado</span>
-                                                                    <Button
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        onClick={() => handleOpenStatementModal(item)}
-                                                                        className="h-6 px-1.5 text-[10px] border-dashed border-emerald-500 text-emerald-600 hover:bg-emerald-50"
-                                                                        title="Anexar arquivo do demonstrativo"
-                                                                    >
-                                                                        <Upload className="w-2.5 h-2.5 mr-1" />
-                                                                        Anexar
-                                                                    </Button>
-                                                                </div>
+                                                                <span className="text-xs text-muted-foreground">Sem anexo</span>
                                                             )}
                                                         </div>
                                                     ) : (
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-xs text-slate-400 italic">Não disponibilizado</span>
-                                                            <Button
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() => handleOpenStatementModal(item)}
-                                                                className="h-7 px-2 text-[11px] border-dashed border-emerald-500 text-emerald-600 hover:bg-emerald-50"
-                                                            >
-                                                                <Upload className="w-3 h-3 mr-1" />
-                                                                Anexar
-                                                            </Button>
-                                                        </div>
+                                                        <span className="text-xs text-muted-foreground">Não disponibilizado</span>
                                                     )}
                                                 </TableCell>
 
-                                                {/* Coluna 3: Nota Fiscal do Terapeuta */}
-                                                <TableCell className="py-3 px-5">
+                                                {/* Coluna 3: Nota Fiscal do Prestador */}
+                                                <TableCell className="py-3 px-4 whitespace-nowrap">
                                                     {item.invoiceFileUrl || item.invoiceNumber ? (
-                                                        <div className="space-y-1">
-                                                            <div className="flex items-center gap-1.5 font-semibold text-xs text-slate-800 dark:text-slate-100">
-                                                                <Receipt className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                                                                <span>NF nº {item.invoiceNumber || 'S/N'}</span>
-                                                                <span className="text-slate-400">({formatCurrency(item.invoiceAmount)})</span>
+                                                        <div className="space-y-0.5">
+                                                            <div className="text-xs font-medium text-foreground tabular-nums">
+                                                                NF {item.invoiceNumber || 'S/N'} · {formatCurrency(item.invoiceAmount)}
                                                             </div>
                                                             {item.invoiceFileUrl && (
                                                                 <a
                                                                     href={item.invoiceFileUrl}
                                                                     target="_blank"
                                                                     rel="noreferrer"
-                                                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 hover:underline"
-                                                                    title="Visualizar comprovante fiscal anexado pelo prestador"
+                                                                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                                                                    title="Visualizar comprovante fiscal"
                                                                 >
-                                                                    <FileText className="w-3.5 h-3.5 shrink-0" />
-                                                                    <span className="truncate max-w-[140px]">{item.invoiceFileName || 'Comprovante anexado'}</span>
                                                                     <Eye className="w-3 h-3 shrink-0" />
+                                                                    <span className="truncate max-w-[150px]">{item.invoiceFileName || 'Ver comprovante'}</span>
                                                                 </a>
                                                             )}
                                                         </div>
                                                     ) : (
-                                                        <span className="text-xs text-slate-400 italic">Aguardando terapeuta</span>
+                                                        <span className="text-xs text-muted-foreground">Aguardando envio</span>
                                                     )}
                                                 </TableCell>
 
-                                                {/* Coluna 4: Status do Repasse */}
-                                                <TableCell className="py-3 px-5 text-center">
-                                                    <div className="inline-flex flex-col items-center">
+                                                {/* Coluna 4: Situação (sempre em 1 linha limpa) */}
+                                                <TableCell className="py-3 px-4 whitespace-nowrap">
+                                                    <div className="inline-flex flex-col items-start">
                                                         <span className={cn(
-                                                            "inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border",
+                                                            'inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md border whitespace-nowrap',
                                                             statusCfg.bg,
                                                             statusCfg.color,
                                                             statusCfg.border
                                                         )}>
                                                             {item.status === 'PAID' && <Check className="w-3 h-3" />}
-                                                            {item.status === 'INVOICE_SENT' && <Clock className="w-3 h-3 animate-pulse" />}
                                                             {statusCfg.label}
                                                         </span>
                                                         {item.rejectionReason && (
-                                                            <p className="text-[10px] text-rose-600 dark:text-rose-400 mt-1 font-medium max-w-[160px] truncate" title={item.rejectionReason}>
+                                                            <p className="text-[11px] text-rose-600 mt-0.5 max-w-[160px] truncate" title={item.rejectionReason}>
                                                                 Motivo: {item.rejectionReason}
                                                             </p>
                                                         )}
                                                     </div>
                                                 </TableCell>
 
-                                                {/* Coluna 5: Ações */}
-                                                <TableCell className="py-3 px-5 text-right">
-                                                    <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                                                        {/* Botão de Produção Rápida */}
+                                                {/* Coluna 5: Ações — TODAS alinhadas em 1 linha horizontal limpa */}
+                                                <TableCell className="py-3 px-4 text-right whitespace-nowrap">
+                                                    <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
                                                         <Button
+                                                            type="button"
                                                             variant="outline"
                                                             size="sm"
                                                             onClick={() => handleQuickViewProduction(item)}
-                                                            className="h-8 px-2.5 text-xs font-medium border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-700 hover:border-emerald-300"
+                                                            className="h-8 px-2.5 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
                                                             title="Conferir produção e repasse detalhado do mês"
                                                         >
-                                                            <Calculator className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                                                            <Calculator className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
                                                             Produção
                                                         </Button>
 
-                                                        {/* Botão de Demonstrativo (Criar / Editar) */}
                                                         <Button
+                                                            type="button"
                                                             variant="outline"
                                                             size="sm"
                                                             onClick={() => handleOpenStatementModal(item)}
-                                                            className="h-8 px-2.5 text-xs font-medium border-slate-200 dark:border-slate-800"
+                                                            className="h-8 px-2.5 text-xs font-medium border-border bg-card text-foreground hover:bg-muted shadow-none whitespace-nowrap"
                                                             title="Anexar ou editar demonstrativo financeiro"
                                                         >
-                                                            <FileSpreadsheet className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                                                            <Upload className="w-3.5 h-3.5 mr-1 text-muted-foreground" />
                                                             {item.status === 'NO_STATEMENT' ? 'Anexar' : 'Editar'}
                                                         </Button>
 
-                                                        {/* Ações quando NF foi enviada */}
                                                         {item.status === 'INVOICE_SENT' && (
                                                             <>
                                                                 <Button
+                                                                    type="button"
                                                                     size="sm"
                                                                     onClick={() => handleApproveInvoice(item.docId, doctorName)}
-                                                                    className="h-8 px-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
-                                                                    title="Aprovar comprovante fiscal do prestador"
+                                                                    className="h-8 px-2.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap"
+                                                                    title="Aprovar comprovante fiscal"
                                                                 >
                                                                     <Check className="w-3.5 h-3.5 mr-1" />
                                                                     Aprovar
                                                                 </Button>
                                                                 <Button
+                                                                    type="button"
                                                                     variant="outline"
-                                                                    size="sm"
+                                                                    size="icon"
                                                                     onClick={() => {
                                                                         setSelectedDocForReject(item)
                                                                         setRejectModalOpen(true)
                                                                     }}
-                                                                    className="h-8 px-2 text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
+                                                                    className="h-8 w-8 text-muted-foreground hover:text-destructive border-border shadow-none"
                                                                     title="Solicitar correção de NF"
                                                                 >
                                                                     <X className="w-3.5 h-3.5" />
@@ -1062,29 +985,29 @@ export default function CentralNotasEDemonstrativosPage() {
                                                             </>
                                                         )}
 
-                                                        {/* Ação de Confirmar Pagamento (Baixa) */}
                                                         {item.status === 'INVOICE_APPROVED' && (
                                                             <Button
+                                                                type="button"
                                                                 size="sm"
                                                                 onClick={() => {
                                                                     setSelectedDocForPay(item)
                                                                     setPayModalOpen(true)
                                                                 }}
-                                                                className="h-8 px-2.5 text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white"
-                                                                title="Confirmar pagamento / dar baixa no repasse"
+                                                                className="h-8 px-2.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap"
+                                                                title="Confirmar pagamento do repasse"
                                                             >
                                                                 <CreditCard className="w-3.5 h-3.5 mr-1" />
-                                                                Dar Baixa
+                                                                Dar baixa
                                                             </Button>
                                                         )}
 
-                                                        {/* WhatsApp Lembrete Direto */}
                                                         <Button
+                                                            type="button"
                                                             variant="ghost"
                                                             size="icon"
                                                             onClick={() => handleSendWhatsApp(item)}
-                                                            className="h-8 w-8 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 rounded-md min-w-[36px]"
-                                                            title="Enviar mensagem ou lembrete via WhatsApp"
+                                                            className="h-8 w-8 text-muted-foreground hover:text-foreground rounded-md shrink-0"
+                                                            title="Enviar lembrete via WhatsApp"
                                                         >
                                                             <MessageCircle className="w-4 h-4" />
                                                         </Button>
@@ -1097,12 +1020,9 @@ export default function CentralNotasEDemonstrativosPage() {
                             </Table>
                         </div>
                     ) : (
-                        <div className="p-12 text-center">
-                            <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3">
-                                <Receipt className="w-6 h-6 text-slate-400" />
-                            </div>
-                            <h3 className="font-bold text-sm text-slate-800 dark:text-slate-200">Nenhum profissional encontrado</h3>
-                            <p className="text-xs text-slate-500 mt-1">Verifique os filtros selecionados ou selecione outra competência.</p>
+                        <div className="p-10 text-center">
+                            <p className="font-medium text-sm text-foreground">Nenhum profissional encontrado</p>
+                            <p className="text-xs text-muted-foreground mt-1">Verifique os filtros selecionados ou altere a competência.</p>
                         </div>
                     )}
                 </CardContent>
@@ -1427,29 +1347,29 @@ export default function CentralNotasEDemonstrativosPage() {
                             </div>
                         ) : (
                             <>
-                                {/* Cards de KPI do Mês */}
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                    <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800">
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Atendimentos</p>
-                                        <p className="text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">
+                                {/* Faixa Compacta de KPI do Mês */}
+                                <div className="rounded-lg border border-border bg-card grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-border overflow-hidden">
+                                    <div className="px-3.5 py-2.5">
+                                        <p className="text-[11px] font-medium text-muted-foreground">Atendimentos</p>
+                                        <p className="text-base font-semibold text-foreground tabular-nums mt-0.5">
                                             {productionData.summary.total_appointments}
                                         </p>
                                     </div>
-                                    <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800">
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pacientes Atendidos</p>
-                                        <p className="text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">
+                                    <div className="px-3.5 py-2.5">
+                                        <p className="text-[11px] font-medium text-muted-foreground">Pacientes Atendidos</p>
+                                        <p className="text-base font-semibold text-foreground tabular-nums mt-0.5">
                                             {productionData.summary.unique_patients_count}
                                         </p>
                                     </div>
-                                    <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800">
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Produção Bruta</p>
-                                        <p className="text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">
+                                    <div className="px-3.5 py-2.5">
+                                        <p className="text-[11px] font-medium text-muted-foreground">Produção Bruta</p>
+                                        <p className="text-base font-semibold text-foreground tabular-nums mt-0.5">
                                             {formatCurrency(productionData.summary.total_gross)}
                                         </p>
                                     </div>
-                                    <div className="p-3 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40">
-                                        <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Repasse Líquido</p>
-                                        <p className="text-lg font-black text-emerald-700 dark:text-emerald-300 mt-0.5">
+                                    <div className="px-3.5 py-2.5">
+                                        <p className="text-[11px] font-medium text-muted-foreground">Repasse Líquido</p>
+                                        <p className="text-base font-semibold text-primary tabular-nums mt-0.5">
                                             {formatCurrency(productionData.summary.total_net_repasse)}
                                         </p>
                                     </div>

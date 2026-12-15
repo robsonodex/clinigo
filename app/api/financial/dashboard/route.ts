@@ -14,45 +14,56 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        // Get clinic ID
+        // Get clinic ID & validate financial role
         const { data: profile } = await supabase
             .from('users')
-            .select('clinic_id')
+            .select('clinic_id, role')
             .eq('id', user.id)
             .single()
 
-        const clinicId = profile?.clinic_id
+        if (!profile || !['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(profile.role)) {
+            return NextResponse.json({ error: 'Acesso negado ao resumo financeiro' }, { status: 403 })
+        }
+
+        const clinicId = profile.role === 'SUPER_ADMIN'
+            ? (request.headers.get('x-clinic-id') || profile.clinic_id)
+            : profile.clinic_id
 
         if (!clinicId) {
             return NextResponse.json({ error: 'Clinic not found' }, { status: 404 })
         }
 
-        const today = new Date()
-        const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-        const todayStr = today.toISOString().split('T')[0]
-        const startOfMonthStr = startOfMonth.toISOString().split('T')[0]
+        // Datas em fuso horário de Brasília (America/Sao_Paulo)
+        const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+        const [yearStr, monthStr] = todayStr.split('-')
+        const startOfMonthStr = `${yearStr}-${monthStr}-01`
+        const lastDayOfMonth = new Date(Number(yearStr), Number(monthStr), 0).getDate()
+        const endOfMonthStr = `${yearStr}-${monthStr}-${String(lastDayOfMonth).padStart(2, '0')}`
 
-        // Revenue today from financial_entries
+        // Revenue today from financial_entries (somente pagos, da data de hoje, não cancelados)
         const { data: todayRevenue } = await supabase
             .from('financial_entries')
-            .select('amount')
+            .select('amount, amount_paid')
             .eq('clinic_id', clinicId)
             .eq('entry_type', 'INCOME')
-            .gte('due_date', todayStr)
+            .eq('status', 'PAID')
+            .eq('due_date', todayStr)
             .is('cancelled_at', null)
 
-        let revenueToday = todayRevenue?.reduce((sum, entry) => sum + Number(entry.amount), 0) || 0
+        let revenueToday = todayRevenue?.reduce((sum, entry: any) => sum + Number(entry.amount_paid ?? entry.amount ?? 0), 0) || 0
 
-        // Revenue this month from financial_entries
+        // Revenue this month from financial_entries (somente pagos dentro do mês corrente, não cancelados)
         const { data: monthRevenue } = await supabase
             .from('financial_entries')
-            .select('amount')
+            .select('amount, amount_paid')
             .eq('clinic_id', clinicId)
             .eq('entry_type', 'INCOME')
+            .eq('status', 'PAID')
             .gte('due_date', startOfMonthStr)
+            .lte('due_date', endOfMonthStr)
             .is('cancelled_at', null)
 
-        let revenueMonth = monthRevenue?.reduce((sum, entry) => sum + Number(entry.amount), 0) || 0
+        let revenueMonth = monthRevenue?.reduce((sum, entry: any) => sum + Number(entry.amount_paid ?? entry.amount ?? 0), 0) || 0
 
         // FALLBACK: If no financial_entries this month, calculate from reimbursement rules
         if (revenueMonth === 0) {
@@ -103,18 +114,20 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .eq('status', 'COMPLETED')
             .is('payment_status', null)
 
-        // Revenue by payment method (this month)
+        // Revenue by payment method (this month — somente pagos e dentro do mês)
         const { data: byMethod } = await supabase
             .from('financial_entries')
-            .select('payment_method, amount')
+            .select('payment_method, amount, amount_paid')
             .eq('clinic_id', clinicId)
             .eq('entry_type', 'INCOME')
+            .eq('status', 'PAID')
             .gte('due_date', startOfMonthStr)
+            .lte('due_date', endOfMonthStr)
             .is('cancelled_at', null)
 
-        const revenueByMethod = byMethod?.reduce((acc, entry) => {
+        const revenueByMethod = byMethod?.reduce((acc, entry: any) => {
             const method = entry.payment_method || 'other'
-            acc[method] = (acc[method] || 0) + Number(entry.amount)
+            acc[method] = (acc[method] || 0) + Number(entry.amount_paid ?? entry.amount ?? 0)
             return acc
         }, {} as Record<string, number>)
 

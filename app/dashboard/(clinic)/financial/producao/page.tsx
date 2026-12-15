@@ -350,277 +350,229 @@ export default function ProducaoProfissionalPage() {
     };
 
     return (
-        <div className="space-y-6 p-4 sm:p-6 max-w-[1600px] mx-auto">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-border">
+        <div className="space-y-5 px-1 sm:px-4 py-2 max-w-[1600px] mx-auto">
+            {/* Cabeçalho Editorial Padronizado */}
+            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 pb-4 border-b border-border">
                 <div>
-                    <h1 className="text-2xl font-bold flex items-center gap-2 text-foreground tracking-tight">
-                        <TrendingUp className="w-6 h-6 text-primary" />
+                    <h1 className="text-xl font-semibold text-foreground tracking-tight whitespace-nowrap">
                         Produção e Repasses por {profLabel.singular}
                     </h1>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Consolidado de atendimentos, faturamento bruto e valores a receber por profissional no período.
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                        Consolidado de atendimentos, faturamento bruto e valores a receber no período
                     </p>
                 </div>
-                
-                {/* Ações e Exportações */}
-                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-start md:justify-end">
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => refetch()} 
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => refetch()}
                         disabled={isFetching}
-                        className="h-9 min-h-[44px] sm:min-h-[36px]"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none"
                     >
-                        <RefreshCcw className={`w-4 h-4 mr-1.5 ${isFetching ? 'animate-spin' : ''}`} />
+                        <RefreshCcw className={`w-3.5 h-3.5 mr-1.5 text-muted-foreground ${isFetching ? 'animate-spin' : ''}`} />
                         Atualizar
                     </Button>
-                    <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={handleExportCSV} 
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleExportCSV}
                         disabled={isExporting || data.length === 0}
-                        className="h-9 min-h-[44px] sm:min-h-[36px]"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium border-border bg-card shadow-none"
                     >
-                        <FileText className="w-4 h-4 mr-1.5" />
-                        Exportar CSV
+                        <FileText className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+                        CSV
                     </Button>
-                    <Button 
-                        variant="default" 
-                        size="sm" 
-                        onClick={handleExportExcel} 
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleExportExcel}
                         disabled={isExporting || data.length === 0}
-                        className="h-9 min-h-[44px] sm:min-h-[36px] bg-primary hover:bg-primary/90 text-white"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-3.5 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none"
                     >
-                        <FileSpreadsheet className="w-4 h-4 mr-1.5" />
+                        <FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />
                         {isExporting ? 'Exportando...' : 'Exportar Excel'}
                     </Button>
                 </div>
             </div>
 
-            {/* Painel de Filtros e Atalhos de Período */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <CardTitle className="text-base font-semibold flex items-center gap-2">
-                            <Filter className="w-4 h-4 text-muted-foreground" />
-                            Filtros de Período e Profissional
-                        </CardTitle>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs text-muted-foreground mr-1">Atalhos:</span>
-                            <Button 
-                                type="button" 
-                                variant="secondary" 
-                                size="sm" 
-                                onClick={handleSetThisWeek}
-                                className="text-xs h-7 px-2.5 min-h-[44px] sm:min-h-[28px]"
-                            >
-                                Esta Semana
-                            </Button>
-                            <Button 
-                                type="button" 
-                                variant="secondary" 
-                                size="sm" 
-                                onClick={handleSetThisMonth}
-                                className="text-xs h-7 px-2.5 min-h-[44px] sm:min-h-[28px]"
-                            >
-                                Este Mês
-                            </Button>
-                            <Button 
-                                type="button" 
-                                variant="secondary" 
-                                size="sm" 
-                                onClick={handleSetLastMonth}
-                                className="text-xs h-7 px-2.5 min-h-[44px] sm:min-h-[28px]"
-                            >
-                                Mês Anterior
-                            </Button>
-                        </div>
+            {/* Barra Compacta de Filtros (em 1 linha enxuta, sem card gigante) */}
+            <div className="rounded-xl border border-border bg-card p-3.5 space-y-3">
+                <div className="flex flex-wrap items-end gap-3">
+                    <div className="space-y-1 w-[150px]">
+                        <label className="text-[11px] font-medium text-muted-foreground">Data inicial</label>
+                        <Input
+                            type="date"
+                            value={periodStart}
+                            onChange={(e) => setPeriodStart(e.target.value)}
+                            className="h-9 text-xs tabular-nums"
+                        />
                     </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">Data Inicial</label>
-                            <Input 
-                                type="date" 
-                                value={periodStart} 
-                                onChange={(e) => setPeriodStart(e.target.value)} 
-                                className="h-10 text-sm"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">Data Final</label>
-                            <Input 
-                                type="date" 
-                                value={periodEnd} 
-                                onChange={(e) => setPeriodEnd(e.target.value)} 
-                                className="h-10 text-sm"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-muted-foreground">{profLabel.singular}</label>
-                            <Select value={doctorId} onValueChange={setDoctorId}>
-                                <SelectTrigger className="h-10 text-sm">
-                                    <SelectValue placeholder={`Filtrar ${profLabel.singular.toLowerCase()}`} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Todos os profissionais</SelectItem>
-                                    {doctors?.map((d: any) => (
-                                        <SelectItem key={d.id} value={d.id}>
-                                            {d.user?.full_name || d.name}{d.specialty ? ` (${d.specialty})` : ''}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Button 
-                                className="w-full h-10 min-h-[44px] sm:min-h-[40px]" 
-                                onClick={handleFilter}
-                            >
-                                {isFetching
-                                    ? <RefreshCcw className="w-4 h-4 mr-2 animate-spin" />
-                                    : <Calendar className="w-4 h-4 mr-2" />}
-                                {isFetching ? 'Carregando...' : 'Filtrar Período'}
-                            </Button>
-                        </div>
+                    <div className="space-y-1 w-[150px]">
+                        <label className="text-[11px] font-medium text-muted-foreground">Data final</label>
+                        <Input
+                            type="date"
+                            value={periodEnd}
+                            onChange={(e) => setPeriodEnd(e.target.value)}
+                            className="h-9 text-xs tabular-nums"
+                        />
                     </div>
-                </CardContent>
-            </Card>
+                    <div className="space-y-1 flex-1 min-w-[200px] max-w-[320px]">
+                        <label className="text-[11px] font-medium text-muted-foreground">{profLabel.singular}</label>
+                        <Select value={doctorId} onValueChange={setDoctorId}>
+                            <SelectTrigger className="h-9 text-xs">
+                                <SelectValue placeholder={`Filtrar ${profLabel.singular.toLowerCase()}`} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">Todos os profissionais</SelectItem>
+                                {doctors?.map((d: any) => (
+                                    <SelectItem key={d.id} value={d.id}>
+                                        {d.user?.full_name || d.name}{d.specialty ? ` (${d.specialty})` : ''}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button
+                        type="button"
+                        size="sm"
+                        className="h-9 min-h-[44px] sm:min-h-[36px] px-4 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground shadow-none whitespace-nowrap"
+                        onClick={handleFilter}
+                    >
+                        {isFetching
+                            ? <RefreshCcw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                            : <Calendar className="w-3.5 h-3.5 mr-1.5" />}
+                        {isFetching ? 'Carregando...' : 'Aplicar'}
+                    </Button>
 
-            {/* Sumário de Indicadores (KPIs) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card>
-                    <CardContent className="pt-5 flex items-center gap-4">
-                        <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-lg shrink-0">
-                            <Users className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Atendimentos</p>
-                            <h3 className="text-2xl font-bold text-foreground mt-0.5">{summary.total_atendimentos}</h3>
-                        </div>
-                    </CardContent>
-                </Card>
+                    <div className="flex flex-wrap items-center gap-1.5 lg:ml-auto">
+                        <Button type="button" variant="outline" size="sm" onClick={handleSetThisWeek} className="h-8 px-2.5 text-xs font-normal border-border bg-card shadow-none">
+                            Esta semana
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" onClick={handleSetThisMonth} className="h-8 px-2.5 text-xs font-normal border-border bg-card shadow-none">
+                            Este mês
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" onClick={handleSetLastMonth} className="h-8 px-2.5 text-xs font-normal border-border bg-card shadow-none">
+                            Mês anterior
+                        </Button>
+                    </div>
+                </div>
+            </div>
 
-                <Card>
-                    <CardContent className="pt-5 flex items-center gap-4">
-                        <div className="p-3 bg-slate-100 dark:bg-slate-800/60 rounded-lg shrink-0">
-                            <DollarSign className="w-6 h-6 text-slate-700 dark:text-slate-300" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Receita Bruta</p>
-                            <h3 className="text-2xl font-bold text-foreground mt-0.5">
-                                {formatCurrency(summary.receita_total)}
-                            </h3>
-                        </div>
-                    </CardContent>
-                </Card>
+            {/* Faixa Compacta de Indicadores — sem blocos gigantes nem ícones pastel coloridos */}
+            <div className="rounded-xl border border-border bg-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Atendimentos</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-16 mt-1" />
+                    ) : (
+                        <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{summary.total_atendimentos}</p>
+                    )}
+                </div>
 
-                <Card className="border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/30 dark:bg-emerald-950/10">
-                    <CardContent className="pt-5 flex items-center gap-4">
-                        <div className="p-3 bg-emerald-100 dark:bg-emerald-900/50 rounded-lg shrink-0">
-                            <Wallet className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Total a Repassar</p>
-                            <h3 className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-                                {formatCurrency(summary.total_repasse || 0)}
-                            </h3>
-                        </div>
-                    </CardContent>
-                </Card>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Receita bruta</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-28 mt-1" />
+                    ) : (
+                        <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{formatCurrency(summary.receita_total)}</p>
+                    )}
+                </div>
 
-                <Card>
-                    <CardContent className="pt-5 flex items-center gap-4">
-                        <div className="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-lg shrink-0">
-                            <Activity className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Ticket Médio Geral</p>
-                            <h3 className="text-2xl font-bold text-foreground mt-0.5">
-                                {formatCurrency(summary.ticket_medio_geral)}
-                            </h3>
-                        </div>
-                    </CardContent>
-                </Card>
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Total a repassar</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-28 mt-1" />
+                    ) : (
+                        <p className="text-lg font-semibold text-primary tabular-nums mt-0.5">{formatCurrency(summary.total_repasse || 0)}</p>
+                    )}
+                </div>
+
+                <div className="px-4 py-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">Ticket médio geral</p>
+                    {isLoading ? (
+                        <Skeleton className="h-6 w-24 mt-1" />
+                    ) : (
+                        <p className="text-lg font-semibold text-foreground tabular-nums mt-0.5">{formatCurrency(summary.ticket_medio_geral)}</p>
+                    )}
+                </div>
             </div>
 
             {/* Tabela de Produção e Repasses Detalhada */}
-            <Card>
-                <CardHeader className="pb-3">
+            <Card className="rounded-xl border border-border shadow-none overflow-hidden">
+                <CardHeader className="py-3.5 px-5 border-b border-border bg-muted/20">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                            <CardTitle className="text-base font-semibold">Tabela de Produção e Repasses</CardTitle>
-                            <CardDescription className="text-xs">
-                                Comparativo individual de produção, faltas e repasse calculado no período selecionado.
+                            <CardTitle className="text-sm font-semibold">Tabela de Produção e Repasses</CardTitle>
+                            <CardDescription className="text-xs mt-0.5">
+                                Comparativo individual de produção, faltas e repasse calculado no período selecionado
                             </CardDescription>
                         </div>
                         {data.length > 0 && (
-                            <Badge variant="secondary" className="w-fit text-xs">
-                                {data.length} {data.length === 1 ? 'profissional listado' : 'profissionais listados'}
-                            </Badge>
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                                {data.length} {data.length === 1 ? 'profissional' : 'profissionais'}
+                            </span>
                         )}
                     </div>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-0">
                     {isLoading || (isFetching && !prodRes) ? (
-                        <div className="space-y-3">
-                            {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-12 w-full" />)}
+                        <div className="p-5 space-y-2.5">
+                            {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-11 w-full rounded-lg" />)}
                         </div>
                     ) : isError ? (
-                        <div className="flex flex-col items-center gap-3 py-12 text-center">
+                        <div className="flex flex-col items-center gap-3 py-12 text-center px-4">
                             <AlertTriangle className="w-6 h-6 text-amber-600" />
                             <p className="text-sm text-foreground font-medium">Não foi possível carregar a produção do período.</p>
                             <p className="text-xs text-muted-foreground">{(error as Error)?.message}</p>
-                            <Button variant="outline" size="sm" onClick={handleFilter}>
-                                <RefreshCcw className="w-4 h-4 mr-1.5" />
+                            <Button variant="outline" size="sm" onClick={handleFilter} className="h-9 text-xs">
+                                <RefreshCcw className="w-3.5 h-3.5 mr-1.5" />
                                 Tentar novamente
                             </Button>
                         </div>
                     ) : data.length === 0 ? (
-                        <div className="text-center py-12 text-muted-foreground">
+                        <div className="text-center py-12 text-xs text-muted-foreground">
                             Nenhum atendimento ou produção encontrada para o período selecionado.
                         </div>
                     ) : (
-                        <div className="overflow-x-auto rounded-md border border-border">
+                        <div className="overflow-x-auto">
                             <Table>
-                                <TableHeader className="bg-muted/40">
+                                <TableHeader className="bg-muted/30">
                                     <TableRow>
-                                        <TableHead className="font-semibold">{profLabel.singular}</TableHead>
-                                        <TableHead className="text-center font-semibold">Atendimentos</TableHead>
-                                        <TableHead className="text-center font-semibold">Faltas</TableHead>
-                                        <TableHead className="text-center font-semibold">Taxa No-show</TableHead>
-                                        <TableHead className="text-right font-semibold">Receita Bruta</TableHead>
-                                        <TableHead className="text-right font-semibold">Ticket Médio</TableHead>
-                                        <TableHead className="text-right font-bold text-emerald-700 dark:text-emerald-400">
-                                            Repasse a Receber
-                                        </TableHead>
+                                        <TableHead>{profLabel.singular}</TableHead>
+                                        <TableHead className="text-center">Atendimentos</TableHead>
+                                        <TableHead className="text-center">Faltas</TableHead>
+                                        <TableHead className="text-center">Taxa No-show</TableHead>
+                                        <TableHead className="text-right">Receita Bruta</TableHead>
+                                        <TableHead className="text-right">Ticket Médio</TableHead>
+                                        <TableHead className="text-right">Repasse a Receber</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {data.map((row: any) => (
-                                        <TableRow key={row.doctor_id} className="hover:bg-muted/30">
+                                        <TableRow key={row.doctor_id} className="hover:bg-muted/25">
                                             <TableCell>
                                                 <div className="font-medium text-foreground">{row.doctor_name}</div>
                                                 <div className="text-xs text-muted-foreground">{row.specialty}</div>
                                             </TableCell>
-                                            <TableCell className="text-center font-medium">{row.total_atendimentos}</TableCell>
-                                            <TableCell className="text-center text-rose-600 dark:text-rose-400 font-medium">
+                                            <TableCell className="text-center tabular-nums">{row.total_atendimentos}</TableCell>
+                                            <TableCell className="text-center text-muted-foreground tabular-nums">
                                                 {row.total_faltas}
                                             </TableCell>
-                                            <TableCell className="text-center">
-                                                <Badge variant={row.taxa_noshow > 15 ? 'destructive' : 'secondary'} className="text-xs">
+                                            <TableCell className="text-center tabular-nums">
+                                                <Badge variant="outline" className={`text-xs font-medium ${row.taxa_noshow > 15 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-muted/40 text-muted-foreground border-border'}`}>
                                                     {row.taxa_noshow.toFixed(1)}%
                                                 </Badge>
                                             </TableCell>
-                                            <TableCell className="text-right font-medium">
+                                            <TableCell className="text-right tabular-nums text-foreground">
                                                 {formatCurrency(row.receita_total)}
                                             </TableCell>
-                                            <TableCell className="text-right text-muted-foreground">
+                                            <TableCell className="text-right text-muted-foreground tabular-nums">
                                                 {formatCurrency(row.ticket_medio)}
                                             </TableCell>
-                                            <TableCell className="text-right font-bold text-emerald-700 dark:text-emerald-400">
+                                            <TableCell className="text-right font-semibold text-primary tabular-nums">
                                                 {formatCurrency(row.repasse_calculado)}
                                             </TableCell>
                                         </TableRow>

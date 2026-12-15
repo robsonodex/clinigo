@@ -174,8 +174,12 @@ export function validateWebhookSignature(
     const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET
 
     if (!secret) {
-        console.warn('MERCADOPAGO_WEBHOOK_SECRET not configured')
-        return true // Skip validation if not configured (development)
+        if (process.env.NODE_ENV === 'production') {
+            console.error('MERCADOPAGO_WEBHOOK_SECRET not configured in production — rejecting webhook')
+            return false
+        }
+        console.warn('MERCADOPAGO_WEBHOOK_SECRET not configured (non-production)')
+        return true
     }
 
     // Parse x-signature header
@@ -204,11 +208,13 @@ export function validateWebhookSignature(
     hmac.update(manifest)
     const expectedSignature = hmac.digest('hex')
 
-    // Compare signatures
-    return crypto.timingSafeEqual(
-        Buffer.from(v1),
-        Buffer.from(expectedSignature)
-    )
+    // Compare signatures (verificar tamanho antes de timingSafeEqual para evitar RangeError)
+    const sigBuf = Buffer.from(v1)
+    const expBuf = Buffer.from(expectedSignature)
+    if (sigBuf.length !== expBuf.length) {
+        return false
+    }
+    return crypto.timingSafeEqual(sigBuf, expBuf)
 }
 
 /**

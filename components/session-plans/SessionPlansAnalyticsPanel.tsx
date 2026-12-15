@@ -565,3 +565,4 @@ export function SessionPlansAnalyticsPanel({
         </Card>
     )
 }
+

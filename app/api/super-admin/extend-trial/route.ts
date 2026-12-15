@@ -5,14 +5,25 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  * Sends notification emails to all registered clinic users
  */
 import { type NextRequest, NextResponse } from 'next/server'
-import { createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ForbiddenError, BadRequestError, NotFoundError } from '@/lib/utils/errors'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { handleApiError, ForbiddenError, BadRequestError, NotFoundError, UnauthorizedError } from '@/lib/utils/errors'
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
-        const userRole = request.headers.get('x-user-role')
+        const sessionClient = await createClient()
+        const { data: { user: authUser }, error: sessionError } = await sessionClient.auth.getUser()
+        if (sessionError || !authUser) {
+            throw new UnauthorizedError('Autenticação obrigatória')
+        }
 
-        if (userRole !== 'SUPER_ADMIN') {
+        const supabase = createServiceRoleClient()
+        const { data: callerProfile } = await supabase
+            .from('users')
+            .select('role')
+            .eq('id', authUser.id)
+            .single()
+
+        if ((callerProfile as any)?.role !== 'SUPER_ADMIN') {
             throw new ForbiddenError('Apenas super administradores podem estender períodos de teste')
         }
 
@@ -22,8 +33,6 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         if (!clinicId) {
             throw new BadRequestError('Informe o clinicId')
         }
-
-        const supabase = createServiceRoleClient()
 
         // Verify if clinic exists and get email
         const { data: clinic, error: fetchError } = await supabase

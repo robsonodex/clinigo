@@ -875,7 +875,7 @@ export function CommercialContractsWorkspace() {
                                     type="text"
                                     value={formData.clientName}
                                     onChange={(e) => updateFormField('clientName', e.target.value)}
-                                    placeholder="Ex.: WorldSensory Terapias Multidisciplinares"
+                                    placeholder="Ex.: Clínica Modelo de Terapias Multidisciplinares"
                                     className="w-full min-h-[40px] px-3 py-2 text-base sm:text-sm border border-[#D8DFDC] rounded-md bg-white focus:outline-none focus:border-[#155E4B]"
                                 />
                             </div>

@@ -180,52 +180,75 @@ export function FamilyPortalPublicView({ token, initialData }: FamilyPortalPubli
 
     return (
         <div className="min-h-screen bg-[#FAFAF8] text-[#0F1F1B] pb-16">
-            {/* Cabeçalho White-Label com a marca da própria clínica */}
-            <header className="bg-[#155E4B] text-white print:bg-white print:text-[#0F1F1B] print:border-b print:border-[#E6E8E5]">
-                <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+            {/* Cabeçalho Co-Branded: Logo da Clínica + Logo Oficial CliniGo (tela e impressão) */}
+            <header className="bg-[#155E4B] text-white print:bg-white print:text-[#0F1F1B] print:border-b-2 print:border-[#155E4B]">
+                <div className="max-w-2xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+                    {/* Faixa superior de marcas: Clínica à esquerda, CliniGo + Imprimir à direita */}
                     <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3 min-w-0">
                             {initialData.clinicLogoUrl ? (
                                 <img
                                     src={initialData.clinicLogoUrl}
                                     alt={initialData.clinicName}
-                                    className="h-11 w-auto max-w-[140px] object-contain rounded bg-white/95 px-2 py-1"
+                                    className="h-11 w-auto max-w-[150px] object-contain rounded-md bg-white px-2.5 py-1.5 shadow-2xs print:border print:border-[#E6E8E5] print:shadow-none"
                                 />
                             ) : (
-                                <div className="w-11 h-11 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center font-semibold text-lg shrink-0">
+                                <div className="w-11 h-11 rounded-md bg-white/15 border border-white/25 print:bg-[#E6F2EE] print:border-[#C4E1D7] print:text-[#155E4B] flex items-center justify-center font-semibold text-base shrink-0">
                                     {initialData.clinicName.slice(0, 1).toUpperCase()}
                                 </div>
                             )}
                             <div className="min-w-0">
-                                <p className="text-[11px] uppercase tracking-[0.14em] text-white/80 font-medium print:text-[#155E4B]">
+                                <p className="text-[11px] uppercase tracking-[0.12em] text-white/80 font-medium print:text-[#155E4B]">
                                     {isSchoolDoctor
                                         ? 'Relatório Temporário · Escola / Equipe Médica'
                                         : 'Boletim da Família'}
                                 </p>
-                                <h1 className="text-lg sm:text-xl font-semibold truncate">
+                                <h1 className="text-base sm:text-lg font-semibold truncate leading-tight mt-0.5">
                                     {initialData.clinicName}
                                 </h1>
                             </div>
                         </div>
 
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => window.print()}
-                            className="print:hidden bg-white/10 hover:bg-white/20 text-white border-white/25 h-9 px-3 text-xs gap-1.5 shrink-0"
-                        >
-                            <Printer className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Imprimir</span>
-                        </Button>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                            {/* Logo oficial CliniGo — versão branca em tela, preta na impressão */}
+                            <a
+                                href="https://clinigo.app"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="CliniGo"
+                                className="inline-flex items-center px-2.5 py-1.5 rounded-md bg-white/10 border border-white/15 hover:bg-white/15 transition-colors print:bg-transparent print:border-0 print:px-0"
+                            >
+                                <img
+                                    src="/logo_white.svg"
+                                    alt="CliniGo"
+                                    className="h-5 sm:h-6 w-auto object-contain print:hidden"
+                                />
+                                <img
+                                    src="/logo_black.svg"
+                                    alt="CliniGo"
+                                    className="hidden print:block h-6 w-auto object-contain"
+                                />
+                            </a>
+
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => window.print()}
+                                className="print:hidden bg-white/10 hover:bg-white/20 text-white border-white/25 h-9 px-3 text-xs font-medium gap-1.5 shrink-0"
+                            >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">Imprimir</span>
+                            </Button>
+                        </div>
                     </div>
 
-                    <div className="mt-5 pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-white/90 print:text-[#4B5B56] print:border-[#E6E8E5]">
+                    <div className="mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-white/90 print:text-[#4B5B56] print:border-[#E6E8E5]">
                         <span>
-                            Paciente: <strong className="text-white print:text-[#0F1F1B]">{initialData.patientFirstName}</strong>
+                            Paciente: <strong className="text-white print:text-[#0F1F1B] font-semibold">{initialData.patientFirstName}</strong>
                             {initialData.recipientName ? ` · Para: ${initialData.recipientName}` : ''}
                         </span>
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
                             <Calendar className="w-3.5 h-3.5" />
                             Emitido em {formatDate(initialData.createdAt)}
                         </span>
@@ -340,7 +363,7 @@ export function FamilyPortalPublicView({ token, initialData }: FamilyPortalPubli
                                     <div key={idx} className="space-y-1.5">
                                         <div className="flex items-center justify-between gap-3 text-xs sm:text-sm">
                                             <span className="font-medium text-[#0F1F1B]">{goal.label}</span>
-                                            <span className="font-mono font-semibold text-[#155E4B] shrink-0">
+                                            <span className="tabular-nums font-semibold text-[#155E4B] shrink-0">
                                                 {goal.pct}%
                                             </span>
                                         </div>
@@ -431,7 +454,7 @@ export function FamilyPortalPublicView({ token, initialData }: FamilyPortalPubli
                                                         : 'bg-[#FAFAF8] text-[#0F1F1B] border-[#E6E8E5] hover:border-[#155E4B]/50'
                                                 }`}
                                             >
-                                                <span className="font-mono text-sm font-bold">{opt.value}</span>
+                                                <span className="tabular-nums text-sm font-semibold">{opt.value}</span>
                                                 <span className="text-[10px] leading-tight line-clamp-2">
                                                     {opt.label}
                                                 </span>

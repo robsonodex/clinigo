@@ -115,8 +115,9 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             effectiveRole === 'RECEPTIONIST' ||
             effectiveIsCoordinator
 
+        // SEGURANÇA: DOCTOR não-coordenador sempre enxerga exclusivamente seus próprios pacientes, ignorando doctor_id externo
         let effectiveDoctorId = doctorIdFilter
-        if (!effectiveDoctorId && effectiveRole === 'DOCTOR' && !effectiveIsCoordinator) {
+        if (effectiveRole === 'DOCTOR' && !effectiveIsCoordinator) {
             let docQuery = adminSupabase
                 .from('doctors')
                 .select('id')

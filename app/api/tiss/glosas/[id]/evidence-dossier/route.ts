@@ -72,11 +72,11 @@ export async function GET(
             db.from('clinics').select('name, cnpj, phone, address').eq('id', clinicId).maybeSingle(),
             guide.batch_id
                 ? db
-                      .from('tiss_batches')
-                      .select('batch_number, insurance_company_name, protocol_number, submission_date')
-                      .eq('id', guide.batch_id)
-                      .eq('clinic_id', clinicId)
-                      .maybeSingle()
+                    .from('tiss_batches')
+                    .select('batch_number, insurance_company_name, protocol_number, submission_date')
+                    .eq('id', guide.batch_id)
+                    .eq('clinic_id', clinicId)
+                    .maybeSingle()
                 : Promise.resolve({ data: null }),
             db
                 .from('tiss_glosas')
@@ -88,37 +88,37 @@ export async function GET(
                 .is('deleted_at', null),
             guide.appointment_id
                 ? db
-                      .from('appointments')
-                      .select('id, appointment_date, appointment_time, status, checked_in_at, completed_at')
-                      .eq('id', guide.appointment_id)
-                      .eq('clinic_id', clinicId)
-                      .maybeSingle()
+                    .from('appointments')
+                    .select('id, appointment_date, appointment_time, status, checked_in_at, completed_at')
+                    .eq('id', guide.appointment_id)
+                    .eq('clinic_id', clinicId)
+                    .maybeSingle()
                 : Promise.resolve({ data: null }),
             guide.appointment_id
                 ? db
-                      .from('medical_records')
-                      .select('id, chief_complaint, signed_at, signature_hash, created_at')
-                      .eq('appointment_id', guide.appointment_id)
-                      .eq('clinic_id', clinicId)
-                      .order('created_at', { ascending: false })
-                      .limit(1)
+                    .from('medical_records')
+                    .select('id, chief_complaint, signed_at, signature_hash, created_at')
+                    .eq('appointment_id', guide.appointment_id)
+                    .eq('clinic_id', clinicId)
+                    .order('created_at', { ascending: false })
+                    .limit(1)
                 : guide.patient_id && guide.execution_date
-                ? db
-                      .from('medical_records')
-                      .select('id, chief_complaint, signed_at, signature_hash, created_at')
-                      .eq('patient_id', guide.patient_id)
-                      .eq('clinic_id', clinicId)
-                      .order('created_at', { ascending: false })
-                      .limit(1)
-                : Promise.resolve({ data: [] }),
+                    ? db
+                        .from('medical_records')
+                        .select('id, chief_complaint, signed_at, signature_hash, created_at')
+                        .eq('patient_id', guide.patient_id)
+                        .eq('clinic_id', clinicId)
+                        .order('created_at', { ascending: false })
+                        .limit(1)
+                    : Promise.resolve({ data: [] }),
             guide.patient_id
                 ? db
-                      .from('patient_face_biometrics')
-                      .select('id, detection_score, consent_given, consent_date, created_at')
-                      .eq('patient_id', guide.patient_id)
-                      .eq('clinic_id', clinicId)
-                      .order('created_at', { ascending: false })
-                      .limit(1)
+                    .from('patient_face_biometrics')
+                    .select('id, detection_score, consent_given, consent_date, created_at')
+                    .eq('patient_id', guide.patient_id)
+                    .eq('clinic_id', clinicId)
+                    .order('created_at', { ascending: false })
+                    .limit(1)
                 : Promise.resolve({ data: [] }),
         ])
 
@@ -161,41 +161,41 @@ export async function GET(
                     strengthScore: Math.min(100, proofScore),
                     attendance: appointment
                         ? {
-                              status: appointment.status,
-                              date: appointment.appointment_date,
-                              time: appointment.appointment_time,
-                              checkedInAt: appointment.checked_in_at || null,
-                              completedAt: appointment.completed_at || null,
-                          }
+                            status: appointment.status,
+                            date: appointment.appointment_date,
+                            time: appointment.appointment_time,
+                            checkedInAt: appointment.checked_in_at || null,
+                            completedAt: appointment.completed_at || null,
+                        }
                         : null,
                     evolution: evolution
                         ? {
-                              signed: Boolean(evolution.signed_at),
-                              signedAt: evolution.signed_at || null,
-                              signerName: null,
-                              signatureHash: evolution.signature_hash || null,
-                              summary: evolution.chief_complaint
-                                  ? String(evolution.chief_complaint).slice(0, 240)
-                                  : 'Atendimento registrado em prontuário eletrônico.',
-                          }
+                            signed: Boolean(evolution.signed_at),
+                            signedAt: evolution.signed_at || null,
+                            signerName: null,
+                            signatureHash: evolution.signature_hash || null,
+                            summary: evolution.chief_complaint
+                                ? String(evolution.chief_complaint).slice(0, 240)
+                                : 'Atendimento registrado em prontuário eletrônico.',
+                        }
                         : null,
                     biometrics: biometric
                         ? {
-                              active: true,
-                              consentGiven: Boolean(biometric.consent_given),
-                              consentDate: biometric.consent_date || biometric.created_at,
-                              detectionScore: biometric.detection_score || null,
-                              proofId: guide.biometric_proof_id || biometric.id,
-                          }
+                            active: true,
+                            consentGiven: Boolean(biometric.consent_given),
+                            consentDate: biometric.consent_date || biometric.created_at,
+                            detectionScore: biometric.detection_score || null,
+                            proofId: guide.biometric_proof_id || biometric.id,
+                        }
                         : guide.biometric_proof_id
-                        ? {
-                              active: true,
-                              consentGiven: true,
-                              consentDate: null,
-                              detectionScore: null,
-                              proofId: guide.biometric_proof_id,
-                          }
-                        : null,
+                            ? {
+                                active: true,
+                                consentGiven: true,
+                                consentDate: null,
+                                detectionScore: null,
+                                proofId: guide.biometric_proof_id,
+                            }
+                            : null,
                 },
             },
         })

@@ -35,13 +35,22 @@ export const POST = withAxiom(async (request: AxiomRequest, context: { params: P
     }
 
     const now = new Date().toISOString();
-    const { data: updated, error: updateError } = await (adminDb as any)
+    let updateQuery = (adminDb as any)
       .from('appointments')
       .update({
         manual_checkin_unlocked_at: now,
         manual_checkin_unlocked_by: user.id,
       })
-      .eq('id', appointmentId)
+      .eq('id', appointmentId);
+
+    if (currentUser?.role !== 'SUPER_ADMIN') {
+      if (!currentUser?.clinic_id) {
+        return NextResponse.json({ success: false, error: 'Clínica não identificada' }, { status: 403 });
+      }
+      updateQuery = updateQuery.eq('clinic_id', currentUser.clinic_id);
+    }
+
+    const { data: updated, error: updateError } = await updateQuery
       .select('id, manual_checkin_unlocked_at, manual_checkin_unlocked_by')
       .single();
 
@@ -77,7 +86,7 @@ export const DELETE = withAxiom(async (request: AxiomRequest, context: { params:
 
     const { data: currentUser } = await (adminDb as any)
       .from('users')
-      .select('id, role, is_coordinator')
+      .select('id, role, clinic_id, is_coordinator')
       .eq('id', user.id)
       .single();
 
@@ -86,13 +95,22 @@ export const DELETE = withAxiom(async (request: AxiomRequest, context: { params:
       return NextResponse.json({ success: false, error: 'Apenas a administração ou coordenação da clínica pode alterar o bloqueio manual.' }, { status: 403 });
     }
 
-    const { data: updated, error: updateError } = await (adminDb as any)
+    let deleteUpdateQuery = (adminDb as any)
       .from('appointments')
       .update({
         manual_checkin_unlocked_at: null,
         manual_checkin_unlocked_by: null,
       })
-      .eq('id', appointmentId)
+      .eq('id', appointmentId);
+
+    if (currentUser?.role !== 'SUPER_ADMIN') {
+      if (!currentUser?.clinic_id) {
+        return NextResponse.json({ success: false, error: 'Clínica não identificada' }, { status: 403 });
+      }
+      deleteUpdateQuery = deleteUpdateQuery.eq('clinic_id', currentUser.clinic_id);
+    }
+
+    const { data: updated, error: updateError } = await deleteUpdateQuery
       .select('id, manual_checkin_unlocked_at')
       .single();
 

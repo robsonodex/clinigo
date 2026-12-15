@@ -49,7 +49,16 @@ function getCategoryLabel(entry: any): string {
 
 function matchesAny(text: string, keywords: string[]): boolean {
     const low = text.toLowerCase()
-    return keywords.some((k) => low.includes(k))
+    return keywords.some((k) => {
+        // Palavras curtas (ex.: iss, das, pis, iof) exigem fronteira de palavra Unicode
+        // para não classificar "profissional", "comissão", "Aluguel das salas", "lápis" ou "biofeedback" como imposto.
+        if (k.length <= 4 && !k.includes(' ')) {
+            const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            const regex = new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, 'u')
+            return regex.test(low)
+        }
+        return low.includes(k)
+    })
 }
 
 function pctChange(current: number, prev: number): number | null {
@@ -736,28 +745,8 @@ async function handleDreRequest(request: AxiomRequest, month: string, regime: 'c
             amount: Number(e.amount) || 0,
         }))
 
-    // Salva snapshot em monthly_closures sem interromper o retorno caso a tabela difira
-    try {
-        await supabase.from('monthly_closures').upsert(
-            {
-                clinic_id: clinicId,
-                unit_id: unitId || null,
-                reference_month: `${month}-01`,
-                total_revenue: current.grossTotal,
-                revenue_private: current.grossPrivate,
-                revenue_insurance: current.grossInsurance,
-                total_expenses: current.operationalTotal,
-                expense_payroll: current.directPayroll,
-                net_profit: current.netProfit,
-                profit_margin: current.netMarginPct,
-                total_appointments: current.appointmentsCount,
-                average_ticket: current.avgTicket,
-            },
-            { onConflict: 'clinic_id,unit_id,reference_month' }
-        )
-    } catch {
-        // Snapshots são auxiliares e não devem bloquear a visualização da DRE
-    }
+    // GET /api/financial/dre é estritamente somente leitura:
+    // não sobrescreve monthly_closures (fechamento contábil só ocorre via fluxo explícito de fechamento).
 
     const legacyByCategory: Record<string, number> = {}
     operationalCategories.forEach((c) => {
