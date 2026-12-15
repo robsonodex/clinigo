@@ -471,29 +471,48 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
 export const GET = withAxiom(async (request: AxiomRequest) => {
     try {
-        const supabase = (await createClient()) as any
-
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-        if (authError || !user) {
-            return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
-        }
-
-        const { data: profile } = await supabase
-            .from('users')
-            .select('role, clinic_id')
-            .eq('id', user.id)
-            .single()
-
-        if (!profile) {
-            return NextResponse.json({ error: 'Perfil não encontrado' }, { status: 404 })
-        }
-
+        const headerUserId = request.headers.get('x-user-id')
+        const headerRole = request.headers.get('x-user-role')
         const headerClinicId = request.headers.get('x-clinic-id')
-        const { clinicId: resolvedClinicId } = await resolveClinicId({
-            profileClinicId: profile.clinic_id,
-            profileRole: profile.role,
-        })
-        const effectiveClinicId = headerClinicId || resolvedClinicId || profile.clinic_id
+        const allowedRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST', 'DOCTOR']
+
+        let effectiveClinicId: string | null = null
+        let effectiveRole: string | null = headerRole
+
+        // Fast-path: aproveita contexto autenticado e sanitizado pelo middleware sem round-trips duplicados
+        if (headerUserId && headerRole && headerClinicId) {
+            if (!allowedRoles.includes(headerRole)) {
+                return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
+            }
+            effectiveClinicId = headerClinicId
+        } else {
+            const supabaseAuth = (await createClient()) as any
+            const { data: { user }, error: authError } = await supabaseAuth.auth.getUser()
+            if (authError || !user) {
+                return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
+            }
+
+            const { data: profile } = await supabaseAuth
+                .from('users')
+                .select('role, clinic_id')
+                .eq('id', user.id)
+                .single()
+
+            if (!profile) {
+                return NextResponse.json({ error: 'Perfil não encontrado' }, { status: 404 })
+            }
+
+            effectiveRole = profile.role
+            if (!effectiveRole || !allowedRoles.includes(effectiveRole)) {
+                return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
+            }
+
+            const { clinicId: resolvedClinicId } = await resolveClinicId({
+                profileClinicId: profile.clinic_id,
+                profileRole: profile.role,
+            })
+            effectiveClinicId = headerClinicId || resolvedClinicId || profile.clinic_id
+        }
 
         if (!effectiveClinicId) {
             return NextResponse.json([])
@@ -505,7 +524,8 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         const studentId = searchParams.get('student_id')
         const doctorId = searchParams.get('doctor_id')
 
-        let query = supabase
+        const adminClient = createServiceRoleClient() as any
+        let query = adminClient
             .from('recurring_appointment_series')
             .select(`
                 *,

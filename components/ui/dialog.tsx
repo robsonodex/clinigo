@@ -27,8 +27,10 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 const DialogContent = React.forwardRef<
     React.ElementRef<typeof DialogPrimitive.Content>,
-    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+    React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+        hideCloseButton?: boolean
+    }
+>(({ className, children, hideCloseButton = false, ...props }, ref) => (
     <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
@@ -40,10 +42,12 @@ const DialogContent = React.forwardRef<
             {...props}
         >
             {children}
-            <DialogPrimitive.Close className="absolute right-3.5 top-3.5 h-8 w-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:pointer-events-none cursor-pointer">
-                <X className="h-4 w-4" />
-                <span className="sr-only">Fechar</span>
-            </DialogPrimitive.Close>
+            {!hideCloseButton && (
+                <DialogPrimitive.Close className="absolute right-3.5 top-3.5 h-8 w-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:pointer-events-none cursor-pointer">
+                    <X className="h-4 w-4" />
+                    <span className="sr-only">Fechar</span>
+                </DialogPrimitive.Close>
+            )}
         </DialogPrimitive.Content>
     </DialogPortal>
 ))

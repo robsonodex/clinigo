@@ -17,15 +17,28 @@ interface RoomQrModalProps {
   doctorName?: string;
   roomName?: string;
   clinicName?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }
 
 export function RoomQrModal({
   doctorName = 'Profissional',
   roomName = 'Sala de Atendimento',
   clinicName = 'CliniGo',
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
 }: RoomQrModalProps) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    controlledOnOpenChange?.(next);
+  };
 
   // URL para a agenda rápida da sala
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://clinigo.app';
@@ -45,17 +58,19 @@ export function RoomQrModal({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="agenda-premium-btn gap-1.5 min-h-[44px] text-xs font-medium border-slate-200 dark:border-slate-800"
-          title="QR Code da Sala de Atendimento"
-        >
-          <QrCode className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <span>QR da Sala</span>
-        </Button>
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            className="agenda-premium-btn gap-1.5 min-h-[44px] text-xs font-medium border-slate-200 dark:border-slate-800"
+            title="QR Code da Sala de Atendimento"
+          >
+            <QrCode className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>QR da Sala</span>
+          </Button>
+        </DialogTrigger>
+      )}
 
       <DialogContent className="max-w-md w-[95vw] sm:w-full rounded-2xl p-6 text-center">
         <DialogHeader className="items-center text-center">

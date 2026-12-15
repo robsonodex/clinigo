@@ -1,16 +1,21 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
     Calendar as CalendarIcon,
+    CalendarPlus,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
+    Columns3,
     Video,
     Clock,
     User,
+    MoreHorizontal,
     MoreVertical,
+    QrCode,
     X,
     CreditCard,
     PlusCircle,
@@ -75,6 +80,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -264,7 +270,8 @@ export default function AgendaPage() {
     const { user, profile } = useAuth()
     const [selectedDate, setSelectedDate] = useState(new Date())
     const [view, setView] = useState<'week' | 'day'>('week')
-    const [calendarStyle, setCalendarStyle] = useState<'standard' | 'timeline'>('standard')
+    const [calendarStyle, setCalendarStyle] = useState<'standard' | 'timeline' | 'therapist_timeline'>('standard')
+    const [qrModalOpen, setQrModalOpen] = useState(false)
     const [manualAppointmentOpen, setManualAppointmentOpen] = useState(false)
     const [blockModalOpen, setBlockModalOpen] = useState(false)
     const [isEncaixeMode, setIsEncaixeMode] = useState(false)
@@ -272,7 +279,7 @@ export default function AgendaPage() {
     const [recurringSeriesListOpen, setRecurringSeriesListOpen] = useState(false)
     const [absenceModalOpen, setAbsenceModalOpen] = useState(false)
     const [suggestionModalOpen, setSuggestionModalOpen] = useState(false)
-    const [preselectedSlot, setPreselectedSlot] = useState<{ date: string; time: string } | null>(null)
+    const [preselectedSlot, setPreselectedSlot] = useState<{ date: string; time: string; doctorId?: string } | null>(null)
 
     // Details Drawer
     const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null)
@@ -287,6 +294,22 @@ export default function AgendaPage() {
     const [showFreeSlots, setShowFreeSlots] = useState(false)
     // Filtro de confirmacao de agendamento (Todos, Confirmados, A Confirmar)
     const [confirmationFilter, setConfirmationFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING'>('ALL')
+
+    // Preferência persistente do estilo de visualização da grade (Cards | Paralelo | Timeline por Terapeuta)
+    useEffect(() => {
+        if (typeof window === 'undefined') return
+        const savedStyle = localStorage.getItem('clinigo_agenda_calendar_style')
+        if (savedStyle === 'standard' || savedStyle === 'timeline' || savedStyle === 'therapist_timeline') {
+            setCalendarStyle(savedStyle)
+        }
+    }, [])
+
+    const handleChangeCalendarStyle = (nextStyle: 'standard' | 'timeline' | 'therapist_timeline') => {
+        setCalendarStyle(nextStyle)
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('clinigo_agenda_calendar_style', nextStyle)
+        }
+    }
 
     // Ocultar agendamentos cancelados da grade (salvo no localStorage)
     const [hideCancelled, setHideCancelled] = useState<boolean>(() => {
@@ -322,6 +345,8 @@ export default function AgendaPage() {
     const [bulletinPinned, setBulletinPinned] = useState(false)
     const [isSubmittingBulletin, setIsSubmittingBulletin] = useState(false)
     const [unreadBulletinsCount, setUnreadBulletinsCount] = useState(0)
+    const [deletingBulletinId, setDeletingBulletinId] = useState<string | null>(null)
+    const [confirmClearBulletinOpen, setConfirmClearBulletinOpen] = useState(false)
 
     const canDeleteAppointment = Boolean(
         isClinicAdmin ||
@@ -444,10 +469,6 @@ export default function AgendaPage() {
     }
 
     const handleDeleteBulletin = async (id: string) => {
-        if (!window.confirm('Tem certeza que deseja excluir este comunicado? Esta ação não pode ser desfeita.')) {
-            return
-        }
-
         try {
             const res = await fetch(`/api/bulletins?id=${id}`, {
                 method: 'DELETE'
@@ -455,6 +476,7 @@ export default function AgendaPage() {
 
             if (!res.ok) throw new Error('Falha ao excluir comunicado')
             toast.success('Comunicado removido do mural!')
+            setDeletingBulletinId(null)
             refetchBulletins()
         } catch (error: any) {
             toast.error(error.message || 'Erro ao excluir comunicado')
@@ -551,17 +573,21 @@ export default function AgendaPage() {
         }, 100)
     }
 
-    // Fetch appointments with caching
-    const { data: appointments, isLoading } = useQuery({
-        queryKey: ['appointments', view, currentDate.toISOString()],
+    // Fetch appointments keyed by full week so Dia <-> Semana switches are instant (0ms, zero empty flicker)
+    const weekFromStr = format(weekStart, 'yyyy-MM-dd')
+    const weekToStr = format(weekEnd, 'yyyy-MM-dd')
+
+    const { data: appointments, isLoading, isFetching } = useQuery({
+        queryKey: ['appointments', weekFromStr, weekToStr],
         queryFn: ({ signal }) =>
             api.get<Appointment[]>('/appointments', {
-                date_from: view === 'week' ? format(weekStart, 'yyyy-MM-dd') : format(currentDate, 'yyyy-MM-dd'),
-                date_to: view === 'week' ? format(weekEnd, 'yyyy-MM-dd') : format(currentDate, 'yyyy-MM-dd'),
-                pageSize: 1000, // Ensure we get all appointments for the period
+                date_from: weekFromStr,
+                date_to: weekToStr,
+                pageSize: 1000, // Ensure we get all appointments for the entire week
             }, { signal }),
         staleTime: 15 * 1000,
         refetchOnWindowFocus: false,
+        placeholderData: (previousData) => previousData,
     })
 
     // Check if a time slot is within working hours for any (or filtered) doctor (Agenda Inversa)
@@ -651,7 +677,7 @@ export default function AgendaPage() {
                 (!hideCancelled || a.status !== 'CANCELLED') &&
                 // Oculta cancelamentos que foram decorrentes da exclusão de uma série recorrente
                 !(a.status === 'CANCELLED' && (a as any).cancellation_reason === 'Série recorrente cancelada')
-        ).sort((a, b) => a.appointment_time.localeCompare(b.appointment_time))
+        ).sort((a, b) => (a.appointment_time || '').localeCompare(b.appointment_time || ''))
     }
 
     // Professional availability for current time
@@ -907,463 +933,810 @@ export default function AgendaPage() {
         setRescheduleConfirmOpen(true)
     }
 
-    const [showMobileFilters, setShowMobileFilters] = useState(false)
+    const [filtersPopoverOpen, setFiltersPopoverOpen] = useState(false)
+    const filtersPopoverRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        if (!filtersPopoverOpen) return
+        const handleClickOutside = (event: MouseEvent) => {
+            if (filtersPopoverRef.current && !filtersPopoverRef.current.contains(event.target as Node)) {
+                setFiltersPopoverOpen(false)
+            }
+        }
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setFiltersPopoverOpen(false)
+        }
+        document.addEventListener('mousedown', handleClickOutside)
+        document.addEventListener('keydown', handleEscape)
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside)
+            document.removeEventListener('keydown', handleEscape)
+        }
+    }, [filtersPopoverOpen])
+
+    const activeFiltersCount =
+        (confirmationFilter !== 'ALL' ? 1 : 0) +
+        (showFreeSlots ? 1 : 0) +
+        (hideCancelled ? 1 : 0) +
+        (patientSearch.trim() ? 1 : 0)
+
+    const clearAgendaFilters = () => {
+        setConfirmationFilter('ALL')
+        setShowFreeSlots(false)
+        if (hideCancelled) toggleHideCancelled()
+        setPatientSearch('')
+    }
+
+    const prefetchRecurringSeries = () => {
+        queryClient.prefetchQuery({
+            queryKey: ['recurring-series-list'],
+            queryFn: async () => {
+                const res = await fetch('/api/appointments/recurring?active=false')
+                if (!res.ok) throw new Error('Erro ao carregar séries recorrentes')
+                const data = await res.json()
+                return Array.isArray(data) ? data : (data?.series || data?.data || [])
+            },
+            staleTime: 60 * 1000,
+        })
+    }
+
+    const activeTherapistsForTimeline = useMemo(() => {
+        const list = (doctorsList || []).filter((d: any) => d.id && d.user)
+        if (selectedDoctorIds.length > 0) {
+            return list.filter((d: any) => selectedDoctorIds.includes(d.id))
+        }
+        return list
+    }, [doctorsList, selectedDoctorIds])
+
+    const selectedTherapistLabel = useMemo(() => {
+        if (selectedDoctorIds.length === 0) return 'Todos os profissionais'
+        if (selectedDoctorIds.length === 1) {
+            const doc = doctorsList?.find((d: any) => d.id === selectedDoctorIds[0])
+            return doc?.user?.full_name || '1 profissional'
+        }
+        return `${selectedDoctorIds.length} profissionais`
+    }, [selectedDoctorIds, doctorsList])
 
     return (
-        <div className="flex flex-col h-[calc(100vh-11rem)] md:h-[calc(100vh-6rem)]">
-            {/* Toolbar */}
-            <div className="flex flex-col gap-3 mb-3">
-                {/* Barra de Ferramentas Principal */}
-                <div className="flex items-center bg-slate-50/50 dark:bg-slate-900/30 p-2.5 rounded-xl border border-slate-200/60 shadow-sm w-full overflow-x-auto no-scrollbar">
-                    <div className="flex items-center gap-2 min-w-max w-full pr-1">
-                        <h1 className="text-xl font-bold whitespace-nowrap mr-1 shrink-0">Agenda</h1>
-                        
-                        {/* Botão de Filtros/Ações unificado */}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className={cn(
-                                "flex gap-1.5 h-10 text-sm bg-white hover:bg-slate-50 border-slate-200 transition-all duration-200 shadow-sm rounded-md px-3.5 font-semibold text-slate-700 dark:text-slate-300 shrink-0",
-                                showMobileFilters && "bg-slate-100 border-slate-300 dark:bg-slate-800"
-                            )}
-                            onClick={() => setShowMobileFilters(!showMobileFilters)}
-                        >
-                            <SlidersHorizontal className="h-4 w-4 shrink-0" />
-                            <span className="hidden sm:inline">{showMobileFilters ? 'Ocultar Filtros' : 'Filtros e Ações'}</span>
-                        </Button>
-
-                        {/* Navegação de Data */}
-                        <div className="flex items-center border rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm h-10 overflow-hidden shrink-0">
+        <div className="flex flex-col h-[calc(100vh-8.5rem)] md:h-[calc(100vh-5rem)] gap-2">
+            {/* Barra Editorial Unificada — Proposta A (CliniGo) */}
+            <div className="shrink-0 relative z-30">
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-xl border border-[#DCE3DF] dark:border-slate-800 bg-white dark:bg-slate-950 px-3 sm:px-4 min-h-[52px] py-1.5 shadow-sm">
+                    {/* ZONA ESQUERDA: Período, Hoje e Seletor Rápido de Profissionais */}
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        <div className="flex items-center gap-0.5 shrink-0">
                             <Button
+                                type="button"
                                 variant="ghost"
                                 size="icon"
                                 onClick={prevPeriod}
-                                className="h-10 w-9 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800/60 shrink-0"
+                                aria-label="Período anterior"
+                                title="Período anterior"
+                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 rounded-lg text-[#526660] hover:text-[#0F1F1B] hover:bg-[#F2F5F3] dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800 shrink-0"
                             >
                                 <ChevronLeft className="h-4 w-4" />
                             </Button>
-                            <span className="px-2.5 text-sm font-semibold min-w-[115px] text-center text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                                {view === 'week' ? (
-                                    <>
-                                        {format(weekStart, 'd MMM', { locale: ptBR })} -{' '}
-                                        {format(weekEnd, 'd MMM', { locale: ptBR })}
-                                    </>
-                                ) : (
-                                    format(currentDate, "d 'de' MMMM", { locale: ptBR })
-                                )}
-                            </span>
                             <Button
+                                type="button"
                                 variant="ghost"
                                 size="icon"
                                 onClick={nextPeriod}
-                                className="h-10 w-9 rounded-md hover:bg-slate-50 dark:hover:bg-slate-800/60 shrink-0"
+                                aria-label="Próximo período"
+                                title="Próximo período"
+                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 rounded-lg text-[#526660] hover:text-[#0F1F1B] hover:bg-[#F2F5F3] dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800 shrink-0"
                             >
                                 <ChevronRight className="h-4 w-4" />
                             </Button>
                         </div>
 
-                        {/* Botão Hoje */}
-                        <Button variant="outline" onClick={goToToday} className="agenda-premium-btn bg-white border-slate-200 dark:border-slate-800 shadow-sm h-10 text-sm font-semibold px-3.5 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 shrink-0">
+                        <h1 className="text-[15px] font-semibold tracking-tight text-[#0F1F1B] dark:text-slate-100 whitespace-nowrap tabular-nums inline-flex items-center gap-1.5">
+                            {view === 'week' ? (
+                                <>
+                                    {format(weekStart, 'd MMM', { locale: ptBR })} –{' '}
+                                    {format(weekEnd, 'd MMM', { locale: ptBR })}
+                                </>
+                            ) : (
+                                format(currentDate, "EEE, d 'de' MMM", { locale: ptBR })
+                            )}
+                            {isFetching && (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#155E4B] shrink-0" aria-label="Atualizando agenda" />
+                            )}
+                        </h1>
+
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={goToToday}
+                            className="agenda-premium-btn min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 text-xs font-medium text-[#526660] hover:text-[#0F1F1B] hover:bg-[#F2F5F3] dark:text-slate-300 dark:hover:bg-slate-800 border border-transparent hover:border-[#E3EAE6] dark:hover:border-slate-700 shrink-0"
+                        >
                             Hoje
                         </Button>
-                        
-                        {/* Seletor Dia / Semana */}
-                        <div className="flex items-center gap-0.5 bg-slate-100/80 dark:bg-slate-850 p-1 rounded-xl h-10 border border-slate-200/60 dark:border-slate-700 shadow-sm shrink-0">
-                            <Button
-                                variant="ghost"
+
+                        <div className="hidden md:block w-px h-5 bg-[#E3EAE6] dark:bg-slate-800 mx-0.5 shrink-0" />
+
+                        {/* Filtro Rápido de Profissionais (1 clique no desktop) */}
+                        <div className="hidden md:block min-w-0">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild disabled={isDoctor && !isCoordinator}>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        className={cn(
+                                            'h-8 px-2.5 text-xs font-medium rounded-lg gap-1.5 border transition-colors max-w-[230px]',
+                                            selectedDoctorIds.length > 0
+                                                ? 'bg-[#E6F2EE] border-[#B6D9CE] text-[#155E4B] hover:bg-[#D9ECE5] dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300'
+                                                : 'border-transparent text-[#3A4F48] hover:bg-[#F2F5F3] hover:text-[#0F1F1B] dark:text-slate-300 dark:hover:bg-slate-800'
+                                        )}
+                                    >
+                                        <Stethoscope className="h-3.5 w-3.5 shrink-0" />
+                                        <span className="truncate">{selectedTherapistLabel}</span>
+                                        {selectedDoctorIds.length > 1 ? (
+                                            <Badge variant="secondary" className="ml-0.5 px-1.5 py-0 text-[10px] h-4 bg-[#155E4B] text-white font-semibold shrink-0">
+                                                {selectedDoctorIds.length}
+                                            </Badge>
+                                        ) : (
+                                            <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+                                        )}
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-[300px] max-h-[380px] overflow-y-auto p-1.5 space-y-1">
+                                    <div className="flex items-center justify-between px-2 py-1.5 border-b mb-1">
+                                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Filtrar profissionais</span>
+                                        <div className="flex items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedDoctorIds([])}
+                                                className="text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                                            >
+                                                Limpar
+                                            </button>
+                                            <span className="text-slate-300">|</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (doctorsList) {
+                                                        setSelectedDoctorIds(doctorsList.filter((d: any) => d.id).map((d: any) => d.id))
+                                                    }
+                                                }}
+                                                className="text-[11px] font-semibold text-[#155E4B] hover:underline dark:text-emerald-400"
+                                            >
+                                                Todos
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedDoctorIds([])}
+                                        className={cn(
+                                            'w-full flex items-center justify-between p-2 rounded-md text-left text-xs font-medium transition-colors',
+                                            selectedDoctorIds.length === 0
+                                                ? 'bg-[#E6F2EE] dark:bg-emerald-950/50 text-[#155E4B] dark:text-emerald-200 font-semibold'
+                                                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                                        )}
+                                    >
+                                        <span>Ver todos os profissionais</span>
+                                        {selectedDoctorIds.length === 0 && <Check className="h-4 w-4 text-[#155E4B]" />}
+                                    </button>
+
+                                    {doctorsList?.filter((d: any) => d.id && d.user).map((doctor: any) => {
+                                        const isSelected = selectedDoctorIds.includes(doctor.id)
+                                        const avail = professionalAvailability.find((p) => p.id === doctor.id)
+                                        return (
+                                            <button
+                                                key={doctor.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedDoctorIds(prev => (
+                                                        prev.includes(doctor.id)
+                                                            ? prev.filter(id => id !== doctor.id)
+                                                            : [...prev, doctor.id]
+                                                    ))
+                                                }}
+                                                className={cn(
+                                                    'w-full flex items-center justify-between p-2 rounded-md text-left text-xs font-medium transition-colors',
+                                                    isSelected
+                                                        ? 'bg-[#E6F2EE] dark:bg-emerald-950/50 text-[#0F3D31] dark:text-emerald-200 font-semibold'
+                                                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                                                )}
+                                            >
+                                                <div className="flex items-center gap-2 truncate mr-2">
+                                                    <span
+                                                        className={cn(
+                                                            'w-2 h-2 rounded-full shrink-0',
+                                                            avail?.isBusy ? 'bg-rose-500' : 'bg-[#155E4B]'
+                                                        )}
+                                                        title={avail?.isBusy ? 'Em atendimento' : 'Livre agora'}
+                                                    />
+                                                    <span className="truncate">{doctor.user?.full_name || 'Profissional'}</span>
+                                                    <span className="text-[11px] text-muted-foreground font-normal shrink-0">
+                                                        ({doctor.specialty || 'Geral'})
+                                                    </span>
+                                                </div>
+                                                <div
+                                                    className={cn(
+                                                        'w-4 h-4 rounded flex items-center justify-center border shrink-0',
+                                                        isSelected ? 'bg-[#155E4B] border-[#155E4B] text-white' : 'border-slate-300 dark:border-slate-600'
+                                                    )}
+                                                >
+                                                    {isSelected && <Check className="w-3 h-3 text-white" />}
+                                                </div>
+                                            </button>
+                                        )
+                                    })}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </div>
+
+                    {/* ZONA DIREITA: Controles Neutros + Popover de Filtros + Utilidades + 1 Único CTA Verde */}
+                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                        {/* Dia | Semana (neutro, funciona instantaneamente em Cards, Paralelo e Timeline por Terapeuta) */}
+                        <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F2F5F3] dark:bg-slate-900 border border-[#E3EAE6] dark:border-slate-800 min-h-[44px] sm:min-h-0 sm:h-9 shrink-0">
+                            <button
+                                type="button"
                                 onClick={() => setView('day')}
                                 className={cn(
-                                    "h-8 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 border-0 shrink-0",
-                                    view === 'day' 
-                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm" 
-                                        : "text-slate-600 dark:text-slate-350 hover:bg-slate-200/50 dark:hover:bg-slate-750"
+                                    'px-2.5 h-8 sm:h-7 rounded-md text-xs transition-all cursor-pointer',
+                                    view === 'day'
+                                        ? 'bg-white dark:bg-slate-800 text-[#0F1F1B] dark:text-white shadow-sm font-semibold'
+                                        : 'text-[#526660] dark:text-slate-400 hover:text-[#0F1F1B] dark:hover:text-slate-200 font-medium'
                                 )}
                             >
                                 Dia
-                            </Button>
-                            <Button
-                                variant="ghost"
+                            </button>
+                            <button
+                                type="button"
                                 onClick={() => setView('week')}
                                 className={cn(
-                                    "h-8 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 border-0 shrink-0",
-                                    view === 'week' 
-                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm" 
-                                        : "text-slate-600 dark:text-slate-350 hover:bg-slate-200/50 dark:hover:bg-slate-750"
+                                    'px-2.5 h-8 sm:h-7 rounded-md text-xs transition-all cursor-pointer',
+                                    view === 'week'
+                                        ? 'bg-white dark:bg-slate-800 text-[#0F1F1B] dark:text-white shadow-sm font-semibold'
+                                        : 'text-[#526660] dark:text-slate-400 hover:text-[#0F1F1B] dark:hover:text-slate-200 font-medium'
                                 )}
                             >
                                 Semana
-                            </Button>
+                            </button>
                         </div>
 
-                        {/* Botão Ícone Mural de Recados (Fonezinho com Tooltip) */}
+                        {/* Seletor Persistente da Grade: Cards Completos | Paralelo Compacto | Timeline por Terapeuta */}
+                        <TooltipProvider>
+                            <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F2F5F3] dark:bg-slate-900 border border-[#E3EAE6] dark:border-slate-800 min-h-[44px] sm:min-h-0 sm:h-9 shrink-0">
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleChangeCalendarStyle('standard')}
+                                            aria-label="Cards Completos"
+                                            className={cn(
+                                                'px-2 h-8 sm:h-7 rounded-md inline-flex items-center gap-1 text-xs transition-all cursor-pointer',
+                                                calendarStyle === 'standard'
+                                                    ? 'bg-white dark:bg-slate-800 text-[#155E4B] dark:text-emerald-300 shadow-sm font-semibold'
+                                                    : 'text-[#526660] dark:text-slate-400 hover:text-[#0F1F1B] dark:hover:text-slate-200'
+                                            )}
+                                        >
+                                            <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="hidden xl:inline text-[11px]">Cards</span>
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Cards Completos — tudo visível sem passar o mouse</TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleChangeCalendarStyle('timeline')}
+                                            aria-label="Paralelo Compacto"
+                                            className={cn(
+                                                'px-2 h-8 sm:h-7 rounded-md inline-flex items-center gap-1 text-xs transition-all cursor-pointer',
+                                                calendarStyle === 'timeline'
+                                                    ? 'bg-white dark:bg-slate-800 text-[#155E4B] dark:text-emerald-300 shadow-sm font-semibold'
+                                                    : 'text-[#526660] dark:text-slate-400 hover:text-[#0F1F1B] dark:hover:text-slate-200'
+                                            )}
+                                        >
+                                            <Columns3 className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="hidden xl:inline text-[11px]">Paralelo</span>
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Paralelo Compacto — múltiplos atendimentos lado a lado</TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleChangeCalendarStyle('therapist_timeline')}
+                                            aria-label="Timeline por Terapeuta"
+                                            className={cn(
+                                                'px-2 h-8 sm:h-7 rounded-md inline-flex items-center gap-1 text-xs transition-all cursor-pointer',
+                                                calendarStyle === 'therapist_timeline'
+                                                    ? 'bg-white dark:bg-slate-800 text-[#155E4B] dark:text-emerald-300 shadow-sm font-semibold'
+                                                    : 'text-[#526660] dark:text-slate-400 hover:text-[#0F1F1B] dark:hover:text-slate-200'
+                                            )}
+                                        >
+                                            <List className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="hidden 2xl:inline text-[11px]">Timeline</span>
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>Timeline por Terapeuta — cada profissional em sua faixa</TooltipContent>
+                                </Tooltip>
+                            </div>
+                        </TooltipProvider>
+
+                        {/* Popover Flutuante de Filtros (sem empurrar a grade verticalmente) */}
+                        <div className="relative" ref={filtersPopoverRef}>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => setFiltersPopoverOpen(prev => !prev)}
+                                aria-expanded={filtersPopoverOpen}
+                                aria-label="Filtros da agenda"
+                                className={cn(
+                                    'min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 rounded-lg gap-1.5 text-xs font-medium border transition-colors shrink-0',
+                                    activeFiltersCount > 0 || filtersPopoverOpen
+                                        ? 'bg-[#E6F2EE] border-[#B6D9CE] text-[#155E4B] hover:bg-[#D9ECE5] dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300'
+                                        : 'border-transparent text-[#526660] hover:text-[#0F1F1B] hover:bg-[#F2F5F3] hover:border-[#E3EAE6] dark:text-slate-300 dark:hover:bg-slate-800'
+                                )}
+                            >
+                                <SlidersHorizontal className="h-4 w-4 shrink-0" />
+                                <span className="hidden lg:inline">Filtros</span>
+                                {activeFiltersCount > 0 && (
+                                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#155E4B] text-white text-[10px] font-semibold inline-flex items-center justify-center">
+                                        {activeFiltersCount}
+                                    </span>
+                                )}
+                            </Button>
+
+                            {filtersPopoverOpen && (
+                                <div className="fixed inset-x-3 top-28 sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+8px)] sm:w-[320px] rounded-xl border border-[#DCE3DF] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-xl p-3.5 z-50 space-y-3.5">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-xs font-semibold text-[#0F1F1B] dark:text-slate-100">Filtros da agenda</span>
+                                        <div className="flex items-center gap-2">
+                                            {activeFiltersCount > 0 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={clearAgendaFilters}
+                                                    className="text-[11px] font-medium text-[#155E4B] hover:underline dark:text-emerald-400"
+                                                >
+                                                    Limpar tudo
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => setFiltersPopoverOpen(false)}
+                                                aria-label="Fechar filtros"
+                                                className="w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Buscar paciente */}
+                                    <div className="relative">
+                                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                                        <input
+                                            type="text"
+                                            placeholder="Buscar paciente..."
+                                            value={patientSearch}
+                                            onChange={(e) => setPatientSearch(e.target.value)}
+                                            className="h-10 sm:h-9 w-full pl-8 pr-8 text-base sm:text-xs rounded-lg border border-[#DCE3DF] dark:border-slate-800 bg-[#FAFAF8] dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155E4B]/30 focus:border-[#155E4B]"
+                                        />
+                                        {patientSearch && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setPatientSearch('')}
+                                                aria-label="Limpar busca de paciente"
+                                                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {/* Seletor de Profissionais no Mobile (< md) */}
+                                    {!(isDoctor && !isCoordinator) && (
+                                        <div className="md:hidden space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-[11px] font-medium text-[#526660] dark:text-slate-400">Profissionais</span>
+                                                {selectedDoctorIds.length > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedDoctorIds([])}
+                                                        className="text-[11px] font-medium text-[#155E4B] hover:underline"
+                                                    >
+                                                        Todos
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                                                {doctorsList?.filter((d: any) => d.id && d.user).map((doctor: any) => {
+                                                    const isSelected = selectedDoctorIds.includes(doctor.id)
+                                                    return (
+                                                        <button
+                                                            key={doctor.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSelectedDoctorIds(prev => (
+                                                                    prev.includes(doctor.id)
+                                                                        ? prev.filter(id => id !== doctor.id)
+                                                                        : [...prev, doctor.id]
+                                                                ))
+                                                            }}
+                                                            className={cn(
+                                                                'w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs border transition-colors',
+                                                                isSelected
+                                                                    ? 'bg-[#E6F2EE] border-[#B6D9CE] text-[#0F3D31] font-semibold'
+                                                                    : 'bg-white dark:bg-slate-900 border-[#E3EAE6] dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                                                            )}
+                                                        >
+                                                            <span className="truncate">{doctor.user?.full_name || 'Profissional'}</span>
+                                                            {isSelected && <Check className="h-3.5 w-3.5 text-[#155E4B] shrink-0" />}
+                                                        </button>
+                                                    )
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Status de confirmação */}
+                                    <div>
+                                        <span className="text-[11px] font-medium text-[#526660] dark:text-slate-400 block mb-1.5">
+                                            Confirmação
+                                        </span>
+                                        <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#F2F5F3] dark:bg-slate-900 border border-[#E3EAE6] dark:border-slate-800">
+                                            <button
+                                                type="button"
+                                                onClick={() => setConfirmationFilter('ALL')}
+                                                className={cn(
+                                                    'py-1.5 rounded-md text-xs transition-all cursor-pointer',
+                                                    confirmationFilter === 'ALL'
+                                                        ? 'bg-white dark:bg-slate-800 text-[#0F1F1B] dark:text-white font-semibold shadow-sm'
+                                                        : 'text-[#526660] dark:text-slate-400'
+                                                )}
+                                            >
+                                                Todos
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setConfirmationFilter('CONFIRMED')}
+                                                className={cn(
+                                                    'py-1.5 rounded-md text-xs transition-all cursor-pointer',
+                                                    confirmationFilter === 'CONFIRMED'
+                                                        ? 'bg-white dark:bg-slate-800 text-[#155E4B] dark:text-emerald-300 font-semibold shadow-sm'
+                                                        : 'text-[#526660] dark:text-slate-400'
+                                                )}
+                                            >
+                                                Confirmados
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setConfirmationFilter('PENDING')}
+                                                className={cn(
+                                                    'py-1.5 rounded-md text-xs transition-all cursor-pointer',
+                                                    confirmationFilter === 'PENDING'
+                                                        ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 font-semibold shadow-sm'
+                                                        : 'text-[#526660] dark:text-slate-400'
+                                                )}
+                                            >
+                                                A Confirmar
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Toggles: Horários Livres e Ocultar Cancelados */}
+                                    <div className="space-y-2 pt-2 border-t border-[#EBF0ED] dark:border-slate-800">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowFreeSlots(prev => !prev)}
+                                            className="w-full flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-[#F2F5F3] dark:hover:bg-slate-900 text-left transition-colors cursor-pointer"
+                                        >
+                                            <div>
+                                                <div className="text-xs font-medium text-[#0F1F1B] dark:text-slate-100">Horários livres</div>
+                                                <div className="text-[11px] text-[#6A7F78] dark:text-slate-400">Destaca vagas disponíveis por profissional</div>
+                                            </div>
+                                            <span
+                                                className={cn(
+                                                    'w-9 h-5 rounded-full transition-colors p-0.5 flex items-center shrink-0',
+                                                    showFreeSlots ? 'bg-[#155E4B] justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                                                )}
+                                            >
+                                                <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                                            </span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={toggleHideCancelled}
+                                            className="w-full flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-[#F2F5F3] dark:hover:bg-slate-900 text-left transition-colors cursor-pointer"
+                                        >
+                                            <div>
+                                                <div className="text-xs font-medium text-[#0F1F1B] dark:text-slate-100">
+                                                    {hideCancelled ? 'Cancelados ocultos' : 'Ocultar cancelados'}
+                                                </div>
+                                                <div className="text-[11px] text-[#6A7F78] dark:text-slate-400">Limpa visualmente horários desmarcados</div>
+                                            </div>
+                                            <span
+                                                className={cn(
+                                                    'w-9 h-5 rounded-full transition-colors p-0.5 flex items-center shrink-0',
+                                                    hideCancelled ? 'bg-[#155E4B] justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                                                )}
+                                            >
+                                                <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                                            </span>
+                                        </button>
+                                    </div>
+
+                                    {cancelledInCurrentPeriod.length > 0 && (
+                                        <div className="pt-2 border-t border-[#EBF0ED] dark:border-slate-800">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                className="w-full min-h-[40px] gap-1.5 text-xs border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100/80 hover:border-red-300 dark:bg-red-950/30 dark:border-red-900 dark:text-red-300 font-semibold"
+                                                onClick={() => {
+                                                    setFiltersPopoverOpen(false)
+                                                    setBatchCleaningOpen(true)
+                                                }}
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                                <span>Limpar cancelados do período ({cancelledInCurrentPeriod.length})</span>
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Mural de Recados (discreto, sem amarelo gritante nem animação pulando) */}
                         <TooltipProvider>
                             <Tooltip>
                                 <TooltipTrigger asChild>
                                     <Button
-                                        variant="outline"
+                                        type="button"
+                                        variant="ghost"
                                         size="icon"
                                         onClick={handleOpenMural}
-                                        className="agenda-premium-btn bg-white dark:bg-slate-900 shadow-sm h-10 w-10 border-amber-200 hover:bg-amber-50 hover:border-amber-300 dark:border-slate-800 transition-all duration-300 relative shrink-0"
+                                        aria-label="Mural de Recados"
+                                        className="relative min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 rounded-lg border border-transparent hover:bg-[#F2F5F3] hover:border-[#E3EAE6] dark:hover:bg-slate-800 text-[#526660] hover:text-[#0F1F1B] dark:text-slate-300 shrink-0"
                                     >
-                                        <Megaphone className={cn("h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0", unreadBulletinsCount > 0 && "animate-bounce")} />
+                                        <Megaphone className="h-4 w-4 shrink-0" />
                                         {unreadBulletinsCount > 0 && (
-                                            <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                                                <span className="relative inline-flex rounded-full h-4 w-4 bg-rose-500 text-[10px] text-white font-extrabold items-center justify-center">
-                                                    {unreadBulletinsCount}
-                                                </span>
+                                            <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#C94A4A] text-[10px] text-white font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-slate-950">
+                                                {unreadBulletinsCount}
                                             </span>
                                         )}
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent side="bottom" className="font-semibold text-xs bg-amber-900 text-amber-50">
-                                    Mural de Recados — Ver recados e comunicados importantes
+                                <TooltipContent side="bottom">
+                                    Mural de Recados — Comunicados internos da clínica
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
 
-                        {/* Seletor Padrão / Timeline */}
-                        <TooltipProvider>
-                            <div className="flex items-center gap-0.5 bg-slate-100/80 dark:bg-slate-850 p-1 rounded-xl h-10 border border-slate-200/60 dark:border-slate-700 shadow-sm shrink-0">
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            variant="ghost"
-                                            onClick={() => setCalendarStyle('standard')}
-                                            size="icon"
-                                            className={cn(
-                                                "h-8 w-8 rounded-md transition-all duration-200 border-0 shrink-0",
-                                                calendarStyle === 'standard' 
-                                                    ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700" 
-                                                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-750"
-                                            )}
-                                        >
-                                            <LayoutGrid className="h-4 w-4 shrink-0" />
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>Modo Padrão</TooltipContent>
-                                </Tooltip>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            variant="ghost"
-                                            onClick={() => setCalendarStyle('timeline')}
-                                            size="icon"
-                                            className={cn(
-                                                "h-8 w-8 rounded-md transition-all duration-200 border-0 shrink-0",
-                                                calendarStyle === 'timeline' 
-                                                    ? "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700" 
-                                                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/50 dark:hover:bg-slate-750"
-                                            )}
-                                        >
-                                            <List className="h-4 w-4 shrink-0" />
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>Modo Timeline</TooltipContent>
-                                </Tooltip>
-                            </div>
-                        </TooltipProvider>
+                        {/* Menu Ferramentas da Agenda (4 ferramentas de gestão, zero duplicação com + Novo) */}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    onPointerEnter={prefetchRecurringSeries}
+                                    onFocus={prefetchRecurringSeries}
+                                    aria-label="Ferramentas da agenda"
+                                    title="Ferramentas da agenda (Gerenciar séries, Sugerir horário, Ausência, QR da Sala)"
+                                    className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 sm:w-9 rounded-lg border border-transparent hover:bg-[#F2F5F3] hover:border-[#E3EAE6] dark:hover:bg-slate-800 text-[#526660] hover:text-[#0F1F1B] dark:text-slate-300 shrink-0"
+                                >
+                                    <MoreHorizontal className="h-4 w-4 shrink-0" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-64 p-1.5">
+                                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-2 py-1">
+                                    Ferramentas da agenda
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem onClick={() => setRecurringSeriesListOpen(true)} className="items-start py-2">
+                                    <Repeat className="h-4 w-4 text-[#155E4B] mt-0.5 shrink-0" />
+                                    <div className="flex flex-col">
+                                        <span className="text-xs font-semibold">Gerenciar séries recorrentes</span>
+                                        <span className="text-[11px] text-muted-foreground">Consultar, editar ou cancelar séries ativas</span>
+                                    </div>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setSuggestionModalOpen(true)} className="items-start py-2">
+                                    <Lightbulb className="h-4 w-4 text-[#155E4B] mt-0.5 shrink-0" />
+                                    <div className="flex flex-col">
+                                        <span className="text-xs font-semibold">Sugerir horário livre</span>
+                                        <span className="text-[11px] text-muted-foreground">Encontrar a melhor vaga disponível</span>
+                                    </div>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setAbsenceModalOpen(true)} className="items-start py-2">
+                                    <UserX className="h-4 w-4 text-slate-600 mt-0.5 shrink-0" />
+                                    <div className="flex flex-col">
+                                        <span className="text-xs font-semibold">Registrar ausência</span>
+                                        <span className="text-[11px] text-muted-foreground">Folga, férias ou afastamento de profissional</span>
+                                    </div>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => setQrModalOpen(true)} className="items-start py-2">
+                                    <QrCode className="h-4 w-4 text-[#155E4B] mt-0.5 shrink-0" />
+                                    <div className="flex flex-col">
+                                        <span className="text-xs font-semibold">QR Code da Sala</span>
+                                        <span className="text-[11px] text-muted-foreground">Check-in presencial por celular ou tablet</span>
+                                    </div>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
 
-                        {/* Botões de Ação Principal (Bloquear Horário e Novo Agendamento Lado a Lado) */}
-                        <div className="flex items-center gap-2 shrink-0 ml-auto">
+                        <div className="hidden sm:block w-px h-5 bg-[#E3EAE6] dark:bg-slate-800 mx-0.5 shrink-0" />
+
+                        {/* ÚNICO BOTÃO DE DESTAQUE PRIMÁRIO (#155E4B): Split Button + Novo (4 ações de criação/bloqueio, zero redundância) */}
+                        <div className="inline-flex items-stretch shrink-0">
                             <Button
-                                variant="outline"
-                                className="agenda-premium-btn border-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 shadow-sm h-10 px-3 text-xs md:text-sm font-semibold gap-1.5 whitespace-nowrap shrink-0"
-                                onClick={() => {
-                                    setPreselectedSlot({
-                                        date: format(currentDate, 'yyyy-MM-dd'),
-                                        time: '08:00'
-                                    })
-                                    setBlockModalOpen(true)
-                                }}
-                                title="Bloquear Horário"
-                            >
-                                <Lock className="h-4 w-4 shrink-0 text-amber-600" />
-                                <span>Bloquear</span>
-                            </Button>
-
-                            <RoomQrModal />
-
-                            <Button
-                                className="agenda-premium-btn bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm h-10 px-3.5 sm:px-4 text-sm font-semibold gap-1.5 border-0 whitespace-nowrap shrink-0"
+                                type="button"
+                                className="bg-[#155E4B] hover:bg-[#114D3D] text-white min-h-[44px] sm:min-h-0 sm:h-9 px-3 sm:px-3.5 text-xs sm:text-sm font-semibold gap-1.5 rounded-l-lg rounded-r-none border-0 shadow-sm whitespace-nowrap"
                                 onClick={() => {
                                     setPreselectedSlot(null)
+                                    setIsEncaixeMode(false)
                                     setManualAppointmentOpen(true)
                                 }}
                                 title="Novo Agendamento"
                             >
-                                <PlusCircle className="h-4 w-4 shrink-0" />
+                                <Plus className="h-4 w-4 shrink-0" />
                                 <span>Novo</span>
                             </Button>
+
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        aria-label="Mais opções de criação e bloqueio"
+                                        title="Novo agendamento, Encaixe rápido, Nova série recorrente e Bloquear horário"
+                                        className="bg-[#155E4B] hover:bg-[#114D3D] text-white min-h-[44px] sm:min-h-0 sm:h-9 w-9 sm:w-8 px-0 rounded-r-lg rounded-l-none border-l border-white/20 shadow-sm shrink-0"
+                                    >
+                                        <ChevronDown className="h-3.5 w-3.5" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-64 p-1.5">
+                                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-2 py-1">
+                                        Agendar
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            setPreselectedSlot(null)
+                                            setIsEncaixeMode(false)
+                                            setManualAppointmentOpen(true)
+                                        }}
+                                        className="items-start py-2"
+                                    >
+                                        <CalendarPlus className="h-4 w-4 text-[#155E4B] mt-0.5 shrink-0" />
+                                        <div className="flex flex-col">
+                                            <span className="text-xs font-semibold">Novo agendamento</span>
+                                            <span className="text-[11px] text-muted-foreground">Consulta ou sessão individual</span>
+                                        </div>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            setPreselectedSlot(null)
+                                            setIsEncaixeMode(true)
+                                            setManualAppointmentOpen(true)
+                                        }}
+                                        className="items-start py-2"
+                                    >
+                                        <UserPlus className="h-4 w-4 text-amber-700 mt-0.5 shrink-0" />
+                                        <div className="flex flex-col">
+                                            <span className="text-xs font-semibold">Encaixe rápido</span>
+                                            <span className="text-[11px] text-muted-foreground">Inserir fora da grade padrão</span>
+                                        </div>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() => setRecurringAppointmentOpen(true)}
+                                        className="items-start py-2"
+                                    >
+                                        <Repeat className="h-4 w-4 text-[#155E4B] mt-0.5 shrink-0" />
+                                        <div className="flex flex-col">
+                                            <span className="text-xs font-semibold">Nova série recorrente</span>
+                                            <span className="text-[11px] text-muted-foreground">Criar grade semanal ou quinzenal</span>
+                                        </div>
+                                    </DropdownMenuItem>
+
+                                    <DropdownMenuSeparator />
+
+                                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold px-2 py-1">
+                                        Bloquear
+                                    </DropdownMenuLabel>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            setPreselectedSlot({
+                                                date: format(currentDate, 'yyyy-MM-dd'),
+                                                time: '08:00'
+                                            })
+                                            setBlockModalOpen(true)
+                                        }}
+                                        className="items-start py-2"
+                                    >
+                                        <Lock className="h-4 w-4 text-slate-600 mt-0.5 shrink-0" />
+                                        <div className="flex flex-col">
+                                            <span className="text-xs font-semibold">Bloquear horário</span>
+                                            <span className="text-[11px] text-muted-foreground">Reunião, supervisão ou sala fechada</span>
+                                        </div>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </div>
                     </div>
                 </div>
 
-                {/* Filtros e Ações Secundárias colapsáveis */}
-                <div className={cn(
-                    "flex-wrap items-center gap-2 border-t pt-3 bg-slate-50/50 dark:bg-slate-900/30 p-2.5 rounded-xl border border-slate-200/60 transition-all duration-300 shadow-sm",
-                    showMobileFilters ? "flex" : "hidden"
-                )}>
-                    <Button
-                        variant="outline"
-                        className="gap-2 h-10 text-sm rounded-md px-4 font-semibold"
-                        onClick={() => setRecurringSeriesListOpen(true)}
-                    >
-                        <Repeat className="h-4 w-4" />
-                        Recorrente
-                    </Button>
-                    <Button
-                        variant="outline"
-                        className="gap-2 h-10 text-sm rounded-md px-4 font-semibold"
-                        onClick={() => setAbsenceModalOpen(true)}
-                    >
-                        <UserX className="h-4 w-4" />
-                        Ausência
-                    </Button>
-                    <Button
-                        variant="outline"
-                        className="gap-2 h-10 text-sm rounded-md px-4 font-semibold"
-                        onClick={() => setSuggestionModalOpen(true)}
-                    >
-                        <Lightbulb className="h-4 w-4" />
-                        Sugerir
-                    </Button>
-                    <Button
-                        variant="outline"
-                        className="gap-2 h-10 text-sm border-orange-300 text-orange-700 hover:bg-orange-50 rounded-md px-4 font-semibold"
-                        onClick={() => {
-                            setPreselectedSlot(null)
-                            setIsEncaixeMode(true)
-                            setManualAppointmentOpen(true)
-                        }}
-                    >
-                        <UserPlus className="h-4 w-4" />
-                        Encaixe
-                    </Button>
-                    <Button
-                        variant={showFreeSlots ? 'default' : 'outline'}
-                        className={cn(
-                            'gap-2 h-10 text-sm rounded-md px-4 font-semibold',
-                            showFreeSlots && 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                        )}
-                        onClick={() => setShowFreeSlots(!showFreeSlots)}
-                    >
-                        <EyeOff className="h-4 w-4" />
-                        <span>Horários Livres</span>
-                        {showFreeSlots && <Check className="h-3.5 w-3.5 ml-1" />}
-                    </Button>
-
-                    <Button
-                        variant={hideCancelled ? 'default' : 'outline'}
-                        className={cn(
-                            'gap-2 h-10 text-sm rounded-md px-4 font-semibold transition-all',
-                            hideCancelled
-                                ? 'bg-slate-800 hover:bg-slate-900 text-white shadow-xs'
-                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                        )}
-                        onClick={toggleHideCancelled}
-                        title={hideCancelled ? 'Agendamentos cancelados estão ocultos na grade. Clique para exibir.' : 'Clique para ocultar os agendamentos cancelados da grade.'}
-                    >
-                        {hideCancelled ? <EyeOff className="h-4 w-4 text-emerald-400 shrink-0" /> : <Eye className="h-4 w-4 text-slate-500 shrink-0" />}
-                        <span>{hideCancelled ? 'Cancelados Ocultos' : 'Ocultar Cancelados'}</span>
-                    </Button>
-
-                    {cancelledInCurrentPeriod.length > 0 && (
-                        <Button
-                            variant="outline"
-                            className="gap-1.5 h-10 text-sm border-red-200 text-red-700 hover:bg-red-50 hover:border-red-300 rounded-md px-3.5 font-semibold shrink-0"
-                            onClick={() => setBatchCleaningOpen(true)}
-                            title="Excluir todos os agendamentos cancelados visíveis neste período"
-                        >
-                            <Trash2 className="h-4 w-4 text-red-600 shrink-0" />
-                            <span>Limpar Cancelados ({cancelledInCurrentPeriod.length})</span>
-                        </Button>
-                    )}
-
-                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn(
-                                "h-9 px-3 text-xs font-semibold rounded-md transition-all",
-                                confirmationFilter === 'ALL'
-                                    ? "bg-white dark:bg-slate-900 text-foreground shadow-xs"
-                                    : "text-muted-foreground hover:text-foreground"
-                            )}
-                            onClick={() => setConfirmationFilter('ALL')}
-                        >
-                            Todos
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn(
-                                "h-9 px-3 text-xs font-semibold rounded-md gap-1.5 transition-all",
-                                confirmationFilter === 'CONFIRMED'
-                                    ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 hover:text-white"
-                                    : "text-muted-foreground hover:text-foreground"
-                            )}
-                            onClick={() => setConfirmationFilter('CONFIRMED')}
-                        >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Confirmados
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn(
-                                "h-9 px-3 text-xs font-semibold rounded-md gap-1.5 transition-all",
-                                confirmationFilter === 'PENDING'
-                                    ? "bg-amber-600 text-white shadow-xs hover:bg-amber-700 hover:text-white"
-                                    : "text-muted-foreground hover:text-foreground"
-                            )}
-                            onClick={() => setConfirmationFilter('PENDING')}
-                        >
-                            <Clock className="w-3.5 h-3.5" />
-                            A Confirmar
-                        </Button>
-                    </div>
-                    
-                    <div className="hidden md:block w-px h-6 bg-border mx-1" />
-                    
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild disabled={isDoctor && !isCoordinator}>
-                            <Button
-                                variant="outline"
-                                className="w-full md:w-[240px] lg:w-[300px] h-10 text-sm rounded-md border border-slate-200 dark:border-slate-800 shadow-sm bg-white dark:bg-slate-900 justify-between px-3"
-                            >
-                                <div className="flex items-center gap-2 truncate text-left">
-                                    <Stethoscope className="h-4 w-4 text-muted-foreground shrink-0" />
-                                    <span className="truncate">
-                                        {selectedDoctorIds.length === 0
-                                            ? 'Todos os Profissionais'
-                                            : selectedDoctorIds.length === 1
-                                                ? (doctorsList?.find((d: any) => d.id === selectedDoctorIds[0])?.user?.full_name || '1 Profissional')
-                                                : `${selectedDoctorIds.length} Terapeutas Selecionadas`}
-                                    </span>
-                                </div>
-                                {selectedDoctorIds.length > 1 && (
-                                    <Badge variant="secondary" className="ml-1.5 px-1.5 py-0 text-[11px] h-5 bg-emerald-100 text-emerald-800 font-bold shrink-0">
-                                        {selectedDoctorIds.length}
-                                    </Badge>
-                                )}
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-[300px] max-h-[380px] overflow-y-auto p-1.5 space-y-1">
-                            <div className="flex items-center justify-between px-2 py-1.5 border-b mb-1">
-                                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Filtrar Terapeutas</span>
-                                <div className="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => setSelectedDoctorIds([])}
-                                        className="text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                                    >
-                                        Limpar
-                                    </button>
-                                    <span className="text-slate-300">|</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (doctorsList) {
-                                                setSelectedDoctorIds(doctorsList.filter((d: any) => d.id).map((d: any) => d.id))
-                                            }
-                                        }}
-                                        className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700"
-                                    >
-                                        Todas
-                                    </button>
-                                </div>
-                            </div>
-
+                {/* Micro-faixa discreta de chips ativos (só aparece quando algum filtro está ligado) */}
+                {activeFiltersCount > 0 && (
+                    <div className="mt-1.5 px-3 py-1.5 rounded-lg bg-[#FAFAF8] dark:bg-slate-900/60 border border-[#E3EAE6] dark:border-slate-800 flex items-center flex-wrap gap-1.5 text-[11px]">
+                        <span className="text-[#6A7F78] dark:text-slate-400 mr-0.5">Filtros ativos:</span>
+                        {confirmationFilter === 'CONFIRMED' && (
                             <button
                                 type="button"
-                                onClick={() => setSelectedDoctorIds([])}
-                                className={cn(
-                                    "w-full flex items-center justify-between p-2 rounded-md text-left text-xs font-medium transition-colors",
-                                    selectedDoctorIds.length === 0
-                                        ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold"
-                                        : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-                                )}
+                                onClick={() => setConfirmationFilter('ALL')}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E6F2EE] text-[#155E4B] font-medium hover:bg-[#D5EAE3] cursor-pointer"
                             >
-                                <span>Ver Todos os Profissionais</span>
-                                {selectedDoctorIds.length === 0 && <Check className="h-4 w-4 text-emerald-600" />}
+                                <span>Somente confirmados</span>
+                                <X className="h-3 w-3" />
                             </button>
-
-                            {doctorsList?.filter((d: any) => d.id && d.user).map((doctor: any) => {
-                                const isSelected = selectedDoctorIds.includes(doctor.id)
-                                const avail = professionalAvailability.find((p) => p.id === doctor.id)
-                                return (
-                                    <button
-                                        key={doctor.id}
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedDoctorIds(prev => {
-                                                if (prev.includes(doctor.id)) {
-                                                    return prev.filter(id => id !== doctor.id)
-                                                } else {
-                                                    return [...prev, doctor.id]
-                                                }
-                                            })
-                                        }}
-                                        className={cn(
-                                            "w-full flex items-center justify-between p-2 rounded-md text-left text-xs font-medium transition-colors",
-                                            isSelected
-                                                ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-semibold"
-                                                : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
-                                        )}
-                                    >
-                                        <div className="flex items-center gap-2 truncate mr-2">
-                                            <span className={cn(
-                                                'w-2 h-2 rounded-full shrink-0',
-                                                avail?.isBusy ? 'bg-red-500' : 'bg-green-500'
-                                            )} />
-                                            <span className="truncate">{doctor.user?.full_name || 'Profissional'}</span>
-                                            <span className="text-[11px] text-muted-foreground font-normal shrink-0">
-                                                ({doctor.specialty || 'Geral'})
-                                            </span>
-                                        </div>
-                                        <div className={cn(
-                                            "w-4 h-4 rounded flex items-center justify-center border shrink-0 text-[10px]",
-                                            isSelected ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300 dark:border-slate-600"
-                                        )}>
-                                            {isSelected && <Check className="w-3 h-3 text-white" />}
-                                        </div>
-                                    </button>
-                                )
-                            })}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                    
-                    <div className="relative w-full md:w-auto">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <input
-                            type="text"
-                            placeholder="Buscar paciente..."
-                            value={patientSearch}
-                            onChange={(e) => setPatientSearch(e.target.value)}
-                            className="h-10 w-full md:w-[180px] pl-9 pr-8 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1"
-                        />
-                        {patientSearch && (
+                        )}
+                        {confirmationFilter === 'PENDING' && (
+                            <button
+                                type="button"
+                                onClick={() => setConfirmationFilter('ALL')}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium hover:bg-amber-200/80 cursor-pointer"
+                            >
+                                <span>A confirmar</span>
+                                <X className="h-3 w-3" />
+                            </button>
+                        )}
+                        {showFreeSlots && (
+                            <button
+                                type="button"
+                                onClick={() => setShowFreeSlots(false)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E6F2EE] text-[#155E4B] font-medium hover:bg-[#D5EAE3] cursor-pointer"
+                            >
+                                <span>Horários livres destacados</span>
+                                <X className="h-3 w-3" />
+                            </button>
+                        )}
+                        {hideCancelled && (
+                            <button
+                                type="button"
+                                onClick={toggleHideCancelled}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-medium hover:bg-slate-300/70 cursor-pointer"
+                            >
+                                <span>Cancelados ocultos</span>
+                                <X className="h-3 w-3" />
+                            </button>
+                        )}
+                        {patientSearch.trim() && (
                             <button
                                 type="button"
                                 onClick={() => setPatientSearch('')}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E6F2EE] text-[#155E4B] font-medium hover:bg-[#D5EAE3] cursor-pointer"
                             >
-                                <X className="h-4 w-4" />
+                                <span>Paciente: {patientSearch.trim()}</span>
+                                <X className="h-3 w-3" />
                             </button>
                         )}
+                        <button
+                            type="button"
+                            onClick={clearAgendaFilters}
+                            className="text-[#526660] hover:text-[#0F1F1B] dark:text-slate-400 dark:hover:text-slate-200 underline ml-1 cursor-pointer"
+                        >
+                            Limpar
+                        </button>
                     </div>
-                </div>
+                )}
             </div>
 
-
-
             {/* Calendar Grid */}
-            <Card className="flex-1 overflow-x-auto overflow-y-auto scrollbar-thin select-none touch-pan-x touch-pan-y relative border shadow-inner">
+            <Card className="flex-1 overflow-x-auto overflow-y-auto scrollbar-thin select-none touch-pan-x touch-pan-y relative rounded-xl border border-[#DCE3DF] dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm">
                 {calendarStyle === 'standard' ? (
-                <div className="min-w-[950px] md:min-w-[1000px]">
+                <div className={view === 'week' ? 'min-w-[950px] md:min-w-[1000px]' : 'w-full'}>
                     {/* Header Row com Layout Original e Fundo Acetinado Discreto */}
-                    <div className="grid grid-cols-8 border-b sticky top-0 bg-slate-50/90 backdrop-blur-md dark:bg-slate-900/90 z-10 shadow-sm border-slate-200/50 transition-all duration-300">
+                    <div className={cn(
+                        'grid border-b sticky top-0 bg-slate-50/90 backdrop-blur-md dark:bg-slate-900/90 z-10 shadow-sm border-slate-200/50 transition-all duration-300',
+                        view === 'week' ? 'grid-cols-8' : 'grid-cols-[88px_1fr]'
+                    )}>
                         <div className="py-2 px-3 text-xs font-medium text-muted-foreground border-r text-center flex items-center justify-center h-full uppercase tracking-wider">
                             Horário
                         </div>
@@ -1401,7 +1774,14 @@ export default function AgendaPage() {
                         )}
 
                         {TIME_SLOTS.map((time) => (
-                            <div key={time} id={`time-slot-${time}`} className="grid grid-cols-8 border-b min-h-[80px]">
+                            <div
+                                key={time}
+                                id={`time-slot-${time}`}
+                                className={cn(
+                                    'grid border-b min-h-[80px]',
+                                    view === 'week' ? 'grid-cols-8' : 'grid-cols-[88px_1fr]'
+                                )}
+                            >
                                 {/* Time Label */}
                                 <div className="p-2 text-xs text-muted-foreground text-center border-r font-medium -mt-2">
                                     {time}
@@ -1765,7 +2145,7 @@ export default function AgendaPage() {
                         ))}
                     </div>
                 </div>
-                ) : (
+                ) : calendarStyle === 'timeline' ? (
                 /* ============ TIMELINE / GOOGLE CALENDAR STYLE ============ */
                 <div className="min-w-[800px]">
                     <table className="w-full table-fixed border-collapse">
@@ -2067,6 +2447,422 @@ export default function AgendaPage() {
                         </tbody>
                     </table>
                 </div>
+                ) : (
+                /* ============ TIMELINE PARALELA POR TERAPEUTA (DIA E SEMANA) ============ */
+                (() => {
+                    const isWeekTimeline = view === 'week'
+                    const isViewingToday = isSameDay(currentDate, new Date())
+                    const currentHourSlot = !isWeekTimeline && isViewingToday
+                        ? `${String(new Date().getHours()).padStart(2, '0')}:00`
+                        : null
+                    const gridColumns = isWeekTimeline
+                        ? '224px repeat(7, minmax(156px, 1fr))'
+                        : `224px repeat(${TIME_SLOTS.length}, minmax(136px, 1fr))`
+
+                    const renderTherapistCard = (appointment: Appointment, doctor: any, doctorColor: typeof DOCTOR_COLORS[0]) => {
+                        const apptStatus = String(appointment.status)
+                        const isOnline = (appointment as any).appointment_type === 'online'
+                        const isCancelled = apptStatus === 'CANCELLED'
+                        const isCompleted = apptStatus === 'COMPLETED'
+                        const duration = getAppointmentDuration(appointment, schedulesData)
+                        const endTime = calcEndTime(appointment.appointment_time.substring(0, 5), duration)
+                        const displayTitle = (appointment as any).appointment_type === 'STUDENT'
+                            ? `Mentoria: ${(appointment as any).student?.full_name || (appointment as any).mentoring_notes || 'Mentoria'}`
+                            : (appointment as any).appointment_type === 'SUPERVISION'
+                                ? `Supervisão: ${(appointment as any).professional_supervised?.user?.full_name || (appointment as any).supervision_notes || 'Supervisão'}`
+                                : ((appointment as any).appointment_type === 'BLOCK' || !appointment.patient)
+                                    ? `[Bloqueio] ${(appointment as any).schedule_overrides?.block_title || 'Compromisso Interno'}`
+                                    : appointment.patient.full_name
+
+                        return (
+                            <TooltipProvider key={appointment.id}>
+                                <Tooltip delayDuration={200}>
+                                    <TooltipTrigger asChild>
+                                        <div
+                                            draggable={!isCancelled && !isCompleted}
+                                            onDragStart={(e) => handleDragStart(e, appointment)}
+                                            onClick={(e) => {
+                                                e.stopPropagation()
+                                                setSelectedAppointmentId(appointment.id)
+                                                setDetailsDrawerOpen(true)
+                                            }}
+                                            className={cn(
+                                                'w-full rounded-lg border-l-4 p-1.5 text-xs flex flex-col shadow-sm hover:shadow-md transition-all cursor-pointer',
+                                                isCancelled
+                                                    ? 'bg-red-50/90 dark:bg-red-950/20 border-l-red-500 text-red-700 dark:text-red-400 opacity-75'
+                                                    : isCompleted
+                                                        ? 'bg-gray-100 dark:bg-slate-800 border-l-gray-400 text-gray-500 opacity-70'
+                                                        : `${doctorColor.bg} ${doctorColor.text} ${doctorColor.border.replace('border-', 'border-l-')}`,
+                                                draggedAppointment?.id === appointment.id && 'opacity-50 border-dashed'
+                                            )}
+                                        >
+                                            <div className={cn('font-bold truncate text-xs leading-tight', isCancelled && 'line-through')}>
+                                                {displayTitle}
+                                            </div>
+                                            <div className="flex items-center gap-1 mt-0.5 text-[10px] font-medium opacity-90 tabular-nums">
+                                                <Clock className="h-2.5 w-2.5 shrink-0" />
+                                                <span>{appointment.appointment_time.substring(0, 5)} – {endTime}</span>
+                                                {(appointment as any).series_id && (
+                                                    <Repeat className="h-2.5 w-2.5 ml-0.5 text-blue-600 shrink-0" />
+                                                )}
+                                                {isOnline && (
+                                                    <Video className="h-2.5 w-2.5 ml-0.5 text-emerald-700 shrink-0" />
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center justify-between gap-1 mt-1.5">
+                                                <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                                    {(appointment as any).co_doctor && (
+                                                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-teal-800 bg-teal-100/90 px-1 py-0.5 rounded">
+                                                            <Users className="w-2.5 h-2.5" />
+                                                            Co
+                                                        </span>
+                                                    )}
+                                                    {(apptStatus === 'WAITING' || (appointment as any).checkin_confirmed_at) && (
+                                                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-teal-800 bg-teal-100/90 px-1.5 py-0.5 rounded">
+                                                            <UserCheck className="w-2.5 h-2.5" />
+                                                            Presente
+                                                        </span>
+                                                    )}
+                                                    {apptStatus === 'CONFIRMED' && !(appointment as any).checkin_confirmed_at && (
+                                                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded">
+                                                            <CheckCircle2 className="w-2.5 h-2.5" />
+                                                            Confirmado
+                                                        </span>
+                                                    )}
+                                                    {(apptStatus === 'SCHEDULED' || apptStatus === 'PENDING_PAYMENT' || apptStatus === 'PENDING') && (
+                                                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-amber-800 bg-amber-100/90 px-1.5 py-0.5 rounded">
+                                                            <Clock className="w-2.5 h-2.5" />
+                                                            A Confirmar
+                                                        </span>
+                                                    )}
+                                                    {apptStatus === 'CHECKED_IN' && !(appointment as any).checkin_confirmed_at && (
+                                                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-800 bg-blue-100/90 px-1.5 py-0.5 rounded">
+                                                            Recepção
+                                                        </span>
+                                                    )}
+                                                    {isCompleted && (
+                                                        <span className="text-[9px] font-medium text-slate-500">Concluído</span>
+                                                    )}
+                                                </div>
+
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                                                        <Button variant="ghost" size="icon" className="h-5 w-5 -mr-1 hover:bg-black/10 shrink-0">
+                                                            <MoreVertical className="w-3 h-3" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                                        <DropdownMenuItem onClick={() => {
+                                                            setSelectedAppointmentId(appointment.id)
+                                                            setDetailsDrawerOpen(true)
+                                                        }}>
+                                                            <User className="w-4 h-4 mr-2" />
+                                                            Ver Detalhes
+                                                        </DropdownMenuItem>
+                                                        {!isCancelled && (
+                                                            <DropdownMenuItem
+                                                                onClick={() => {
+                                                                    setSelectedAppointmentId(appointment.id)
+                                                                    setDetailsDrawerOpen(true)
+                                                                }}
+                                                                className="text-emerald-700 dark:text-emerald-400 font-semibold"
+                                                            >
+                                                                <UserCheck className="w-4 h-4 mr-2 text-emerald-600" />
+                                                                {apptStatus === 'IN_PROGRESS' || (appointment as any).doctor_checked_in_at || (appointment as any).checkin_confirmed_at || apptStatus === 'WAITING' ? 'Ver Atendimento / Prontuário' : 'Paciente Compareceu (Check-in)'}
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {apptStatus === 'NO_SHOW' && (
+                                                            <DropdownMenuItem
+                                                                className="text-emerald-700 dark:text-emerald-400 font-semibold"
+                                                                onClick={() => revertStatusMutation.mutate(appointment.id)}
+                                                            >
+                                                                <Undo2 className="w-4 h-4 mr-2 text-emerald-600" />
+                                                                Desfazer Falta (Retornar)
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {(apptStatus === 'CONFIRMED' || apptStatus === 'PENDING_PAYMENT') && (
+                                                            <DropdownMenuItem
+                                                                className="text-amber-700 dark:text-amber-400 font-medium"
+                                                                onClick={() => setCancellingId(appointment.id)}
+                                                            >
+                                                                <X className="w-4 h-4 mr-2" />
+                                                                Cancelar
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {(appointment as any).series_id && (apptStatus === 'CONFIRMED' || apptStatus === 'PENDING_PAYMENT') && (
+                                                            <>
+                                                                <DropdownMenuItem onClick={() => setEditingSeriesId((appointment as any).series_id)}>
+                                                                    <Repeat className="w-4 h-4 mr-2" />
+                                                                    Editar Série
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    className="text-amber-700 dark:text-amber-400 font-medium"
+                                                                    onClick={() => {
+                                                                        setCancellingSeriesId((appointment as any).series_id)
+                                                                        setCancelSeriesStep(1)
+                                                                    }}
+                                                                >
+                                                                    <Repeat className="w-4 h-4 mr-2" />
+                                                                    Cancelar Série
+                                                                </DropdownMenuItem>
+                                                            </>
+                                                        )}
+                                                        {canDeleteAppointment && (
+                                                            <>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem
+                                                                    className="text-destructive focus:text-destructive font-semibold"
+                                                                    onClick={() => setDeletingAppointmentId(appointment.id)}
+                                                                >
+                                                                    <Trash2 className="w-4 h-4 mr-2" />
+                                                                    Excluir da Grade
+                                                                </DropdownMenuItem>
+                                                            </>
+                                                        )}
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top" className="max-w-xs">
+                                        <div className="space-y-1 text-xs">
+                                            <p className="font-semibold text-sm">{displayTitle}</p>
+                                            <p><strong>{profLabel.singular}:</strong> {doctor.user?.full_name || 'Profissional'}</p>
+                                            {(appointment as any).co_doctor && (
+                                                <p><strong>Co-Terapeuta:</strong> {(appointment as any).co_doctor?.user?.full_name || 'Profissional'}</p>
+                                            )}
+                                            <p><strong>Horário:</strong> {appointment.appointment_time.substring(0, 5)} – {endTime}</p>
+                                            <p><strong>Status:</strong> <span className="capitalize">{apptStatus.replace('_', ' ').toLowerCase()}</span></p>
+                                        </div>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        )
+                    }
+
+                    return (
+                <div className={isWeekTimeline ? 'min-w-[1160px]' : 'min-w-[1260px]'}>
+                    <div
+                        className="grid border-b border-[#E3EAE6] dark:border-slate-800 sticky top-0 bg-[#FAFAF8]/95 dark:bg-slate-900/95 backdrop-blur-sm z-10"
+                        style={{ gridTemplateColumns: gridColumns }}
+                    >
+                        <div className="py-2.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-r border-[#E3EAE6] dark:border-slate-800 flex items-center justify-between sticky left-0 bg-[#FAFAF8]/95 dark:bg-slate-900/95 z-20">
+                            <span>{profLabel.singular}</span>
+                            <span className="text-[10px] font-medium normal-case text-[#155E4B] dark:text-emerald-300 bg-[#E6F2EE] dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
+                                {isWeekTimeline ? 'Semana' : format(currentDate, 'dd/MM', { locale: ptBR })}
+                            </span>
+                        </div>
+                        {isWeekTimeline ? (
+                            days.map((day) => {
+                                const todayCol = isSameDay(day, new Date())
+                                return (
+                                    <button
+                                        key={day.toISOString()}
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedDate(day)
+                                            setView('day')
+                                        }}
+                                        title={`Abrir horários detalhados de ${format(day, "EEEE, d 'de' MMMM", { locale: ptBR })}`}
+                                        className={cn(
+                                            'py-2 px-2 text-center border-r last:border-r-0 border-[#EEF2F0] dark:border-slate-800 transition-colors hover:bg-[#F2F5F3] dark:hover:bg-slate-800/70 cursor-pointer',
+                                            todayCol && 'bg-[#E6F2EE]/55 dark:bg-emerald-950/30'
+                                        )}
+                                    >
+                                        <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            {format(day, 'EEE', { locale: ptBR })}
+                                        </div>
+                                        <div
+                                            className={cn(
+                                                'mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-full text-sm font-bold tabular-nums',
+                                                todayCol ? 'bg-[#155E4B] text-white' : 'text-foreground'
+                                            )}
+                                        >
+                                            {format(day, 'd')}
+                                        </div>
+                                    </button>
+                                )
+                            })
+                        ) : (
+                            TIME_SLOTS.map((time) => {
+                                const isCurrentHour = currentHourSlot === time
+                                return (
+                                    <div
+                                        key={time}
+                                        className={cn(
+                                            'py-2 px-2 text-center text-xs font-medium border-r last:border-r-0 border-[#EEF2F0] dark:border-slate-800 tabular-nums flex items-center justify-center gap-1',
+                                            isCurrentHour
+                                                ? 'bg-[#E6F2EE]/80 dark:bg-emerald-950/40 text-[#155E4B] dark:text-emerald-300 font-semibold'
+                                                : 'text-muted-foreground'
+                                        )}
+                                    >
+                                        <span>{time}</span>
+                                        {isCurrentHour && (
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[#155E4B] shrink-0" title="Horário atual" />
+                                        )}
+                                    </div>
+                                )
+                            })
+                        )}
+                    </div>
+
+                    {activeTherapistsForTimeline.length === 0 ? (
+                        <div className="py-16 text-center text-sm text-muted-foreground">
+                            Nenhum profissional disponível para o filtro selecionado.
+                        </div>
+                    ) : (
+                        activeTherapistsForTimeline.map((doctor: any) => {
+                            const doctorColor = getDoctorColor(doctor.id)
+                            const avail = professionalAvailability.find((p) => p.id === doctor.id)
+                            const periodAppointments = isWeekTimeline
+                                ? days.flatMap((d) => getAppointmentsForDay(d)).filter(
+                                    (a) => a.doctor?.id === doctor.id || (a as any).co_doctor?.id === doctor.id
+                                )
+                                : getAppointmentsForDay(currentDate).filter(
+                                    (a) => a.doctor?.id === doctor.id || (a as any).co_doctor?.id === doctor.id
+                                )
+                            const activePeriodCount = periodAppointments.filter((a) => String(a.status) !== 'CANCELLED').length
+
+                            return (
+                                <div
+                                    key={doctor.id}
+                                    className="grid border-b border-[#EEF2F0] dark:border-slate-800 min-h-[104px]"
+                                    style={{ gridTemplateColumns: gridColumns }}
+                                >
+                                    <div className="p-3 border-r border-[#E3EAE6] dark:border-slate-800 bg-[#FAFAF8]/95 dark:bg-slate-900/80 flex flex-col justify-center sticky left-0 z-[5]">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <span
+                                                className={cn(
+                                                    'w-2 h-2 rounded-full shrink-0',
+                                                    avail?.isBusy ? 'bg-rose-500' : 'bg-[#155E4B]'
+                                                )}
+                                                title={avail?.isBusy ? 'Em atendimento agora' : 'Livre agora'}
+                                            />
+                                            <span className="text-xs font-semibold text-foreground truncate">
+                                                {doctor.user?.full_name || 'Profissional'}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2 pl-4 mt-1">
+                                            <span className="text-[11px] text-muted-foreground truncate">
+                                                {doctor.specialty || 'Geral'}
+                                            </span>
+                                            <span className="text-[10px] font-medium text-[#526660] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#E3EAE6] dark:border-slate-700 px-1.5 py-0.5 rounded-full shrink-0 tabular-nums">
+                                                {activePeriodCount === 0
+                                                    ? 'Livre'
+                                                    : activePeriodCount === 1
+                                                        ? '1 sessão'
+                                                        : `${activePeriodCount} sessões`}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {isWeekTimeline ? (
+                                        days.map((day) => {
+                                            const todayCol = isSameDay(day, new Date())
+                                            const dayStr = format(day, 'yyyy-MM-dd')
+                                            const dayCellAppointments = periodAppointments.filter(
+                                                (a) => a.appointment_date === dayStr
+                                            )
+
+                                            return (
+                                                <div
+                                                    key={`${doctor.id}-${dayStr}`}
+                                                    onClick={() => {
+                                                        if (dayCellAppointments.length === 0) {
+                                                            setPreselectedSlot({
+                                                                date: dayStr,
+                                                                time: '08:00',
+                                                                doctorId: doctor.id,
+                                                            })
+                                                            setIsEncaixeMode(false)
+                                                            setManualAppointmentOpen(true)
+                                                        }
+                                                    }}
+                                                    onDragOver={(e) => {
+                                                        if (draggedAppointment?.doctor?.id === doctor.id) {
+                                                            handleDragOver(e, day, draggedAppointment.appointment_time?.substring(0, 5) || '08:00')
+                                                        }
+                                                    }}
+                                                    onDrop={(e) => {
+                                                        if (draggedAppointment?.doctor?.id === doctor.id) {
+                                                            handleDrop(e, day, draggedAppointment.appointment_time?.substring(0, 5) || '08:00')
+                                                        }
+                                                    }}
+                                                    className={cn(
+                                                        'p-1.5 border-r last:border-r-0 border-[#F1F5F3] dark:border-slate-800/80 transition-colors cursor-pointer relative',
+                                                        todayCol && 'bg-[#E6F2EE]/15 dark:bg-emerald-950/10',
+                                                        'hover:bg-slate-50/80 dark:hover:bg-slate-900/40'
+                                                    )}
+                                                >
+                                                    {dayCellAppointments.length > 0 && (
+                                                        <div className="flex flex-col gap-1.5">
+                                                            {dayCellAppointments.map((appointment) =>
+                                                                renderTherapistCard(appointment, doctor, doctorColor)
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )
+                                        })
+                                    ) : (
+                                        TIME_SLOTS.map((time) => {
+                                            const slotHour = parseInt(time.split(':')[0], 10)
+                                            const isCurrentHour = currentHourSlot === time
+                                            const cellAppointments = periodAppointments.filter(
+                                                (a) => parseInt(a.appointment_time?.substring(0, 2) || '-1', 10) === slotHour
+                                            )
+                                            const freeStatus = showFreeSlots ? getSlotFreeStatus(currentDate, time) : null
+                                            const isDoctorFreeHere = Boolean(freeStatus?.freeDoctors?.some((fd) => fd.id === doctor.id))
+
+                                            return (
+                                                <div
+                                                    key={`${doctor.id}-${time}`}
+                                                    onClick={() => {
+                                                        if (cellAppointments.length === 0) {
+                                                            setPreselectedSlot({
+                                                                date: format(currentDate, 'yyyy-MM-dd'),
+                                                                time,
+                                                                doctorId: doctor.id,
+                                                            })
+                                                            setIsEncaixeMode(false)
+                                                            setManualAppointmentOpen(true)
+                                                        }
+                                                    }}
+                                                    onDragOver={(e) => cellAppointments.length === 0 && draggedAppointment?.doctor?.id === doctor.id && handleDragOver(e, currentDate, time)}
+                                                    onDrop={(e) => cellAppointments.length === 0 && draggedAppointment?.doctor?.id === doctor.id && handleDrop(e, currentDate, time)}
+                                                    className={cn(
+                                                        'p-1.5 border-r last:border-r-0 border-[#F1F5F3] dark:border-slate-800/80 transition-colors cursor-pointer relative',
+                                                        isCurrentHour && !showFreeSlots && 'bg-[#E6F2EE]/20 dark:bg-emerald-950/10',
+                                                        showFreeSlots && isDoctorFreeHere
+                                                            ? 'bg-[#E6F2EE]/70 hover:bg-[#D5EAE3] dark:bg-emerald-950/30'
+                                                            : 'hover:bg-slate-50/80 dark:hover:bg-slate-900/40'
+                                                    )}
+                                                >
+                                                    {cellAppointments.length > 0 ? (
+                                                        <div className="flex flex-col gap-1.5">
+                                                            {cellAppointments.map((appointment) =>
+                                                                renderTherapistCard(appointment, doctor, doctorColor)
+                                                            )}
+                                                        </div>
+                                                    ) : showFreeSlots && isDoctorFreeHere ? (
+                                                        <div className="h-full min-h-[72px] flex items-center justify-center">
+                                                            <span className="text-[10px] font-medium text-[#155E4B] bg-white/90 px-2 py-0.5 rounded-full border border-[#C6E1D7]">
+                                                                Livre
+                                                            </span>
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+                                            )
+                                        })
+                                    )}
+                                </div>
+                            )
+                        })
+                    )}
+                </div>
+                    )
+                })()
                 )}
             </Card>
 
@@ -2271,7 +3067,7 @@ export default function AgendaPage() {
                         setIsEncaixeMode(false)
                     }
                 }}
-                preselectedDoctorId={selectedDoctorIds.length === 1 ? selectedDoctorIds[0] : (isDoctor && user ? doctorsList?.find((d: any) => d.user_id === user.id)?.id : undefined)}
+                preselectedDoctorId={preselectedSlot?.doctorId || (selectedDoctorIds.length === 1 ? selectedDoctorIds[0] : (isDoctor && user ? doctorsList?.find((d: any) => d.user_id === user.id)?.id : undefined))}
                 preselectedDate={preselectedSlot?.date}
                 preselectedTime={preselectedSlot?.time}
                 onSuccess={(appointmentDate) => {
@@ -2290,7 +3086,7 @@ export default function AgendaPage() {
                 onOpenChange={setBlockModalOpen}
                 preselectedDate={preselectedSlot?.date}
                 preselectedTime={preselectedSlot?.time}
-                preselectedDoctorId={selectedDoctorIds.length === 1 ? selectedDoctorIds[0] : (isDoctor && user ? doctorsList?.find((d: any) => d.user_id === user.id)?.id : undefined)}
+                preselectedDoctorId={preselectedSlot?.doctorId || (selectedDoctorIds.length === 1 ? selectedDoctorIds[0] : (isDoctor && user ? doctorsList?.find((d: any) => d.user_id === user.id)?.id : undefined))}
                 doctors={doctorsList}
                 onSuccess={(appointmentDate) => {
                     setSelectedDate(parseISO(appointmentDate))
@@ -2381,6 +3177,12 @@ export default function AgendaPage() {
                 }}
             />
 
+            <RoomQrModal
+                open={qrModalOpen}
+                onOpenChange={setQrModalOpen}
+                hideTrigger
+            />
+
             {/* Reschedule Confirmation Dialog */}
             <Dialog open={rescheduleConfirmOpen} onOpenChange={setRescheduleConfirmOpen}>
                 <DialogContent>
@@ -2442,12 +3244,12 @@ export default function AgendaPage() {
                         <div className="flex-1 flex flex-col min-h-0">
                             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
                                 <div className="flex items-center gap-2">
-                                    <Megaphone className="w-5 h-5 text-amber-500 animate-pulse" />
+                                    <Megaphone className="w-5 h-5 text-[#155E4B]" />
                                     <h3 className="text-lg font-bold text-slate-950 dark:text-slate-50">Mural de Recados</h3>
                                     <Link 
                                         href="/dashboard/help#mural-de-recados" 
                                         target="_blank"
-                                        className="text-slate-400 hover:text-emerald-500 transition-colors"
+                                        className="text-slate-400 hover:text-[#155E4B] transition-colors"
                                         title="Para que serve? Clique para abrir o guia de ajuda."
                                     >
                                         <HelpCircle className="w-4 h-4" />
@@ -2466,7 +3268,7 @@ export default function AgendaPage() {
                                                 setIsCreateOpen(true)
                                             }}
                                             size="sm"
-                                            className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-md flex items-center gap-1.5 shadow-md shadow-amber-500/10 font-semibold"
+                                            className="bg-[#155E4B] hover:bg-[#114D3D] text-white rounded-lg flex items-center gap-1.5 shadow-sm font-semibold"
                                         >
                                             <Plus className="w-4 h-4" />
                                             Novo Comunicado
@@ -2551,7 +3353,7 @@ export default function AgendaPage() {
                                                                         <Edit3 className="w-3.5 h-3.5" />
                                                                     </button>
                                                                     <button 
-                                                                        onClick={() => handleDeleteBulletin(b.id)}
+                                                                        onClick={() => setDeletingBulletinId(b.id)}
                                                                         className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-rose-600 hover:text-rose-700 transition-colors"
                                                                         title="Excluir comunicado"
                                                                     >
@@ -2685,15 +3487,8 @@ export default function AgendaPage() {
 
                         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 mt-6">
                             <Button
-                                onClick={() => {
-                                    if (window.confirm('Deseja limpar todos os campos do formulário?')) {
-                                        setBulletinTitle('')
-                                        setBulletinContent('')
-                                        setBulletinType('info')
-                                        setBulletinTarget('internal')
-                                        setBulletinPinned(false)
-                                    }
-                                }}
+                                type="button"
+                                onClick={() => setConfirmClearBulletinOpen(true)}
                                 variant="outline"
                                 size="sm"
                                 className="rounded-md border-slate-200 text-slate-600"
@@ -2717,7 +3512,7 @@ export default function AgendaPage() {
                                     onClick={handleSaveBulletin}
                                     disabled={isSubmittingBulletin || !bulletinTitle.trim() || !bulletinContent.trim()}
                                     size="sm"
-                                    className="bg-amber-500 text-white hover:bg-amber-600 rounded-md px-5 shadow-lg shadow-amber-500/10 font-semibold"
+                                    className="bg-[#155E4B] hover:bg-[#114D3D] text-white rounded-md px-5 shadow-sm font-semibold"
                                 >
                                     {isSubmittingBulletin ? (
                                         <>
@@ -2733,6 +3528,62 @@ export default function AgendaPage() {
                     </div>
                 </div>
             )}
+
+            {/* Confirmação editorial de exclusão de comunicado do Mural */}
+            <Dialog open={!!deletingBulletinId} onOpenChange={(open) => !open && setDeletingBulletinId(null)}>
+                <DialogContent className="max-w-md rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-destructive">
+                            <Trash2 className="h-5 w-5" />
+                            <span>Excluir comunicado</span>
+                        </DialogTitle>
+                        <DialogDescription>
+                            Tem certeza que deseja excluir este comunicado do mural? Esta ação não pode ser desfeita.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setDeletingBulletinId(null)}>
+                            Voltar
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={() => deletingBulletinId && handleDeleteBulletin(deletingBulletinId)}
+                        >
+                            Confirmar exclusão
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Confirmação editorial para limpar formulário de comunicado */}
+            <Dialog open={confirmClearBulletinOpen} onOpenChange={setConfirmClearBulletinOpen}>
+                <DialogContent className="max-w-md rounded-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Limpar formulário</DialogTitle>
+                        <DialogDescription>
+                            Deseja limpar todos os campos preenchidos deste comunicado?
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setConfirmClearBulletinOpen(false)}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            className="bg-[#155E4B] hover:bg-[#114D3D] text-white"
+                            onClick={() => {
+                                setBulletinTitle('')
+                                setBulletinContent('')
+                                setBulletinType('info')
+                                setBulletinTarget('internal')
+                                setBulletinPinned(false)
+                                setConfirmClearBulletinOpen(false)
+                            }}
+                        >
+                            Limpar campos
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

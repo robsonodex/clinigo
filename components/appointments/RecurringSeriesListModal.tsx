@@ -166,7 +166,8 @@ export function RecurringSeriesListModal({
             return (Array.isArray(data) ? data : (data?.series || data?.data || [])) as RecurringSeries[]
         },
         enabled: open,
-        staleTime: 30 * 1000,
+        staleTime: 60 * 1000,
+        placeholderData: (previousData) => previousData,
     })
 
     // Fetch doctors for filter (ou usa lista repassada da tela de agenda)
@@ -270,15 +271,15 @@ export function RecurringSeriesListModal({
     return (
         <>
             <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
-                    {/* Header */}
+                <DialogContent hideCloseButton className="max-w-4xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+                    {/* Header simétrico — sem botão X redundante no topo (fechamento pelo botão Fechar, Esc ou clique fora) */}
                     <DialogHeader className="p-5 pb-4 border-b shrink-0 bg-slate-50/80 dark:bg-slate-900/60">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-                                    <Repeat className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                            <div className="min-w-0">
+                                <DialogTitle className="flex items-center flex-wrap gap-2 text-lg font-bold">
+                                    <Repeat className="h-5 w-5 text-[#155E4B] dark:text-emerald-400 shrink-0" />
                                     <span>Central de Agendamentos Recorrentes</span>
-                                    <Badge variant="outline" className="ml-2 font-normal text-xs bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300">
+                                    <Badge variant="outline" className="font-normal text-xs bg-[#E6F2EE] text-[#155E4B] border-[#B6D9CE] dark:bg-emerald-950 dark:text-emerald-300">
                                         {totalActive} {totalActive === 1 ? 'série ativa' : 'séries ativas'}
                                     </Badge>
                                 </DialogTitle>
@@ -293,19 +294,19 @@ export function RecurringSeriesListModal({
                                     size="sm"
                                     onClick={() => refetch()}
                                     disabled={isRefetching}
-                                    className="h-9 px-3 gap-1.5 text-xs min-h-[44px] sm:min-h-[36px]"
+                                    className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-lg gap-1.5 text-xs font-semibold whitespace-nowrap border-[#DCE3DF] bg-white hover:bg-[#F2F5F3] text-[#0F1F1B] dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100 shadow-sm"
                                     title="Recarregar lista"
                                 >
-                                    <RefreshCw className={cn("h-3.5 w-3.5", isRefetching && "animate-spin")} />
+                                    <RefreshCw className={cn("h-4 w-4 shrink-0", isRefetching && "animate-spin")} />
                                     <span>Atualizar</span>
                                 </Button>
                                 <Button
                                     onClick={onNewSeries}
                                     size="sm"
-                                    className="bg-emerald-600 hover:bg-emerald-700 text-white h-9 px-3.5 gap-1.5 text-xs font-semibold shadow-xs min-h-[44px] sm:min-h-[36px]"
+                                    className="bg-[#155E4B] hover:bg-[#114D3D] text-white border border-transparent min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-lg gap-1.5 text-xs font-semibold whitespace-nowrap shadow-sm"
                                     title="Criar novo agendamento recorrente"
                                 >
-                                    <Plus className="h-4 w-4" />
+                                    <Plus className="h-4 w-4 shrink-0" />
                                     <span>Nova Série</span>
                                 </Button>
                             </div>
@@ -377,7 +378,7 @@ export function RecurringSeriesListModal({
                                 </p>
                                 <Button
                                     onClick={onNewSeries}
-                                    className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 text-xs font-semibold h-10 px-4 min-h-[44px]"
+                                    className="bg-[#155E4B] hover:bg-[#114D3D] text-white gap-2 text-xs font-semibold h-10 px-4 min-h-[44px]"
                                 >
                                     <Plus className="h-4 w-4" />
                                     <span>Cadastrar Primeira Série</span>

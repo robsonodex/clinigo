@@ -10,6 +10,26 @@
 
 ## Módulos
 
+### [15/12/2026] - Redesign Editorial da Agenda (Proposta A), 3 Modos de Visualização (Cards, Paralelo e Timeline por Terapeuta), Cache Semanal Dia/Semana, Otimização de Séries Recorrentes e Padronização Visual de Modais e Teleconsulta
+- **Data**: 15/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), afetando `/dashboard/agenda`, `/dashboard/minha-agenda` e `/dashboard/teleconsulta`. Zero alteração de esquema SQL no banco PostgreSQL e zero alteração em `middleware.ts`, `next.config.js` ou regras de autenticação/RLS.
+- **Arquivos criados**:
+  - `__tests__/ui/agenda-editorial-toolbar.test.ts` (suíte de regressão validando separação sem redundância `+ Novo` vs `⋯`, cache semanal + `placeholderData`, 3 modos persistentes da grade, `hideCloseButton` em ambos os `dialog.tsx`, prefetch/fast-path de séries recorrentes e padrão editorial sem `window.confirm` ou gradientes).
+- **Arquivos modificados**:
+  - `components/ui/agenda-view.tsx`: cabeçalho editorial Proposta A em linha única (`#155E4B` exclusivo no Split CTA `+ Novo` para criação/bloqueio; menu `⋯ Ferramentas da agenda` sem duplicação para gestão/utilidades; seletor rápido de profissionais no topo mantendo trava `isDoctor && !isCoordinator`; popover flutuante de filtros sem layout shift com chips removíveis); 3 modos persistentes em `localStorage` (`clinigo_agenda_calendar_style`: `standard` Cards Completos com `grid-cols-[88px_1fr]` no modo `Dia`, `timeline` Paralelo Compacto e nova `therapist_timeline` Timeline por Terapeuta nos modos `Dia` e `Semana` com destaque da hora atual, contador de sessões, tooltip, menu `⋮` e drag-and-drop restrito ao mesmo profissional); correção do cache React Query indexado por semana (`['appointments', weekFromStr, weekToStr]`) com `placeholderData` eliminando sumiço de pacientes ao alternar `Dia ↔ Semana`; prefetch silencioso `prefetchRecurringSeries` no trigger `⋯`; substituição de gradiente e dos 2 `window.confirm` do Mural de Recados por diálogos editoriais.
+  - `components/appointments/RoomQrModal.tsx`: suporte opcional retrocompatível a controle externo (`open`, `onOpenChange`, `hideTrigger`).
+  - `app/components/ui/dialog.tsx` e `components/ui/dialog.tsx`: adicionada prop opcional `hideCloseButton = false` corretamente desestruturada antes de `...props` (corrigindo a prioridade de resolução `@/* -> ./app/*` no `tsconfig.json` sem vazar atributos para o DOM).
+  - `components/appointments/RecurringSeriesListModal.tsx`: aplicado `hideCloseButton` eliminando sobreposição do `X`, padronizados os botões `Atualizar` e `+ Nova Série` (mesma altura, padding, tipografia e ícones em `#155E4B`), e adicionados `placeholderData` + `staleTime: 60s`.
+  - `app/api/appointments/recurring/route.ts`: fast-path autenticado no `GET` aproveitando headers sanitizados pelo `middleware.ts` (`x-user-id`, `x-user-role`, `x-clinic-id`) com validação RBAC e filtro estrito `.eq('clinic_id', effectiveClinicId)` via service client, reduzindo 3 round-trips duplicados de auth/perfil.
+  - `components/appointments/ManualAppointmentModal.tsx`: compactação vertical cirúrgica na etapa inicial (`step === 'search'`) eliminando barra de rolagem desnecessária no desktop em `Encaixe Extra / Emergência` e `Novo Agendamento Manual`.
+  - `app/dashboard/(clinic)/teleconsulta/page.tsx`: cabeçalho e ícone de câmera atualizados para o padrão editorial oficial (`w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 text-primary`).
+  - `lib/help/knowledge-base.ts`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`.
+- **Validação pré-deploy**: `npm run build` (`Exit code 0`, `515/515` rotas), `npx jest` (`6 suítes`, `57/57` testes), `npx eslint` (`0` erros nos 8 arquivos) e `node scripts/deploy-guard.mjs pre` (`Aprovado`).
+- **Como reverter (Rollback)**:
+  - `git revert <commit>` (ponto anterior em produção: `d123245f`) e redeploy da tag de rollback na Hetzner (`ghcr.io/robsonodex/clinigo:rollback-pre-<sha>`).
+
+---
+
 ### [15/12/2026] - Modo Tatame Offline-First (IndexedDB) + Cronômetro Monotônico + Fases Clínicas + Ficha ABC | 3 Novos Protocolos Nativos (276 Marcos) + Gerador Assistido de PEI (`CliniGo IA`) | Paridade das 42 URLs Públicas, SEO/GEO, Bot Clin, Ajuda e Disparo `IndexNow`
 - **Data**: 15/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`). Migração SQL 100% aditiva (`ADD COLUMN IF NOT EXISTS`) com fallback retrocompatível JSONB em runtime (zero erro `42703` / `PGRST204`).

@@ -801,7 +801,12 @@ export function ManualAppointmentModal({
                     }
                 }}
             >
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent
+                    className={cn(
+                        'max-w-2xl max-h-[92vh] overflow-y-auto',
+                        step === 'search' && 'p-5 gap-3'
+                    )}
+                >
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             {isStudent ? (
@@ -840,9 +845,9 @@ export function ManualAppointmentModal({
 
                     {/* Step: Patient Search */}
                     {step === 'search' && (
-                        <div className="space-y-5">
+                        <div className="space-y-3">
                             {/* Fluxo Principal: Agendamento Manual de Paciente */}
-                            <div className="rounded-xl border border-emerald-200/90 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3.5">
+                            <div className="rounded-xl border border-emerald-200/90 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-3.5 shadow-sm space-y-2.5">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div className="flex items-start gap-2.5 min-w-0">
                                         <div className="h-9 w-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
@@ -918,9 +923,9 @@ export function ManualAppointmentModal({
                             </div>
 
                             {/* Opções secundárias de gestão da agenda (mantendo todas as funções e descrições) */}
-                            <div className="space-y-2.5">
+                            <div className="space-y-2">
                                 {/* Mentoria / Formação */}
-                                <div className="p-3.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-300/80 dark:hover:border-emerald-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="px-3.5 py-2.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-300/80 dark:hover:border-emerald-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                     <div className="flex items-start gap-3 min-w-0">
                                         <div className="h-9 w-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                                             <BookOpen className="h-4 w-4" />
@@ -976,7 +981,7 @@ export function ManualAppointmentModal({
                                 </div>
 
                                 {doctors?.some(d => d.allows_supervision) && (
-                                    <div className="p-3.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-300/80 dark:hover:border-indigo-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="px-3.5 py-2.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-300/80 dark:hover:border-indigo-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                         <div className="flex items-start gap-3 min-w-0">
                                             <div className="h-9 w-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-900/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
                                                 <GraduationCap className="h-4 w-4" />
@@ -1010,7 +1015,7 @@ export function ManualAppointmentModal({
                                 )}
 
                                 {onOpenBlockSchedule && (
-                                    <div className="p-3.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-amber-300/80 dark:hover:border-amber-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="px-3.5 py-2.5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-amber-300/80 dark:hover:border-amber-800 transition-colors rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                         <div className="flex items-start gap-3 min-w-0">
                                             <div className="h-9 w-9 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-900/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                                                 <Lock className="h-4 w-4" />

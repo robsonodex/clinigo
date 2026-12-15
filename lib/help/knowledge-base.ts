@@ -1236,24 +1236,25 @@ export const KNOWLEDGE_BASE_ARTICLES: KnowledgeArticle[] = [
         steps: [
             {
                 number: 1,
-                title: 'Abrir a Agenda Geral e Clicar em Novo Agendamento',
-                description: 'Acesse Agendamento -> Agenda no menu lateral, selecione o profissional/data desejada e clique em Novo Agendamento ou diretamente sobre um horário livre.',
-                uiPathBadges: ['Menu -> Agendamento -> Agenda', 'Botão Novo Agendamento'],
+                title: 'Navegar na Barra Editorial, Filtrar e Escolher a Visualização da Grade',
+                description: 'Acesse Agendamento -> Agenda no menu lateral. Use as setas, Hoje e o seletor rápido de Profissionais no topo; alterne instantaneamente entre Dia e Semana e escolha o estilo da grade salvo para seu usuário: Cards Completos (tudo legível sem passar o mouse), Paralelo Compacto ou Timeline por Terapeuta. Abra o botão Filtros para buscar paciente, filtrar Confirmados/A Confirmar, destacar Horários livres ou ocultar/limpar cancelados sem empurrar a agenda.',
+                uiPathBadges: ['Menu -> Agendamento -> Agenda', 'Cards / Paralelo / Timeline', 'Filtros'],
             },
             {
                 number: 2,
-                title: 'Definir Paciente, Categoria, Recorrência ou Co-Terapeuta',
-                description: 'Escolha o paciente, informe se é Particular ou Convênio e, quando necessário, ative a opção Recorrente para gerar uma série semanal ou selecione um Co-Terapeuta.',
-                uiPathBadges: ['Particular / Convênio', 'Recorrente', 'Co-Terapeuta'],
+                title: 'Criar Agendamentos, Encaixes, Séries ou Bloqueios pelo Botão + Novo',
+                description: 'Clique direto em + Novo (ou sobre um horário livre) para um agendamento individual, ou abra a seta ao lado de + Novo para Encaixe rápido, Nova série recorrente ou Bloquear horário. No menu de três pontos (Ferramentas da agenda), acesse Gerenciar séries recorrentes, Sugerir horário livre, Registrar ausência e QR Code da Sala.',
+                uiPathBadges: ['+ Novo', 'Ferramentas da agenda (...)', 'Particular / Convênio', 'Co-Terapeuta'],
             },
             {
                 number: 3,
-                title: 'Gerenciar Agendamentos e Séries Recorrentes',
-                description: 'Salve o agendamento. Ao clicar em um card na grade, é possível atualizar status, bloquear horários ou utilizar Cancelar Série Recorrente quando toda a sequência precisar ser cancelada.',
-                uiPathBadges: ['Salvar Agendamento', 'Cancelar Série Recorrente'],
+                title: 'Gerenciar Agendamentos, Status e Séries Recorrentes',
+                description: 'Salve o agendamento. Ao clicar em um card na grade (ou no menu de três pontos do card), é possível atualizar status, fazer check-in, arrastar para remarcar ou cancelar toda a série recorrente com dupla confirmação.',
+                uiPathBadges: ['Salvar Agendamento', 'Menu do Card', 'Cancelar Série Recorrente'],
             },
         ],
         tips: [
+            'Sua escolha entre Cards Completos, Paralelo Compacto e Timeline por Terapeuta fica salva automaticamente no navegador.',
             'Atendimentos com Co-Terapeuta ficam visíveis na grade dos dois profissionais envolvidos.',
         ],
         faqs: [

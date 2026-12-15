@@ -234,21 +234,19 @@ export default function TeleconsultaDashboardPage() {
 
     return (
         <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-8">
-            {/* Header Corporativo */}
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-6">
-                <div>
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center shadow-xs">
-                            <Video className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                                Central de Teleconsultas
-                            </h1>
-                            <p className="text-sm text-muted-foreground mt-0.5">
-                                Gestão de atendimentos online, links de videochamada e emissão direta para pacientes
-                            </p>
-                        </div>
+            {/* Cabeçalho Editorial Padrão CliniGo */}
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border pb-5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+                        <Video className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                        <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground leading-tight">
+                            Central de Teleconsultas
+                        </h1>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                            Gestão de atendimentos online, links de videochamada e emissão direta para pacientes
+                        </p>
                     </div>
                 </div>
 
