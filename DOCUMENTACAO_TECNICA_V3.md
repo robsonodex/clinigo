@@ -5063,3 +5063,18 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
   - `npm run build` → `BUILD_EXIT = 0`.
   - `node scripts/deploy-guard.mjs pre` → `[PRE-DEPLOY] Aprovado. Nenhum risco detectado.`
 - **Como reverter**: `git revert 9d94b083` (ponto anterior estável `afdac731`).
+
+
+---
+
+### Otimização de Navegação e Carregamento Instantâneo em Faturamento TISS (`Guias e Lotes`) e Menu Lateral (15/12/2026)
+
+- **Escopo**: Global UI e Middleware (`app/dashboard/(clinic)/loading.tsx`, `app/dashboard/(clinic)/tiss/loading.tsx`, `app/dashboard/(clinic)/tiss/page.tsx`, `app/dashboard/(clinic)/tiss/new-guide-dialog.tsx`, `components/tiss/account-elaboration-tab.tsx`, `components/layout/sidebar.tsx`, `middleware.ts`). Sem alterações de banco de dados ou regras de negócio.
+- **Causa raiz tratada**:
+  - Navegar entre subrotas de `/dashboard/tiss` (`Perdas (BI)` / `Glosas` → `Guias e Lotes`) ficava sem feedback visual enquanto baixava `25` chunks (`1.356 KB`) com 5 modais pesados importados no topo (`NewGuideDialog`, `zod`, `react-hook-form`, `GuideValidationPanel`, `CancelGuideDialog`, `GuidePrintModal`, `HistoryDrawer`), além de disparar `GET /api/tiss/guides?limit=100` mesmo na aba `Elaboração de Contas`.
+- **Alterações**:
+  - **Lazy-loading de modais e consulta sob demanda**: carregamento dinâmico (`next/dynamic`, `ssr: false`) dos 5 modais/drawers em `/dashboard/tiss` (bundle inicial reduzido de `1.356 KB / 25 chunks` para `1.186,6 KB / 21 chunks`) e carregamento de `/api/tiss/guides` somente ao abrir a aba `Guias TISS`.
+  - **Transição visual imediata**: adicionados `app/dashboard/(clinic)/tiss/loading.tsx`, `app/dashboard/(clinic)/loading.tsx` e indicador `Loader2` imediato no item clicado em `components/layout/sidebar.tsx`.
+  - **Ajuste visual em `Faturamento TISS`**: cabeçalho editorial alinhado e filtros de data (`De` / `Até`) em grid de 12 colunas sem corte de `dd/mm/aaaa` em `components/tiss/account-elaboration-tab.tsx`.
+  - **Middleware**: cache de perfil e clínica estendido para `120s` e reconhecimento de `next-router-segment-prefetch` do Next.js 16 em `isPrefetchRequest`.
+- **Como reverter**: `git revert 0a048adb` (tag local de rollback na Hetzner `ghcr.io/robsonodex/clinigo:rollback-pre-0a048adb`).
