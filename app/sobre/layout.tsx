@@ -18,7 +18,30 @@ export const metadata: Metadata = {
     },
 }
 
+const aboutJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: 'Sobre o CliniGo — Tecnologia para Clínicas de Terapias Multidisciplinares',
+    url: 'https://clinigo.app/sobre',
+    inLanguage: 'pt-BR',
+    mainEntity: {
+        '@type': 'Organization',
+        name: 'CliniGo',
+        url: 'https://clinigo.app',
+        email: 'contato@clinigo.app',
+        telephone: '+55-21-97512-9005',
+    },
+}
+
 export default function SobreLayout({ children }: { children: React.ReactNode }) {
-    return <>{children}</>
+    return (
+        <>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutJsonLd) }}
+            />
+            {children}
+        </>
+    )
 }
 

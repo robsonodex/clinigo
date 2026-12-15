@@ -46,9 +46,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'clinica-multidisciplinar',
         shortLabel: 'Clínica Multidisciplinar',
         councilBadge: 'PSICOLOGIA · ABA · FONO · TO · PSICOMOTRICIDADE · FISIO',
-        seoTitle: 'Sistema para Clínica Multidisciplinar de Terapias',
+        seoTitle: 'Software para Clínica Multidisciplinar de Terapias',
         seoDescription:
-            'Software completo para clínicas de terapias multidisciplinares: agenda recorrente com co-terapia, workspaces por especialidade, sigilo RBAC/RLS, WhatsApp automático, TISS ANS, biometria facial e repasse.',
+            'Software para clínicas de terapias multidisciplinares: agenda recorrente com co-terapia, prontuário por especialidade, sigilo LGPD, TISS e repasse. Teste 7 dias.',
         keywords: [
             'sistema para clínica multidisciplinar',
             'software para clínica de terapias multidisciplinares',
@@ -152,9 +152,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'clinica-aba',
         shortLabel: 'ABA e Neurodesenvolvimento',
         councilBadge: 'ABPMC · INTERVENÇÃO PRECOCE E TEA',
-        seoTitle: 'Sistema para Clínica ABA e Neurodesenvolvimento (TEA)',
+        seoTitle: 'Software ABA para Clínicas de Terapia e TEA',
         seoDescription:
-            'Software especializado para clínicas de terapia ABA e neurodesenvolvimento: planos terapêuticos, metas de pareamento, níveis de ajuda, folha de tentativas, co-terapia, supervisão e TISS com biometria facial.',
+            'Software para clínica ABA e autismo (TEA): Modo Tatame DTT/NET, Modelo Denver ESDM, níveis de ajuda, curvas de domínio, co-terapia e TISS com biometria. Teste 7 dias.',
         keywords: [
             'sistema para clínica ABA',
             'software terapia ABA',
@@ -259,9 +259,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'psicologia',
         shortLabel: 'Psicologia',
         councilBadge: 'CRP · SIGILO CLÍNICO E EVOLUÇÃO SOAP',
-        seoTitle: 'Sistema para Clínica de Psicologia com Sigilo CRP e LGPD',
+        seoTitle: 'Software para Psicólogos e Clínicas de Psicologia',
         seoDescription:
-            'Software para clínicas de psicologia com prontuário eletrônico estruturado (SOAP), sigilo clínico RBAC/RLS no servidor exigido pelo CRP, teleconsulta WebRTC, agenda recorrente e repasse.',
+            'Software para clínica de psicologia e psicólogos: prontuário SOAP com sigilo CRP e LGPD no servidor, teleconsulta WebRTC, agenda recorrente e repasse. Teste 7 dias.',
         keywords: [
             'sistema para clínica de psicologia',
             'software psicologia CRP',
@@ -365,9 +365,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'fonoaudiologia',
         shortLabel: 'Fonoaudiologia',
         councilBadge: 'CRFa · LINGUAGEM E MOTRICIDADE OROFACIAL',
-        seoTitle: 'Sistema para Clínica de Fonoaudiologia (CRFa)',
+        seoTitle: 'Software para Fonoaudiologia: Prontuário e Agenda',
         seoDescription:
-            'Software para fonoaudiólogos e clínicas de fonoaudiologia: plano fonoaudiológico por domínio, anexos privados para áudios e relatórios, agenda recorrente, saldo de sessões e faturamento TISS.',
+            'Sistema para clínicas de fonoaudiologia (CRFa): planos por domínio fonológico e orofacial, anexos privados, agenda de 45 min, saldo de sessões e TISS. Teste 7 dias.',
         keywords: [
             'sistema para clínica de fonoaudiologia',
             'software fonoaudiologia CRFa',
@@ -471,9 +471,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'terapia-ocupacional',
         shortLabel: 'Terapia Ocupacional',
         councilBadge: 'CREFITO · INTEGRAÇÃO SENSORIAL E AVD',
-        seoTitle: 'Sistema para Terapia Ocupacional e Sala Sensorial (CREFITO)',
+        seoTitle: 'Software para Terapia Ocupacional e Salas Sensoriais',
         seoDescription:
-            'Software para clínicas de Terapia Ocupacional: planos de integração sensorial e AVD, reserva de salas sensoriais sem sobreposição, co-terapia com Fono/ABA, evolução CREFITO e TISS.',
+            'Sistema para Terapia Ocupacional (CREFITO): integração sensorial, AVD, reserva de Sala Sensorial sem colisões, co-terapia com Fono/ABA e TISS. Teste 7 dias grátis.',
         keywords: [
             'sistema para terapia ocupacional',
             'software terapia ocupacional CREFITO',
@@ -577,9 +577,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'psicomotricidade',
         shortLabel: 'Psicomotricidade',
         councilBadge: 'CATÁLOGO DE OBJETIVOS E GRÁFICO EVOLUTIVO',
-        seoTitle: 'Sistema para Clínica de Psicomotricidade com Gráfico Evolutivo',
+        seoTitle: 'Software para Psicomotricidade e Gráfico Evolutivo',
         seoDescription:
-            'Software dedicado à Psicomotricidade: catálogo de objetivos psicomotores (tônus, equilíbrio, lateralidade e organização espacial), capa clínica, gráfico evolutivo automático e agenda recorrente.',
+            'Sistema para clínica de psicomotricidade: 55 objetivos psicomotores (tônus, equilíbrio, lateralidade), capa clínica, gráfico evolutivo automático e agenda. Teste 7 dias.',
         keywords: [
             'sistema para psicomotricidade',
             'software psicomotricidade clínica',
@@ -683,9 +683,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'fisioterapia',
         shortLabel: 'Fisioterapia',
         councilBadge: 'CREFITO · AVALIAÇÃO FUNCIONAL E REABILITAÇÃO',
-        seoTitle: 'Sistema para Clínica de Fisioterapia com Agenda Recorrente e TISS',
+        seoTitle: 'Sistema para Fisioterapia: Agenda, Pacotes e TISS',
         seoDescription:
-            'Software para clínicas de fisioterapia: avaliação funcional, comparação evolutiva por ciclo, agenda recorrente por sala, pacotes e reposições, convênios TISS ANS, biometria facial e repasse.',
+            'Software para clínicas de fisioterapia (CREFITO): avaliação funcional, controle de pacotes e reposições, agenda por sala, repasse automático e TISS. Teste 7 dias grátis.',
         keywords: [
             'sistema para clínica de fisioterapia',
             'software fisioterapia CREFITO',
@@ -789,9 +789,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         slug: 'faturamento-tiss-terapias',
         shortLabel: 'TISS e Biometria Facial',
         councilBadge: 'ANS TISS · XML · GESTÃO DE GLOSAS · BIOMETRIA FACIAL',
-        seoTitle: 'Faturamento TISS e Biometria Facial para Clínicas de Terapias',
+        seoTitle: 'Faturamento TISS para Clínicas de Terapia sem Glosa',
         seoDescription:
-            'Reduza glosas em terapias seriadas com faturamento TISS padrão ANS, controle de autorizações prévias e saldo de sessões, lotes XML e dupla comprovação de presença por biometria facial.',
+            'Elimine glosas TISS em terapias seriadas (ABA, Fono, TO, Fisio): saldo de guias, lotes XML ANS 4.01/4.02, biometria facial de presença e dossiê probatório. Teste 7 dias.',
         keywords: [
             'faturamento TISS clínicas de terapias',
             'biometria facial presença convênio TISS',
@@ -888,8 +888,326 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
                     'O plano Professional (R$ 449/mês), que inclui até 30 licenças de profissionais em 1 unidade operacional, TISS ANS, biometria facial, Totem e Painel de TV.',
             },
         ],
-        relatedSlugs: ['clinica-aba', 'clinica-multidisciplinar', 'fisioterapia', 'fonoaudiologia'],
+        relatedSlugs: ['clinica-aba', 'clinica-multidisciplinar', 'fisioterapia', 'fonoaudiologia', 'psicopedagogia'],
         relatedBlogSlugs: ['faturamento-tiss-terapias-glosas', 'repasse-profissional-regras-individuais', 'como-escolher-sistema-clinica-aba'],
+    },
+    {
+        slug: 'psicopedagogia',
+        shortLabel: 'Psicopedagogia',
+        councilBadge: 'ABPp · AVALIAÇÃO PSICOPEDAGÓGICA, PEI E ESCOLA',
+        seoTitle: 'Software para Psicopedagogia e Clínicas Infantis',
+        seoDescription:
+            'Sistema para psicopedagogia clínica: avaliação psicopedagógica, PEI, planos de sessão, relatórios para escolas, CliniGo Família sem app e agenda recorrente. Teste 7 dias.',
+        keywords: [
+            'software para psicopedagogia',
+            'sistema para clínica de psicopedagogia',
+            'prontuário eletrônico psicopedagogia',
+            'sistema PEI psicopedagoga relatório escolar',
+            'agenda recorrente psicopedagogia',
+        ],
+        h1Before: 'Software para ',
+        h1Accent: 'Psicopedagogia Clínica',
+        h1After: ' e devolutiva escolar.',
+        subtitle:
+            'Estruture avaliações psicopedagógicas, Planos Educacionais Individualizados (PEI), planos de sessão por habilidade acadêmica e relatórios claros para pais e escolas.',
+        directAnswerTitle: 'O que um sistema para Psicopedagogia Clínica precisa oferecer',
+        directAnswerBody:
+            'Psicopedagogas e clínicas infantis acompanham leitura, escrita, raciocínio lógico-matemático, atenção e funções executivas em ciclos contínuos que exigem alinhamento constante com a escola e a família. O CliniGo oferece avaliação psicopedagógica estruturada, planos de sessão com metas de aprendizagem, relatórios em três tons com CliniGo IA e link seguro do CliniGo Família com retorno da escola.',
+        directAnswerFacts: [
+            'Avaliação psicopedagógica clínica e controle automático de prazo para reavaliação periódica.',
+            'Planos de sessão estruturados por funções executivas, alfabetização, cálculo e autonomia escolar.',
+            'CliniGo Família com boletim semanal e micro-retorno estruturado da escola sem exigir cadastro dos pais.',
+            'Agenda recorrente, controle de faltas e reposições, termos assinados no celular e repasse automático.',
+        ],
+        recommendedPlan: {
+            name: 'Básico ou Avançado',
+            price: 'A partir de R$ 149/mês',
+            reason: 'Básico (R$ 149/mês, 1 licença) atende psicopedagoga autônoma; Avançado (R$ 249/mês, até 5 licenças) integra equipe multidisciplinar, WhatsApp e repasses.',
+        },
+        features: [
+            {
+                code: 'ABPp · PEI E SESSÕES',
+                title: 'Avaliação psicopedagógica e metas acadêmicas',
+                description:
+                    'Documente hipóteses diagnósticas de aprendizagem, metas de leitura, escrita, atenção e funções executivas com histórico longitudinal.',
+            },
+            {
+                code: 'FAMÍLIA · ESCOLA',
+                title: 'Boletim CliniGo Família e devolutiva escolar',
+                description:
+                    'Envie conquistas da semana e atividades de casa por link temporário LGPD (7 dias), coletando retorno estruturado da família e da escola direto no prontuário.',
+            },
+            {
+                code: 'CLINIGO IA · LAUDOS',
+                title: 'Relatórios em três tons com Escudo LGPD',
+                description:
+                    'Gere relatórios adaptados para escola, família ou neuropediatra a partir das evoluções reais da criança, sem expor dados sensíveis a terceiros.',
+            },
+            {
+                code: 'AGENDA · REPASSE',
+                title: 'Séries recorrentes, pacotes e fechamento automático',
+                description:
+                    'Organize sessões semanais ou bissemanais, gerencie reposições de faltas e automatize o extrato de produção de cada psicopedagoga.',
+            },
+        ],
+        comparison: [
+            {
+                criterion: 'Estrutura para avaliação psicopedagógica e PEI',
+                genericSoftware: 'Apenas anamnese médica padrão ou campo de texto solto.',
+                clinigo: 'Protocolo psicopedagógico, alerta de reavaliação e planos de sessão por domínio.',
+            },
+            {
+                criterion: 'Comunicação estruturada com pais e escola',
+                genericSoftware: 'Mensagens soltas no WhatsApp pessoal sem registro no prontuário.',
+                clinigo: 'Boletim CliniGo Família sem app com retorno registrado na ficha do paciente.',
+            },
+            {
+                criterion: 'Integração com Fono, TO, Psicologia e ABA',
+                genericSoftware: 'Cada profissional guarda seus arquivos em pastas desconectadas.',
+                clinigo: 'Mesma plataforma multidisciplinar com sigilo real por perfil (RBAC/RLS).',
+            },
+            {
+                criterion: 'Assinatura de contratos e termos pelas famílias',
+                genericSoftware: 'Impressão física na recepção.',
+                clinigo: 'Assinatura eletrônica no celular com validade jurídica Lei 14.063/2020.',
+            },
+        ],
+        faqs: [
+            {
+                question: 'O CliniGo atende psicopedagoga autônoma em consultório individual?',
+                answer:
+                    'Sim. O plano Básico (R$ 149/mês, 1 licença) inclui agenda recorrente, prontuário estruturado, planos de sessão, CliniGo Família, teleconsulta e termos eletrônicos.',
+            },
+            {
+                question: 'Consigo emitir relatórios específicos para a escola e para o neuropediatra?',
+                answer:
+                    'Sim. O módulo de prontuário e a CliniGo IA permitem estruturar relatórios objetivos em linguagem pedagógica para a escola, acolhedora para a família ou técnica para médicos parceiros.',
+            },
+            {
+                question: 'A escola precisa baixar aplicativo ou criar senha para ler o boletim?',
+                answer:
+                    'Não. O CliniGo Família gera um link seguro com validade de 7 dias e minimização LGPD para leitura imediata no navegador e registro de retorno.',
+            },
+            {
+                question: 'O sistema alerta quando está na hora de fazer reavaliação psicopedagógica?',
+                answer:
+                    'Sim. O Controle de Reavaliações Clínicas no Radar Operacional avisa automaticamente quais pacientes estão próximos ou com prazo vencido para reavaliação.',
+            },
+        ],
+        relatedSlugs: ['clinica-multidisciplinar', 'clinica-aba', 'psicologia', 'modelo-denver-esdm'],
+        relatedBlogSlugs: ['sistema-psicopedagogia-pei-relatorios', 'planos-terapeuticos-aba-evolucoes', 'agenda-recorrente-co-terapia'],
+    },
+    {
+        slug: 'consultorio-psicologia',
+        shortLabel: 'Consultório de Psicologia',
+        councilBadge: 'PSICÓLOGO AUTÔNOMO · CRP · LGPD · WEBRTC',
+        seoTitle: 'Software para Psicólogo Autônomo e Consultório',
+        seoDescription:
+            'Software simples e seguro para psicólogo autônomo: prontuário SOAP com sigilo CRP, teleconsulta WebRTC inclusa, agenda recorrente e contrato digital por R$ 149/mês.',
+        keywords: [
+            'software para psicólogo autônomo',
+            'sistema para consultório de psicologia',
+            'prontuário eletrônico psicólogo CRP',
+            'sistema simples para psicólogos com teleconsulta',
+            'programa para psicólogo organizar agenda e prontuário',
+        ],
+        h1Before: 'Software para ',
+        h1Accent: 'Psicólogo Autônomo',
+        h1After: ' e consultório individual.',
+        subtitle:
+            'Tudo o que você precisa para organizar seu consultório particular ou online sem pagar caro nem depender de planilhas: prontuário SOAP, sigilo CRP, teleconsulta e agenda recorrente.',
+        directAnswerTitle: 'Por que psicólogos autônomos escolhem o CliniGo Básico (R$ 149/mês)',
+        directAnswerBody:
+            'Psicólogos em atendimento individual ou online precisam de três pilares sem burocracia: prontuário seguro alinhado às resoluções do CFP/CRP e à LGPD, sala de vídeo confiável sem pagar assinaturas paralelas e controle claro de sessões semanais, faltas e pacotes. O CliniGo Básico reúne todos esses recursos por R$ 149/mês com pacientes ilimitados.',
+        directAnswerFacts: [
+            'Plano Básico transparente a R$ 149/mês (1 licença) com atendimentos e pacientes ilimitados.',
+            'Prontuário estruturado SOAP com assinatura eletrônica, registro CRP e isolamento LGPD no servidor.',
+            'Teleconsulta WebRTC nativa integrada ao agendamento — sem pagar Zoom ou ferramentas extras.',
+            'Contratos terapêuticos e termos LGPD assinados pelo paciente direto no celular (Lei 14.063/2020).',
+        ],
+        recommendedPlan: {
+            name: 'Básico',
+            price: 'R$ 149/mês',
+            reason: 'Desenhado para 1 psicólogo autônomo com prontuário SOAP, agenda recorrente, teleconsulta WebRTC, pacotes/reposições e termos digitais. Escala sem migração quando a clínica crescer.',
+        },
+        features: [
+            {
+                code: 'CRP · PRONTUÁRIO',
+                title: 'Evolução SOAP segura e rápida',
+                description:
+                    'Organize queixas, intervenções, metas terapêuticas e evoluções em segundos com busca instantânea, histórico cronológico e proteção criptográfica.',
+            },
+            {
+                code: 'WEBRTC · ONLINE',
+                title: 'Teleconsulta inclusa sem custo extra',
+                description:
+                    'Envie o link da sessão ao paciente e atenda por vídeo diretamente dentro do CliniGo enquanto visualiza o histórico e registra a evolução.',
+            },
+            {
+                code: 'AGENDA · PACOTES',
+                title: 'Séries semanais, quinzenais e reposições',
+                description:
+                    'Crie toda a rotina do paciente em um clique, registre faltas justificadas ou remarcações e acompanhe pacotes mensais com transparência.',
+            },
+            {
+                code: 'CRESCIMENTO',
+                title: 'Pronto para virar clínica multidisciplinar',
+                description:
+                    'Quando você contratar novos psicólogos ou outras especialidades, basta evoluir para o plano Avançado ou Professional sem perder nenhum dado.',
+            },
+        ],
+        comparison: [
+            {
+                criterion: 'Teleconsulta nativa sem pagar ferramenta à parte',
+                genericSoftware: 'Exige pagar Zoom/Meet separado ou enviar links avulsos.',
+                clinigo: 'Sala de vídeo WebRTC integrada ao prontuário inclusa desde o Básico.',
+            },
+            {
+                criterion: 'Assinatura digital de contrato terapêutico e LGPD',
+                genericSoftware: 'Envio de PDF manual por WhatsApp sem trilha de auditoria.',
+                clinigo: 'Assinatura na tela do celular com data, IP e hash SHA-256.',
+            },
+            {
+                criterion: 'Crescimento para clínica com equipe e TISS',
+                genericSoftware: 'Sistemas simples de psicólogo travam quando entram ABA, Fono ou convênios.',
+                clinigo: 'Evolui no mesmo sistema para até 30 profissionais, repasses e TISS ANS.',
+            },
+            {
+                criterion: 'Limite de pacientes cadastrados',
+                genericSoftware: 'Faixas restritivas que cobram mais a cada novo paciente.',
+                clinigo: 'Pacientes e agendamentos ilimitados em todos os planos.',
+            },
+        ],
+        faqs: [
+            {
+                question: 'Preciso ter CNPJ para testar o CliniGo como psicólogo autônomo?',
+                answer:
+                    'Você pode iniciar o teste grátis de 7 dias sem cartão de crédito em clinigo.app/trial e validar na prática a rotina do seu consultório.',
+            },
+            {
+                question: 'A teleconsulta tem limite de minutos como no Zoom gratuito?',
+                answer:
+                    'Não. A sala de teleconsulta WebRTC nativa do CliniGo suporta sessões completas de 50 minutos ou mais sem cortes artificiais.',
+            },
+            {
+                question: 'O prontuário atende às exigências de sigilo do CFP e da LGPD?',
+                answer:
+                    'Sim. Todos os dados são armazenados com isolamento de banco de dados (RLS), sessão única auditada, registro de CRP e termos de consentimento LGPD.',
+            },
+            {
+                question: 'Posso usar pelo celular entre um atendimento e outro?',
+                answer:
+                    'Sim. O CliniGo funciona como aplicativo web responsivo (PWA) para Android e iOS sem precisar baixar nada na loja.',
+            },
+        ],
+        relatedSlugs: ['psicologia', 'clinica-multidisciplinar', 'psicopedagogia', 'clinica-aba'],
+        relatedBlogSlugs: ['melhor-software-psicologo-autonomo-2026', 'sigilo-prontuario-crp-crfa-crefito', 'lgpd-sigilo-clinico-rbac'],
+    },
+    {
+        slug: 'modelo-denver-esdm',
+        shortLabel: 'Modelo Denver (ESDM)',
+        councilBadge: 'ESDM 4 NÍVEIS · INTERVENÇÃO PRECOCE · PEI E CURVAS',
+        seoTitle: 'Software para Modelo Denver (ESDM) e PEI Infantil',
+        seoDescription:
+            'Software para clínicas de intervenção precoce com Modelo Denver (ESDM) nos 4 níveis, Modo Tatame, curvas automáticas de domínio (>=80% x 3) e CliniGo Família. Teste 7 dias.',
+        keywords: [
+            'software modelo denver esdm',
+            'sistema intervenção precoce tea esdm',
+            'checklist modelo denver software',
+            'sistema pei aba curvas aprendizagem',
+            'software clínica autismo intervenção precoce',
+        ],
+        h1Before: 'Software para ',
+        h1Accent: 'Modelo Denver (ESDM)',
+        h1After: ' e intervenção precoce.',
+        subtitle:
+            'Aplique o checklist curricular do ESDM nos 4 níveis, colete dados em tempo real no Modo Tatame, acompanhe curvas automáticas de aquisição e compartilhe conquistas com a família.',
+        directAnswerTitle: 'Como o CliniGo digitaliza o Modelo Denver (ESDM) e a supervisão clínica',
+        directAnswerBody:
+            'Clínicas especializadas em intervenção precoce (TEA) perdem horas semanais tabulando planilhas de checklists ESDM e desenhando gráficos de aquisição à mão. O CliniGo estrutura avaliações do Modelo Denver nos 4 níveis, integra objetivos ao plano de sessão com coleta em 1 toque no Modo Tatame, aplica a regra de domínio (>=80% em 3 sessões consecutivas) e envia o progresso real no CliniGo Família.',
+        directAnswerFacts: [
+            'Avaliação estruturada do Modelo Denver de Intervenção Precoce (ESDM) com alerta automático de reavaliação trimestral.',
+            'Modo Tatame (DTT e NET) em 1 toque no tablet ou celular para registrar tentativas e níveis de ajuda sem tirar a atenção da criança.',
+            'Curvas automáticas de aprendizagem com semáforo de estagnação, calibração entre aplicadores e metas prontas para promoção.',
+            'Relatório de renovação de convênio em 1 clique consolidando evolução, frequência biométrica e justificativa clínica.',
+        ],
+        recommendedPlan: {
+            name: 'Avançado ou Professional',
+            price: 'A partir de R$ 249/mês',
+            reason: 'Avançado cobre equipes de até 5 terapeutas com curvas e BI; Professional (até 30 licenças) inclui TISS ANS, biometria facial e mesa completa de supervisão.',
+        },
+        features: [
+            {
+                code: 'ESDM · 4 NÍVEIS',
+                title: 'Checklist curricular e controle de reavaliação',
+                description:
+                    'Acompanhe comunicação receptiva, expressiva, atenção compartilhada, imitação, cognição e motricidade com alertas automáticos de revisão a cada ciclo.',
+            },
+            {
+                code: 'MODO TATAME',
+                title: 'Coleta DTT e NET em 1 toque durante o brincar',
+                description:
+                    'Interface limpa para tablet e celular que permite registrar resposta independente, dica ou ajuda sem interromper a interação naturalística com a criança.',
+            },
+            {
+                code: 'SUPERVISÃO · CURVAS',
+                title: 'Regra de domínio (>=80% x 3) e semáforo',
+                description:
+                    'A supervisão identifica imediatamente metas dominadas prontas para generalização e alvos estagnados que precisam de ajuste de protocolo.',
+            },
+            {
+                code: 'FAMÍLIA · CONVÊNIO',
+                title: 'CliniGo Família e Relatório de Renovação 1-clique',
+                description:
+                    'Engaje os pais com o boletim semanal de conquistas e atividades de casa e gere o relatório técnico de renovação de guia em segundos.',
+            },
+        ],
+        comparison: [
+            {
+                criterion: 'Coleta de dados no tatame sem papel e sem Excel',
+                genericSoftware: 'Terapeuta anota no papel e digita à noite em planilhas separadas.',
+                clinigo: 'Modo Tatame 1-toque sincronizado instantaneamente com o prontuário e curvas.',
+            },
+            {
+                criterion: 'Detecção de estagnação e promoção de metas',
+                genericSoftware: 'Supervisora precisa abrir fichas uma a uma no fim do mês.',
+                clinigo: 'Semáforo de estagnação e alerta automático de metas com domínio >=80% x 3.',
+            },
+            {
+                criterion: 'Relatório de renovação para plano de saúde',
+                genericSoftware: 'Horas compilando gráficos e textos manualmente no Word.',
+                clinigo: 'Relatório de renovação estruturado em 1 clique com dados reais das sessões.',
+            },
+            {
+                criterion: 'Engajamento dos pais entre sessões',
+                genericSoftware: 'Recados rápidos na porta da sala que não geram histórico.',
+                clinigo: 'Boletim CliniGo Família sem app com correlação entre atividade em casa e evolução.',
+            },
+        ],
+        faqs: [
+            {
+                question: 'O CliniGo gera gráficos automáticos de evolução para o Modelo Denver e ABA?',
+                answer:
+                    'Sim. As curvas de aprendizagem são atualizadas automaticamente a cada sessão registrada no plano terapêutico ou no Modo Tatame, destacando metas em domínio e alvos em atenção.',
+            },
+            {
+                question: 'A aplicadora consegue usar o Modo Tatame no tablet ou celular sem perder o vínculo com a criança?',
+                answer:
+                    'Sim. O Modo Tatame foi desenhado com botões amplos de 1 toque (independente, dica gestual, física ou erro) para registro rápido durante a sessão.',
+            },
+            {
+                question: 'O sistema ajuda na hora de renovar as guias de terapia intensiva no convênio?',
+                answer:
+                    'Sim. O Relatório de Renovação reúne automaticamente frequência, evolução das metas e histórico de sessões, somado à biometria facial vinculada ao TISS.',
+            },
+            {
+                question: 'Posso combinar Modelo Denver (ESDM) com Fonoaudiologia, TO e Psicomotricidade no mesmo paciente?',
+                answer:
+                    'Sim. O CliniGo unifica toda a equipe multidisciplinar em torno da mesma criança, preservando o sigilo por conselho profissional (RBAC/RLS).',
+            },
+        ],
+        relatedSlugs: ['clinica-aba', 'clinica-multidisciplinar', 'psicopedagogia', 'terapia-ocupacional'],
+        relatedBlogSlugs: ['modelo-denver-esdm-clinicas-tea', 'como-escolher-sistema-clinica-aba', 'planos-terapeuticos-aba-evolucoes'],
     },
 ]
 

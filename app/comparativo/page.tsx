@@ -3,12 +3,13 @@ import Link from 'next/link'
 import { ArrowRight, Check, ChevronDown, Minus, Shield } from 'lucide-react'
 import { EditorialShell } from '@/components/marketing/EditorialShell'
 import { SOLUTIONS_DATA } from '@/lib/seo/solutions-data'
+import { COMPARISONS_DATA } from '@/lib/seo/comparisons-data'
 import { WHATSAPP_URL } from '@/components/preview-home/content'
 
 export const metadata: Metadata = {
-    title: 'Comparativo Técnico: Software Médico vs. Planilhas vs. CliniGo Terapias',
+    title: 'CliniGo vs Softwares Médicos: Comparativo',
     description:
-        'Guia técnico comparando 12 critérios reais para escolher o melhor sistema de gestão para clínicas de terapias multidisciplinares (Psicologia, ABA, Fonoaudiologia, TO, Psicomotricidade e Fisioterapia).',
+        'Compare 12 critérios objetivos entre planilhas, softwares médicos genéricos e o CliniGo para clínicas de Psicologia, ABA, Fono, TO, Psicopedagogia e Fisio.',
     alternates: {
         canonical: 'https://clinigo.app/comparativo',
     },
@@ -124,9 +125,9 @@ const COMPARATIVE_FAQS = [
             'Assim que a clínica passa a gerir múltiplos horários recorrentes, precisa controlar faltas e reposições sem conflitos, enfrenta atrasos em evoluções clínicas ou perde horas mensais calculando repasses e conferindo guias de convênio. O CliniGo inclui importação em lote via Excel e CSV a partir do plano Avançado.',
     },
     {
-        question: 'Os preços do CliniGo têm fidelidade ou cobrança surpresa por paciente?',
+        question: 'Como funcionam os planos, vigência e licenças do CliniGo?',
         answer:
-            'Não há fidelidade e os atendimentos são ilimitados em todos os planos: Básico (R$ 149/mês, 1 licença), Avançado (R$ 249/mês, até 5 licenças) e Professional (R$ 449/mês, até 30 licenças), com taxa única de implantação e licença extra avulsa a R$ 49,90/mês.',
+            'Os atendimentos são ilimitados em todos os planos para 1 unidade: Básico (R$ 149/mês, 1 licença), Avançado (R$ 249/mês, até 5 licenças) e Professional (R$ 449/mês, até 30 licenças), com vigência contratual de 12 meses, taxa única de implantação e licença extra avulsa a R$ 49,90/mês.',
     },
     {
         question: 'É possível testar o CliniGo antes de migrar a equipe?',
@@ -265,6 +266,46 @@ export default function ComparativoPage() {
                                     ))}
                                 </tbody>
                             </table>
+                        </div>
+                    </div>
+                </section>
+
+                {/* Comparativos Individuais */}
+                <section className="py-14 px-5 sm:px-8 bg-[#FAFAF8] border-b border-[#E6E8E5]">
+                    <div className="max-w-5xl mx-auto">
+                        <p className="font-tech-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#155E4B] mb-2">
+                            COMPARATIVOS DIRETOS POR PLATAFORMA
+                        </p>
+                        <h2 className="text-2xl font-semibold text-[#0F1F1B] mb-2">
+                            Análises específicas frente a sistemas conhecidos do mercado
+                        </h2>
+                        <p className="text-sm text-[#4B5B56] mb-6 max-w-3xl leading-relaxed">
+                            Escolha o comparativo mais próximo da sua realidade atual para ver matriz técnica, critérios de migração e perguntas frequentes.
+                        </p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {COMPARISONS_DATA.map((comp) => (
+                                <Link
+                                    key={comp.slug}
+                                    href={`/comparativo/${comp.slug}`}
+                                    className="group bg-white border border-[#E6E8E5] hover:border-[#155E4B] rounded-xl p-5 flex flex-col justify-between gap-3 transition-colors"
+                                >
+                                    <div>
+                                        <p className="font-tech-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#155E4B] mb-1.5">
+                                            COMPARATIVO DETALHADO
+                                        </p>
+                                        <h3 className="text-base font-semibold text-[#0F1F1B] group-hover:text-[#155E4B] transition-colors mb-1.5">
+                                            {comp.shortLabel}
+                                        </h3>
+                                        <p className="text-xs sm:text-sm text-[#4B5B56] leading-relaxed">
+                                            {comp.subtitle}
+                                        </p>
+                                    </div>
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#155E4B]">
+                                        Ler matriz completa
+                                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                                    </span>
+                                </Link>
+                            ))}
                         </div>
                     </div>
                 </section>

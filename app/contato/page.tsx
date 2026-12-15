@@ -263,8 +263,7 @@ export default function ContatoPage() {
                                     Fale diretamente com a{' '}
                                     <span className="font-serif-accent text-[#155E4B] font-normal">
                                         equipe CliniGo
-                                    </span>
-                                    .
+                                    </span>.
                                 </h1>
                                 <p className="text-base sm:text-lg text-[#4B5B56] leading-relaxed">
                                     Tire dúvidas sobre planos, implantação da unidade, migração de cadastros ou suporte técnico para sua clínica de terapias.

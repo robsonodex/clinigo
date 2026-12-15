@@ -1,15 +1,17 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
+  "updated_at": "2026-12-15",
   "name": "CliniGo",
   "url": "https://clinigo.app",
-  "tagline": "Sistema operacional e clínico para clínicas de terapias multidisciplinares",
+  "tagline": "Software operacional e clínico para clínicas de terapias multidisciplinares, Psicologia e ABA",
   "country": "BR",
   "language": "pt-BR",
-  "category": "Healthcare SaaS / Practice Management Software for Multidisciplinary Therapy Clinics",
+  "category": "Healthcare SaaS / Practice Management Software for Multidisciplinary Therapy, Psychology and ABA Clinics",
   "target_audience": [
     "Clínicas de Terapias Multidisciplinares",
-    "Clínicas ABA e Neurodesenvolvimento (TEA)",
-    "Clínicas de Psicologia (CRP)",
+    "Clínicas ABA, Intervenção Precoce e Modelo Denver (ESDM)",
+    "Psicólogos Autônomos e Clínicas de Psicologia (CRP)",
+    "Clínicas de Psicopedagogia Clínica (ABPp)",
     "Clínicas de Fonoaudiologia (CRFa)",
     "Clínicas de Terapia Ocupacional (CREFITO)",
     "Clínicas de Psicomotricidade",
@@ -17,19 +19,24 @@
   ],
   "core_capabilities": [
     "Agenda recorrente minuto a minuto (40, 45, 50 ou 120 min) com co-terapia nativa e reserva de salas sensoriais",
-    "Workspaces clínicos por especialidade (ABA, Psicologia, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia)",
-    "Planos terapêuticos ABA com metas, critérios de aquisição, níveis de ajuda e supervisão de conformidade",
+    "Workspaces clínicos para 7 especialidades (Psicologia, ABA/ESDM, Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia)",
+    "Modo Tatame DTT/NET 1-toque, avaliação Modelo Denver ESDM (4 níveis) e curvas automáticas de domínio (>=80% x 3)",
+    "CliniGo Família 2.0: boletim semanal sem app via link temporário LGPD com retorno da família e da escola",
+    "CliniGo IA com Escudo LGPD: Estruturador de Evolução Anti-Glosa, Tradutor Empático, Redator de Laudos em 3 Tons e Carta Técnica ANS",
     "Sigilo clínico RBAC + RLS no servidor em conformidade com LGPD, CRP, CRFa e CREFITO",
     "Pré-cadastro online e assinatura eletrônica de termos com validade jurídica (Lei 14.063/2020, IP, timestamp e hash SHA-256)",
     "Check-in por biometria facial multi-superfície (sala, webcam, totem ou celular) vinculado às guias TISS",
-    "Faturamento TISS completo no padrão ANS (guias, lotes XML, autorizações prévias e gestão de glosas)",
-    "Motor automático de repasse por profissional (por contrato, convênio, terapeuta ou paciente)",
-    "BI de Terapia (retenção, risco de evasão, fila de espera multidisciplinar, aderência, carga de trabalho e NPS)",
+    "Faturamento TISS padrão ANS 4.01/4.02 (guias, Score de Saúde do Lote, XML, glosas e Dossiê Probatório em 1 clique)",
+    "Motor automático de repasse por profissional, DRE gerencial e BI de Terapia (retenção, evasão, fila de espera e NPS)",
     "WhatsApp integrado por setores com confirmação automática na agenda e teleconsulta WebRTC nativa"
   ],
   "pricing": {
     "currency": "BRL",
     "billing_cycle": "monthly",
+    "contract_term_months": 12,
+    "units_per_subscription": 1,
+    "onboarding_setup_fee": true,
+    "training_mode": "Guia de Uso nativo integrado no sistema",
     "free_trial_days": 7,
     "credit_card_required_for_trial": false,
     "extra_license_price_brl": 49.9,
@@ -39,7 +46,7 @@
         "price_brl": 149,
         "included_licenses": 1,
         "units": 1,
-        "audience": "Profissional autônomo ou início de operação"
+        "audience": "Psicólogo autônomo ou consultório individual"
       },
       {
         "name": "Avançado",
@@ -62,6 +69,7 @@
     "home": "https://clinigo.app",
     "solutions_hub": "https://clinigo.app/solucoes",
     "comparison": "https://clinigo.app/comparativo",
+    "free_tools": "https://clinigo.app/ferramentas",
     "pricing": "https://clinigo.app/planos",
     "free_trial": "https://clinigo.app/trial",
     "blog": "https://clinigo.app/blog",
@@ -77,4 +85,3 @@
     "whatsapp": "+55-21-97512-9005"
   }
 }
-

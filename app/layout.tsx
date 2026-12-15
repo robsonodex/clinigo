@@ -17,10 +17,10 @@ const inter = Inter({
 export const metadata: Metadata = {
     metadataBase: new URL('https://clinigo.app'),
     title: {
-        default: 'CliniGo | Sistema para Clínicas de Terapias Multidisciplinares',
+        default: 'Software para Clínicas de Terapias e Psicologia | CliniGo',
         template: '%s | CliniGo',
     },
-    description: 'Sistema de gestão clínica e operacional para clínicas de terapias multidisciplinares: Psicologia, ABA, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia. Agenda recorrente, TISS, biometria facial e LGPD. Teste 7 dias grátis.',
+    description: 'Software para clínicas de terapias multidisciplinares, Psicologia, ABA, Fono, TO, Psicopedagogia e Fisioterapia: agenda, prontuário, TISS e repasse. Teste 7 dias.',
     keywords: [
         'sistema para clínica de terapias',
         'sistema para clínica multidisciplinar',
@@ -105,8 +105,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
     width: 'device-width',
     initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
+    maximumScale: 5,
+    userScalable: true,
     viewportFit: 'cover',
     themeColor: '#155e4b',
 }

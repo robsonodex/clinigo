@@ -18,7 +18,30 @@ export const metadata: Metadata = {
     },
 }
 
+const blogJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'Blog Técnico CliniGo — Gestão para Clínicas de Terapias',
+    url: 'https://clinigo.app/blog',
+    inLanguage: 'pt-BR',
+    description:
+        'Guias práticos e aprofundados sobre agenda recorrente, terapia ABA, Modelo Denver ESDM, sigilo CRP/LGPD, faturamento TISS sem glosas e repasse por profissional.',
+    publisher: {
+        '@type': 'Organization',
+        name: 'CliniGo',
+        url: 'https://clinigo.app',
+    },
+}
+
 export default function BlogLayout({ children }: { children: React.ReactNode }) {
-    return <>{children}</>
+    return (
+        <>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd) }}
+            />
+            {children}
+        </>
+    )
 }
 

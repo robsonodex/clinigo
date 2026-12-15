@@ -409,6 +409,8 @@ export async function middleware(request: NextRequest) {
         '/site',
         '/sobre',
         '/planos',
+        '/comparativo',
+        '/ferramentas',
         '/termos',
         '/privacidade',
         '/public-templates',
@@ -438,6 +440,10 @@ export async function middleware(request: NextRequest) {
 
     const isPublicPage =
         STATIC_PUBLIC_ROUTES.includes(pathname) ||
+        pathname.startsWith('/solucoes/') ||
+        pathname.startsWith('/comparativo/') ||
+        pathname.startsWith('/ferramentas/') ||
+        pathname.startsWith('/blog/') ||
         pathname.startsWith('/totem') ||
         pathname.startsWith('/painel-tv') ||
         pathname.startsWith('/video/') ||
@@ -1347,6 +1353,6 @@ export const config = {
          * - Mantém /, /dashboard/*, /api/* (exceto /api/health e /api/auth/session/validate),
          *   /system-master-hub/*, /paciente/* e sondas de scanner 100% cobertos pelo middleware.
          */
-        '/((?!_next/static|_next/image|favicon\\.ico|icons/|public/|robots\\.txt$|sitemap\\.xml$|llms(?:-full)?\\.txt$|api/health(?:/|$)|api/auth/session/validate(?:/|$)|(?:planos|solucoes|blog|sobre|contato|termos|privacidade|lgpd|trial|site|help|login|entrar|cadastro|recuperar-senha|redefinir-senha|ativar-conta|clinica|medico)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|json|webmanifest|js|css|woff|woff2|ttf|eot)$).*)',
+        '/((?!_next/static|_next/image|favicon\\.ico|icons/|public/|robots\\.txt$|sitemap\\.xml$|llms(?:-full)?\\.txt$|api/health(?:/|$)|api/auth/session/validate(?:/|$)|(?:planos|solucoes|comparativo|ferramentas|blog|sobre|contato|termos|privacidade|lgpd|trial|site|help|login|entrar|cadastro|recuperar-senha|redefinir-senha|ativar-conta|clinica|medico)(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|json|webmanifest|js|css|woff|woff2|ttf|eot)$).*)',
     ],
 }

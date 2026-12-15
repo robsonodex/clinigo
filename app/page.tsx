@@ -90,26 +90,34 @@ const jsonLd = {
             },
             image: 'https://clinigo.app/dashboard-preview.png',
             description:
-                'Plataforma brasileira especializada em gestão operacional e clínica para clínicas de terapias multidisciplinares: Psicologia, ABA e Neurodesenvolvimento, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia.',
+                'Plataforma brasileira especializada em gestão operacional e clínica para clínicas de terapias multidisciplinares: Psicologia, ABA e Modelo Denver ESDM, Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia.',
             email: 'contato@clinigo.app',
             telephone: '+55-21-97512-9005',
+            sameAs: [
+                'https://clinigo.app/sobre',
+                'https://clinigo.app/solucoes',
+                'https://clinigo.app/comparativo',
+                'https://clinigo.app/ferramentas',
+                'https://daxxys.com.br/',
+            ],
             areaServed: {
                 '@type': 'Country',
                 name: 'Brasil',
             },
             knowsAbout: [
                 'Gestão de Clínicas de Terapias Multidisciplinares',
-                'Análise do Comportamento Aplicada (ABA) e Neurodesenvolvimento',
-                'Prontuário Eletrônico para Psicologia (CRP)',
+                'Análise do Comportamento Aplicada (ABA), Modelo Denver ESDM e Neurodesenvolvimento',
+                'Prontuário Eletrônico para Psicologia e Consultório de Psicologia (CRP)',
                 'Prontuário Eletrônico para Fonoaudiologia (CRFa)',
                 'Terapia Ocupacional e Gestão de Salas Sensoriais (CREFITO)',
+                'Psicopedagogia Clínica, PEI e Relatórios Escolares',
                 'Psicomotricidade e Gráfico Evolutivo',
                 'Fisioterapia e Reabilitação Funcional',
                 'Agenda Recorrente e Co-terapia',
-                'Faturamento TISS Padrão ANS e Gestão de Glosas',
+                'Faturamento TISS Padrão ANS 4.01/4.02 e Gestão de Glosas',
                 'Check-in por Biometria Facial para Comprovação de Presença',
                 'Governança LGPD, Sigilo Clínico RBAC/RLS e Assinatura Eletrônica Lei 14.063/2020',
-                'Repasse Financeiro por Profissional Terapeuta',
+                'Repasse Financeiro por Profissional Terapeuta e DRE Gerencial',
             ],
             contactPoint: [
                 {
@@ -144,7 +152,7 @@ const jsonLd = {
             audience: {
                 '@type': 'Audience',
                 audienceType:
-                    'Clínicas de Terapias Multidisciplinares, Clínicas ABA, Psicologia, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia',
+                    'Clínicas de Terapias Multidisciplinares, Clínicas ABA e Denver ESDM, Psicólogos, Clínicas de Psicologia, Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia',
             },
             featureList: [
                 'CliniGo IA com Escudo LGPD nativo: Estruturador de Evolução, Tradutor Empático CliniGo Família, Redator em 3 Tons e Carta Técnica ANS',

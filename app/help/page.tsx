@@ -176,8 +176,7 @@ export default function HelpPage() {
                             Guias práticos para configurar sua{' '}
                             <span className="font-serif-accent text-[#155E4B] font-normal">
                                 unidade clínica
-                            </span>
-                            .
+                            </span>.
                         </h1>
                         <p className="text-base text-[#4B5B56] mb-7">
                             Documentação objetiva para SMTP, Totem de autoatendimento, Painel de TV e primeiros passos da equipe.

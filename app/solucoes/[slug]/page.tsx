@@ -147,11 +147,7 @@ export default async function SolutionDetailPage({ params }: SolutionPageProps) 
                         </p>
 
                         <h1 className="text-3xl sm:text-5xl font-semibold text-[#0F1F1B] tracking-tight leading-[1.08] mb-5 max-w-4xl">
-                            {solution.h1Before}
-                            <span className="font-serif-accent text-[#155E4B] font-normal">
-                                {solution.h1Accent}
-                            </span>
-                            {solution.h1After}
+                            {solution.h1Before}<span className="font-serif-accent text-[#155E4B] font-normal">{solution.h1Accent}</span>{solution.h1After}
                         </h1>
 
                         <p className="text-base sm:text-lg text-[#4B5B56] max-w-3xl leading-relaxed mb-8">

@@ -11,9 +11,9 @@ import '@/components/preview-home/preview-home.css'
 const HEADER_LINKS = [
     { href: '/solucoes', label: 'Soluções' },
     { href: '/comparativo', label: 'Comparativo' },
+    { href: '/ferramentas', label: 'Ferramentas' },
     { href: '/planos', label: 'Planos' },
     { href: '/blog', label: 'Blog' },
-    { href: '/sobre', label: 'Sobre' },
     { href: '/contato', label: 'Contato' },
 ] as const
 
@@ -24,6 +24,7 @@ const FOOTER_COLUMNS = [
             { label: 'Início', href: '/' },
             { label: 'Soluções por especialidade', href: '/solucoes' },
             { label: 'Comparativo técnico', href: '/comparativo' },
+            { label: 'Ferramentas gratuitas', href: '/ferramentas' },
             { label: 'Planos', href: '/planos' },
             { label: 'Sites para clínicas', href: '/site' },
             { label: 'Central de Ajuda', href: '/help' },
@@ -34,9 +35,11 @@ const FOOTER_COLUMNS = [
         links: [
             { label: 'Clínica Multidisciplinar', href: '/solucoes/clinica-multidisciplinar' },
             { label: 'ABA e Neurodesenvolvimento', href: '/solucoes/clinica-aba' },
-            { label: 'Psicologia (CRP)', href: '/solucoes/psicologia' },
+            { label: 'Modelo Denver (ESDM)', href: '/solucoes/modelo-denver-esdm' },
+            { label: 'Psicologia e Consultório (CRP)', href: '/solucoes/psicologia' },
             { label: 'Fonoaudiologia (CRFa)', href: '/solucoes/fonoaudiologia' },
             { label: 'Terapia Ocupacional', href: '/solucoes/terapia-ocupacional' },
+            { label: 'Psicopedagogia Clínica', href: '/solucoes/psicopedagogia' },
             { label: 'Psicomotricidade e Fisio', href: '/solucoes/psicomotricidade' },
             { label: 'TISS e Biometria Facial', href: '/solucoes/faturamento-tiss-terapias' },
         ],

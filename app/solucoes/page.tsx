@@ -6,9 +6,9 @@ import { SOLUTIONS_DATA } from '@/lib/seo/solutions-data'
 import { WHATSAPP_URL } from '@/components/preview-home/content'
 
 export const metadata: Metadata = {
-    title: 'Soluções para Clínicas de Terapias por Especialidade',
+    title: 'Soluções para Clínicas de Terapias',
     description:
-        'Conheça os módulos especializados do CliniGo para Clínicas Multidisciplinares, ABA e Neurodesenvolvimento, Psicologia (CRP), Fonoaudiologia (CRFa), Terapia Ocupacional (CREFITO), Psicomotricidade, Fisioterapia e Faturamento TISS com Biometria Facial.',
+        'Soluções do CliniGo para Psicologia, ABA, Modelo Denver (ESDM), Fonoaudiologia, TO, Psicopedagogia, Psicomotricidade, Fisioterapia e TISS com biometria.',
     alternates: {
         canonical: 'https://clinigo.app/solucoes',
     },

@@ -4,9 +4,9 @@ export const WHATSAPP_URL =
 export const MOCKUP_DISCLAIMER = 'Prévia ilustrativa com dados fictícios'
 
 export const SEO_CONTENT = {
-    title: 'CliniGo | Sistema com IA LGPD para Clínicas de Terapias Multidisciplinares',
+    title: 'Software para Clínicas de Terapias e Psicologia | CliniGo',
     description:
-        'Plataforma completa para clínicas de terapias multidisciplinares (Psicologia, ABA, Fonoaudiologia, TO, Psicomotricidade e Fisioterapia): CliniGo IA com Escudo LGPD, CliniGo Família 2.0, Modo Tatame DTT/NET, agenda recorrente, WhatsApp, TISS, biometria facial e repasse.',
+        'Software para clínicas de terapias multidisciplinares, Psicologia, ABA, Fono, TO, Psicopedagogia e Fisioterapia: agenda, prontuário, TISS e repasse. Teste 7 dias.',
 } as const
 
 export const NAV_CONTENT = {
@@ -37,6 +37,7 @@ export const HERO_CONTENT = {
         'ABA e Neurodesenvolvimento',
         'Fonoaudiologia',
         'Terapia Ocupacional',
+        'Psicopedagogia',
         'Psicomotricidade',
         'Fisioterapia',
     ],
@@ -986,7 +987,7 @@ export const PLANS_CONTENT = {
     headlineBefore: 'Estrutura clara para ',
     headlineAccent: 'cada estágio',
     headlineAfter: ' da clínica.',
-    subtitle: 'Três planos objetivos, sem fidelidade e com expansão por licença adicional.',
+    subtitle: 'Três planos objetivos, com atendimentos ilimitados e expansão por licença adicional.',
     ctaLabel: 'Começar agora',
     ctaHref: '/cadastro',
     expandLabel: 'Ver todos os recursos',
@@ -1102,13 +1103,13 @@ export const FINAL_CTA_CONTENT = {
     kicker: 'TESTE NA ROTINA REAL',
     title: 'Veja sua clínica funcionando com leveza já nesta semana.',
     subtitle:
-        'Crie sua conta de avaliação por 7 dias sem fidelidade, explore a CliniGo IA com Escudo LGPD na prática ou converse pelo WhatsApp com nossa equipe comercial.',
+        'Crie sua conta de avaliação gratuita por 7 dias sem cartão de crédito, explore a CliniGo IA com Escudo LGPD na prática ou converse pelo WhatsApp com nossa equipe comercial.',
     primaryLabel: 'Começar teste de 7 dias',
     primaryHref: '/trial',
     secondaryLabel: 'Falar no WhatsApp',
     secondaryHref: WHATSAPP_URL,
     trustPoints: [
-        '7 dias de teste sem fidelidade',
+        '7 dias de teste grátis sem cartão',
         'CliniGo IA + Escudo LGPD nativos',
         'Guia Integrado e CliniGo Academy',
     ],
@@ -1118,7 +1119,7 @@ export const FINAL_CTA_CONTENT = {
 
 export const FOOTER_CONTENT = {
     description:
-        'Plataforma operacional e clínica com IA LGPD para clínicas de terapias multidisciplinares: Psicologia, ABA, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia.',
+        'Plataforma operacional e clínica com IA LGPD para clínicas de terapias multidisciplinares: Psicologia, ABA, Modelo Denver (ESDM), Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia.',
     copyright: '© 2026 CliniGo. Todos os direitos reservados.',
     columns: [
         {
@@ -1126,11 +1127,12 @@ export const FOOTER_CONTENT = {
             links: [
                 { label: 'Clínica Multidisciplinar', href: '/solucoes/clinica-multidisciplinar' },
                 { label: 'ABA e Neurodesenvolvimento', href: '/solucoes/clinica-aba' },
+                { label: 'Modelo Denver (ESDM)', href: '/solucoes/modelo-denver-esdm' },
                 { label: 'Psicologia (CRP)', href: '/solucoes/psicologia' },
                 { label: 'Fonoaudiologia (CRFa)', href: '/solucoes/fonoaudiologia' },
                 { label: 'Terapia Ocupacional', href: '/solucoes/terapia-ocupacional' },
-                { label: 'Psicomotricidade', href: '/solucoes/psicomotricidade' },
-                { label: 'Fisioterapia', href: '/solucoes/fisioterapia' },
+                { label: 'Psicopedagogia Clínica', href: '/solucoes/psicopedagogia' },
+                { label: 'Psicomotricidade e Fisio', href: '/solucoes/psicomotricidade' },
                 { label: 'TISS e Biometria Facial', href: '/solucoes/faturamento-tiss-terapias' },
             ],
         },
@@ -1139,6 +1141,7 @@ export const FOOTER_CONTENT = {
             links: [
                 { label: 'Todas as soluções', href: '/solucoes' },
                 { label: 'Comparativo técnico', href: '/comparativo' },
+                { label: 'Ferramentas gratuitas', href: '/ferramentas' },
                 { label: 'Planos e preços', href: '/planos' },
                 { label: 'Blog técnico', href: '/blog' },
                 { label: 'Sobre nós', href: '/sobre' },
