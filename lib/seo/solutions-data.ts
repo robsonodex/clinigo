@@ -45,30 +45,32 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
     {
         slug: 'clinica-multidisciplinar',
         shortLabel: 'Clínica Multidisciplinar',
-        councilBadge: 'PSICOLOGIA · ABA · FONO · TO · PSICOMOTRICIDADE · FISIO',
+        councilBadge: 'PSICOLOGIA · ABA · FONO · TO · PSICOPEDAGOGIA · PSICOMOTRICIDADE · FISIO',
         seoTitle: 'Software para Clínica Multidisciplinar de Terapias',
         seoDescription:
-            'Software para clínicas de terapias multidisciplinares: agenda recorrente com co-terapia, prontuário por especialidade, sigilo LGPD, TISS e repasse. Teste 7 dias.',
+            'Software para clínicas multidisciplinares: Modo Tatame Offline, cronômetro, fases, ABC, 7 protocolos (406 marcos), Gerador de PEI IA, agenda recorrente, TISS e repasse.',
         keywords: [
             'sistema para clínica multidisciplinar',
             'software para clínica de terapias multidisciplinares',
             'sistema de gestão clínica de terapia',
             'agenda recorrente clínica multidisciplinar',
             'sistema clínica neurodesenvolvimento',
+            'modo tatame offline aba',
+            'gerador de pei com ia lgpd',
         ],
         h1Before: 'Sistema operacional para ',
         h1Accent: 'clínicas multidisciplinares',
         h1After: ' de terapias.',
         subtitle:
-            'Unifique Psicologia, ABA, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia em uma arquitetura feita para terapias seriadas — sem planilhas paralelas.',
+            'Unifique Psicologia, ABA, Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia com Modo Tatame Offline-First, 7 protocolos nativos, Gerador de PEI IA, TISS e repasses.',
         directAnswerTitle: 'Por que clínicas multidisciplinares precisam de um sistema especializado em terapias',
         directAnswerBody:
-            'Clínicas multidisciplinares atendem o mesmo paciente em múltiplas especialidades por semana, com séries recorrentes, co-terapia, salas temáticas e regras distintas de conselhos (CRP, CRFa, CREFITO). O CliniGo centraliza agenda, prontuários isolados por perfil, faturamento TISS e repasses individuais em um único ambiente auditável.',
+            'Clínicas multidisciplinares atendem o mesmo paciente em múltiplas especialidades por semana, com séries recorrentes, co-terapia, salas temáticas, avaliações estruturadas e regras distintas de conselhos (CRP, CRFa, CREFITO). O CliniGo centraliza agenda, Modo Tatame Offline-First (IndexedDB) com cronômetro, fases (LB/INT/MAN/GEN) e ficha ABC, 7 protocolos nativos (406 marcos) com Gerador Assistido de PEI via CliniGo IA, prontuários isolados por perfil, faturamento TISS e repasses individuais.',
         directAnswerFacts: [
-            'Agenda recorrente minuto a minuto (40, 45, 50 ou 120 min) com suporte nativo a co-terapia e reserva de salas.',
-            'Isolamento real por perfil (RBAC + RLS no servidor): cada terapeuta acessa apenas seus próprios pacientes.',
-            'BI de Terapia com retenção, risco de evasão, fila de espera multidisciplinar e conformidade de evoluções.',
-            'Motor de repasse automático por profissional, convênio ou paciente, acoplado ao TISS ANS e à biometria facial.',
+            'Agenda recorrente minuto a minuto (40, 45, 50 ou 120 min) com co-terapia nativa e reserva de salas sensoriais.',
+            'Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC (15s) e 7 protocolos (406 marcos + CSV).',
+            'Gerador Assistido de PEI via CliniGo IA com Escudo LGPD e isolamento RBAC + RLS no servidor por conselho.',
+            'Motor de repasse automático por profissional, DRE Contábil, TISS ANS 4.01/4.02, biometria facial e Dossiê em 1 clique.',
         ],
         recommendedPlan: {
             name: 'Avançado ou Professional',
@@ -83,10 +85,10 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
                     'Monte séries semanais, quinzenais ou mensais por duração real, vincule salas sensoriais sem colisão e agende dois terapeutas na mesma sessão sem conflito falso.',
             },
             {
-                code: 'WORKSPACES · 6 ÁREAS',
-                title: 'Prontuário estruturado por disciplina',
+                code: 'WORKSPACES · 7 ÁREAS',
+                title: 'Modo Tatame Offline, 7 protocolos e Gerador de PEI IA',
                 description:
-                    'Cada área trabalha com sua terminologia: programas ABA, SOAP em Psicologia, domínios fonológicos em Fonoaudiologia, AVD em TO, gráfico psicomotor e avaliação funcional.',
+                    'Cada área trabalha com sua terminologia: ABA com coleta offline (IndexedDB), cronômetro, fases LB/INT/MAN/GEN e ficha ABC; SOAP em Psicologia; Fono; TO; Psicopedagogia; Psicomotricidade; Fisioterapia e Gerador Assistido de PEI via CliniGo IA.',
             },
             {
                 code: 'LGPD · RBAC / RLS',
@@ -154,12 +156,14 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         councilBadge: 'ABPMC · INTERVENÇÃO PRECOCE E TEA',
         seoTitle: 'Software ABA para Clínicas de Terapia e TEA',
         seoDescription:
-            'Software para clínica ABA e autismo (TEA): Modo Tatame DTT/NET, Modelo Denver ESDM, níveis de ajuda, curvas de domínio, co-terapia e TISS com biometria. Teste 7 dias.',
+            'Software para clínica ABA e TEA: Modo Tatame Offline (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos (406 marcos), Gerador de PEI IA e TISS.',
         keywords: [
             'sistema para clínica ABA',
             'software terapia ABA',
             'sistema clínica autismo TEA',
-            'prontuário eletrônico ABA',
+            'modo tatame offline aba',
+            'registro comportamental abc software aba',
+            'gerador de pei aba inteligencia artificial',
             'folha de tentativas ABA software',
             'biometria facial convênio terapia ABA',
         ],
@@ -167,15 +171,15 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         h1Accent: 'clínicas ABA',
         h1After: ' e neurodesenvolvimento.',
         subtitle:
-            'Estruture programas de pareamento, níveis de ajuda, co-terapia, supervisão de conformidade e comprovação biométrica para convênios em uma plataforma criada para intervenção contínua.',
+            'Modo Tatame Offline-First (IndexedDB), cronômetro monotônico por alvo, linhas de mudança de fase (LB/INT/MAN/GEN), ficha rápida ABC (15s), protocolos de Operantes Verbais ABA, Autonomia/AVDs, Denver ESDM e Gerador de PEI via CliniGo IA.',
         directAnswerTitle: 'O que um sistema para clínica ABA precisa resolver na prática',
         directAnswerBody:
-            'Clínicas de Análise do Comportamento Aplicada (ABA) operam cargas semanais intensivas (muitas vezes de 10 a 20 horas por criança), com aplicadores, supervisores, dupla de terapeutas e auditorias rigorosas de operadoras de saúde. O CliniGo une plano terapêutico ABA, registro de níveis de ajuda, supervisão de evoluções e check-in biométrico facial vinculado às guias TISS.',
+            'Clínicas de Análise do Comportamento Aplicada (ABA) operam cargas semanais intensivas (10 a 20 horas por criança), frequentemente em salas com Wi-Fi instável, exigindo coleta rápida sem perder dados, registro comportamental ABC, marcação de mudança de fase nos gráficos e avaliações periódicas convertidas em PEI. O CliniGo entrega Modo Tatame Offline-First em IndexedDB (zero PII local), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC com alertas na Mesa de Supervisão, 7 protocolos nativos (406 marcos), Gerador Assistido de PEI com Escudo LGPD e faturamento TISS com biometria facial.',
         directAnswerFacts: [
-            'Planos de sessão ABA com metas parametrizadas, critérios de aquisição e acompanhamento longitudinal.',
-            'Registro estruturado de níveis de ajuda (independente, dica gestual, dica parcial ou ajuda total).',
-            'Suporte nativo a dupla de terapeutas e supervisão em sala sem gerar conflito na agenda.',
-            'Dupla comprovação biométrica facial de presença vinculada às guias TISS para blindar contra glosas.',
+            'Modo Tatame Offline-First em IndexedDB (zero PII local) com sincronização automática ao voltar o Wi-Fi e idempotência.',
+            'Cronômetro monotônico de duração por alvo, fases clínicas (LB/INT/MAN/GEN) com linhas no gráfico e ficha rápida ABC (15s).',
+            'Protocolos nativos de Operantes Verbais ABA (90 marcos), Autonomia/AVDs (96 marcos), Desenvolvimento 0–6 (90 marcos) e Denver ESDM (80 marcos) com Gerador de PEI IA.',
+            'Mesa de Supervisão com alertas ABC de intensidade alta (30d), co-terapia nativa e dupla comprovação biométrica facial no TISS.',
         ],
         recommendedPlan: {
             name: 'Professional',
@@ -184,72 +188,72 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         },
         features: [
             {
-                code: 'ABA · PROGRAMAS',
-                title: 'Planos terapêuticos e níveis de ajuda',
+                code: 'TATAME · OFFLINE + TIMER',
+                title: 'Modo Tatame Offline-First, cronômetro e fases LB/INT/MAN/GEN',
                 description:
-                    'Organize alvos de pareamento, comunicação funcional e autonomia com critérios claros de aquisição e registro rápido de dicas em cada sessão.',
+                    'Coleta DTT/NET 1-toque em cofre local IndexedDB (sem gravar dados pessoais sensíveis), cronômetro monotônico imune a bloqueio de tela e linhas de mudança de fase nos gráficos evolutivos.',
             },
             {
-                code: 'SUPERVISÃO · BI',
-                title: 'Auditoria de evoluções e carga da equipe',
+                code: 'ABC · SUPERVISÃO',
+                title: 'Ficha rápida ABC (15s) e Mesa de Supervisão ABA/PEI',
                 description:
-                    'A supervisão acompanha em tempo real quais sessões realizadas ainda não possuem evolução fechada e monitora aderência e risco de evasão.',
+                    'Registre Antecedente, Comportamento com intensidade e duração, Consequência e Hipótese Funcional por chips táteis, com gráfico de distribuição ABC e alertas de alta intensidade (30d) na supervisão.',
             },
             {
-                code: 'AGENDA · CO-TERAPIA',
-                title: 'Dupla de terapeutas e grade intensiva',
+                code: 'AVALIAÇÕES · PEI IA',
+                title: '7 protocolos nativos (406 marcos) e Gerador Assistido de PEI',
                 description:
-                    'Agende blocos de 50 a 120 minutos em séries recorrentes com supervisão simultânea na mesma sala sem quebrar o controle de horas.',
+                    'Aplique Operantes Verbais ABA, Autonomia/AVDs, Desenvolvimento 0–6 e Denver ESDM (ou importe CSV) e gere sugestões de metas de PEI com a CliniGo IA sob o Escudo LGPD para revisão do supervisor.',
             },
             {
                 code: 'TISS · BIOMETRIA',
-                title: 'Presença comprovada para operadoras',
+                title: 'Co-terapia nativa e presença comprovada para operadoras',
                 description:
-                    'Valide a chegada da criança ou responsável por biometria facial na sala, totem ou celular e vincule a evidência diretamente às guias XML TISS.',
+                    'Agende aplicador e supervisor juntos sem conflito, valide a chegada por biometria facial e gere Relatório de Renovação (com fases, duração e resumo ABC) e Dossiê TISS em 1 clique.',
             },
         ],
         comparison: [
             {
-                criterion: 'Registro de programas ABA e níveis de ajuda',
-                genericSoftware: 'Apenas campo de texto livre sem critérios de aquisição nem níveis de dica.',
-                clinigo: 'Metas estruturadas, critérios mensuráveis e registro de nível de ajuda por alvo.',
+                criterion: 'Coleta no tatame, duração, fases e ficha ABC',
+                genericSoftware: 'Texto livre sem coleta offline, sem cronômetro, sem linhas de fase nem análise ABC.',
+                clinigo: 'Modo Tatame Offline (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN e ficha ABC (15s).',
             },
             {
-                criterion: 'Supervisão de aplicadores na mesma sessão',
-                genericSoftware: 'Bloqueia o agendamento por conflito de horário do paciente.',
-                clinigo: 'Co-terapia nativa que permite aplicador e supervisor no mesmo atendimento.',
+                criterion: 'Avaliações estruturadas e montagem do PEI',
+                genericSoftware: 'Planilhas externas demoradas para tabular marcos e redigir metas do PEI à mão.',
+                clinigo: '7 protocolos nativos (406 marcos + CSV) + Gerador Assistido de PEI via CliniGo IA (Escudo LGPD).',
             },
             {
                 criterion: 'Comprovação de presença em guias de alta frequência',
                 genericSoftware: 'Listas de assinatura em papel sujeitas a perda e glosa do convênio.',
-                clinigo: 'Biometria facial multi-superfície acoplada ao controle de saldo e guias TISS.',
+                clinigo: 'Biometria facial multi-superfície acoplada ao controle de saldo, Dossiê 1-clique e guias TISS.',
             },
             {
-                criterion: 'Termos e autorizações assinados pelas famílias',
-                genericSoftware: 'Impressão e arquivamento físico na recepção.',
-                clinigo: 'Pré-cadastro e assinatura eletrônica no celular com validade Lei 14.063/2020 e SHA-256.',
+                criterion: 'Supervisão de aplicadores na mesma sessão',
+                genericSoftware: 'Bloqueia o agendamento por conflito de horário do paciente.',
+                clinigo: 'Co-terapia nativa + Mesa de Supervisão com calibração (>=25 p.p.) e alertas ABC (30d).',
             },
         ],
         faqs: [
             {
-                question: 'O CliniGo permite acompanhar a evolução dos alvos ABA ao longo dos meses?',
+                question: 'O Modo Tatame continua coletando dados se o Wi-Fi da sala cair?',
                 answer:
-                    'Sim. Os planos terapêuticos registram critérios de aquisição, nível de ajuda por sessão e comparação entre encontros anteriores para apoiar a condução e as devolutivas da supervisão.',
+                    'Sim. O Modo Tatame grava instantaneamente tentativas, níveis de ajuda, cronômetro monotônico, fase clínica e episódios ABC em cofre local IndexedDB (sem armazenar PII do paciente) e sincroniza com idempotência assim que a conexão retorna.',
             },
             {
-                question: 'Como a biometria facial funciona para crianças em terapia ABA?',
+                question: 'Quais protocolos nativos e recursos de PEI IA o CliniGo entrega para ABA?',
                 answer:
-                    'O check-in biométrico pode validar o paciente ou o responsável legal na chegada, diretamente no dispositivo da sala, no totem da recepção, na webcam do terapeuta ou via link temporário no celular.',
+                    'São 7 protocolos nativos com 406 marcos autorais — incluindo Operantes Verbais ABA (90 marcos), Autonomia/AVDs e Prontidão Escolar (96 marcos), Desenvolvimento Infantil 0–6 anos (90 marcos) e Modelo Denver ESDM (80 marcos) + importação CSV — com Gerador Assistido de PEI via CliniGo IA sob o Escudo LGPD para revisão do supervisor.',
             },
             {
-                question: 'Posso controlar quantas sessões restam na guia autorizada do convênio?',
+                question: 'Como funciona o registro comportamental ABC e as linhas de mudança de fase?',
                 answer:
-                    'Sim. O módulo TISS controla autorizações prévias, vigência de senhas, códigos TUSS e saldo de sessões realizadas, alertando antes de realizar atendimentos descobertos.',
+                    'Em 15 segundos no tatame, o aplicador marca Antecedente, Comportamento, Intensidade, Consequência e Hipótese Funcional por chips táteis; casos de alta intensidade aparecem na Mesa de Supervisão. Já as fases (LB, INT, MAN, GEN) geram linhas verticais tracejadas automáticas no gráfico e no PDF white-label.',
             },
             {
-                question: 'Supervisores e aplicadores têm permissões diferentes no sistema?',
+                question: 'Como a biometria facial funciona para crianças em terapia ABA e convênios TISS?',
                 answer:
-                    'Sim. O controle RBAC/RLS separa estritamente os papéis de recepção, terapeuta/aplicador, coordenação e financeiro diretamente no servidor.',
+                    'O check-in biométrico valida o paciente ou responsável no dispositivo da sala, totem, webcam ou link temporário no celular e vincula a prova diretamente às guias XML TISS (plano Professional, até 30 licenças por R$ 449/mês).',
             },
         ],
         relatedSlugs: ['clinica-multidisciplinar', 'faturamento-tiss-terapias', 'terapia-ocupacional', 'fonoaudiologia'],
@@ -279,9 +283,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
             'Em clínicas de Psicologia com vários profissionais, esconder prontuários apenas na interface não basta. O CliniGo aplica controle de acesso baseado em perfil (RBAC) e políticas de isolamento por linha (RLS) no banco de dados: cada psicólogo acessa exclusivamente os registros dos seus próprios pacientes, com sessão única auditada e assinatura eletrônica com registro de CRP.',
         directAnswerFacts: [
             'Isolamento real no servidor (RBAC + RLS): recepção, financeiro e outros colegas não visualizam evoluções psicológicas.',
-            'Evoluções em estrutura SOAP com metas terapêuticas e comparação longitudinal entre sessões.',
-            'Teleconsulta WebRTC integrada ao prontuário sem necessidade de aplicativos externos.',
-            'Séries semanais ou quinzenais com confirmação automática via WhatsApp e controle de faltas/reposições.',
+            'Evoluções em estrutura SOAP, avaliações psicológicas nativas e Gerador Assistido de PEI/metas via CliniGo IA com Escudo LGPD.',
+            'Registro de episódios ABC, fases clínicas (LB/INT/MAN/GEN) e coleta offline em IndexedDB para atendimentos comportamentais.',
+            'Teleconsulta WebRTC integrada ao prontuário e séries semanais ou quinzenais com WhatsApp automático.',
         ],
         recommendedPlan: {
             name: 'Básico ou Avançado',
@@ -296,10 +300,10 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
                     'Apenas o psicólogo responsável lê e edita suas evoluções. A recepção agenda e faz pré-cadastro sem nunca acessar conteúdo clínico sensível.',
             },
             {
-                code: 'SOAP · METAS',
-                title: 'Evolução estruturada e revisão periódica',
+                code: 'SOAP · METAS E PEI IA',
+                title: 'Evolução estruturada, avaliações e revisão periódica',
                 description:
-                    'Registre sessões em formato SOAP, defina metas terapêuticas, compare evoluções anteriores e assine com número de registro no CRP.',
+                    'Registre sessões em formato SOAP, aplique protocolos nativos de Psicologia e Desenvolvimento 0–6 anos, gere sugestões de plano terapêutico via CliniGo IA (Escudo LGPD) e assine com número de CRP.',
             },
             {
                 code: 'WEBRTC · ONLINE',
@@ -384,10 +388,10 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         directAnswerBody:
             'O acompanhamento fonoaudiológico exige continuidade semanal ou bissemanal, armazenamento seguro de áudios, vídeos e relatórios de orientação familiar, além de controle rigoroso de guias de convênio. O CliniGo oferece workspace dedicado à Fonoaudiologia (CRFa), anexos privados com URL assinada, agenda de 45 minutos recorrente e integração completa com TISS e repasses.',
         directAnswerFacts: [
-            'Plano fonoaudiológico estruturado por domínio fonológico, pragmático, linguagem expressiva e motricidade orofacial.',
-            'Anexos privados com URLs temporárias criptografadas para áudios, exames e guias de treino domiciliar.',
-            'Agenda minuto a minuto (40, 45 ou 50 min) com co-terapia para sessões conjuntas com TO ou ABA.',
-            'Controle de saldo de sessões, faltas, reposições e faturamento TISS no padrão ANS.',
+            'Plano fonoaudiológico estruturado por domínio fonológico, pragmático, linguagem expressiva e motricidade orofacial com fases LB/INT/MAN/GEN.',
+            'Protocolos nativos de Fonoaudiologia, Desenvolvimento Infantil 0–6 anos e Operantes Verbais com Gerador Assistido de PEI via CliniGo IA.',
+            'Coleta rápida offline em IndexedDB, cronômetro de duração por alvo e anexos privados com URLs temporárias criptografadas.',
+            'Agenda minuto a minuto (40, 45 ou 50 min) com co-terapia, controle de saldo e faturamento TISS padrão ANS.',
         ],
         recommendedPlan: {
             name: 'Avançado ou Professional',
@@ -491,9 +495,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
             'Um dos maiores gargalos em clínicas com Terapia Ocupacional é a disputa por espaços físicos especializados — como a Sala de Integração Sensorial ou a Sala de AVD. O CliniGo vincula a reserva da sala física diretamente à série recorrente do paciente, bloqueia sobreposições automaticamente e oferece workspace clínico próprio para objetivos ocupacionais e co-atendimentos.',
         directAnswerFacts: [
             'Reserva de Salas Sensoriais e de AVD acoplada à agenda recorrente, impedindo colisões entre terapeutas.',
-            'Planos de TO e AVD com objetivos de integração sensorial, coordenação fina e autonomia comparáveis entre sessões.',
-            'Co-terapia nativa para sessões conjuntas de TO com Fonoaudiologia ou ABA.',
-            'Conformidade de evoluções, assinatura com registro CREFITO, TISS ANS e repasse por profissional.',
+            'Inventário nativo de Autonomia Funcional, AVDs e Prontidão Escolar (96 marcos autorais) + Gerador Assistido de PEI via CliniGo IA.',
+            'Coleta offline no Modo Tatame (IndexedDB), cronômetro monotônico de tolerância sensorial, fases LB/INT/MAN/GEN e ficha ABC.',
+            'Co-terapia nativa, assinatura CREFITO, TISS ANS com biometria facial e repasse individual por profissional.',
         ],
         recommendedPlan: {
             name: 'Avançado ou Professional',
@@ -596,9 +600,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         directAnswerBody:
             'Diferente de sistemas genéricos que oferecem apenas um bloco de texto corrido, o CliniGo conta com módulo dedicado à Psicomotricidade: catálogo estruturado de objetivos psicomotores, capa clínica de acompanhamento, revisões periódicas documentadas e geração automática de gráfico evolutivo para devolutivas claras às famílias e escolas.',
         directAnswerFacts: [
-            'Catálogo estruturado cobrindo tônus, equilíbrio, lateralidade, coordenação global e organização espacial.',
-            'Gráfico evolutivo automático construído a partir dos registros de cada sessão.',
-            'Capa clínica do acompanhamento com revisões periódicas organizadas.',
+            'Catálogo estruturado com 55 objetivos psicomotores (A–K) cobrindo tônus, equilíbrio, lateralidade e organização espacial.',
+            'Escala Integrada de Desenvolvimento Infantil 0 a 6 anos (90 marcos) e Gerador Assistido de PEI via CliniGo IA com Escudo LGPD.',
+            'Gráfico evolutivo automático com linhas de mudança de fase (LB/INT/MAN/GEN), cronômetro de duração e coleta offline.',
             'Agenda recorrente integrada à reserva de sala motora, WhatsApp automático e repasses.',
         ],
         recommendedPlan: {
@@ -702,10 +706,10 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         directAnswerBody:
             'Clínicas de Fisioterapia lidam com alto giro de sessões seriadas, pacotes fechados, reposições, uso simultâneo de salas/boxes e grande volume de guias de convênio. O CliniGo une avaliação funcional e comparação entre sessões à agenda recorrente por sala, controle automático de pacotes/saldos, biometria facial de presença e geração de lotes XML TISS.',
         directAnswerFacts: [
-            'Capa clínica funcional com diagnóstico fisioterapêutico, frequência e critérios de progressão.',
-            'Comparação direta de evolução motora entre sessões do ciclo com assinatura CREFITO.',
-            'Gestão de pacotes, faltas, reposições e reserva de salas acoplada ao financeiro.',
-            'Faturamento TISS completo, gestão de glosas e motor automático de repasse por fisioterapeuta.',
+            'Capa clínica funcional com diagnóstico fisioterapêutico, fases clínicas (LB/INT/MAN/GEN) e cronômetro monotônico de duração.',
+            'Comparação direta de evolução motora entre sessões (incluindo Escala de Desenvolvimento 0–6 anos) com assinatura CREFITO e coleta offline.',
+            'Gestão de pacotes, faltas, reposições e reserva de salas acoplada ao financeiro e DRE Contábil.',
+            'Faturamento TISS completo, biometria facial, Dossiê em 1 clique e motor automático de repasse por fisioterapeuta.',
         ],
         recommendedPlan: {
             name: 'Avançado ou Professional',
@@ -779,7 +783,7 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
             {
                 question: 'Consigo usar Painel de TV e Totem na recepção da clínica de fisioterapia?',
                 answer:
-                    'Sim. O plano Professional inclui Totem de autoatendimento com emissão de senha/check-in e Painel de TV com chamada sonora e visual na sala de espera.',
+                    'Sim. O plano Professional inclui Totem de autoatendimento 100% digital (check-in facial e por QR Code) e Painel de TV Editorial Sensorial com chamada sonora e visual na sala de espera.',
             },
         ],
         relatedSlugs: ['clinica-multidisciplinar', 'faturamento-tiss-terapias', 'terapia-ocupacional', 'psicomotricidade'],
@@ -808,10 +812,10 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         directAnswerBody:
             'Em clínicas de terapias multidisciplinares e ABA, a maior parte das glosas acontece por três falhas operacionais: sessão realizada com senha vencida, divergência de código TUSS ou contestação de comparecimento pela operadora. O CliniGo resolve o ciclo ponta a ponta: valida saldo e vigência na agenda, coleta biometria facial multi-superfície na chegada, gera lotes XML no padrão ANS e rastreia glosas e recursos por guia.',
         directAnswerFacts: [
-            'Controle de autorizações prévias, vigência de senhas, códigos TUSS e saldo de sessões antes do atendimento.',
+            'Controle de autorizações prévias, vigência de senhas, códigos TUSS, Score de Saúde do Lote e saldo de sessões antes do atendimento.',
             'Check-in biométrico facial na sala, totem, webcam da terapeuta ou link temporário no celular.',
-            'Geração de guias e lotes XML no padrão ANS com rastreabilidade de retorno e recursos de glosa.',
-            'Integração direta com o motor de repasse para pagar somente sessões realizadas e validadas.',
+            'Relatório de Renovação em 1 clique com curvas por fase (LB/INT/MAN/GEN), duração e resumo ABC + Dossiê Probatório ANS.',
+            'Integração direta com o motor de repasse e DRE Contábil por assinatura fixa (até 30 licenças por R$ 449/mês).',
         ],
         recommendedPlan: {
             name: 'Professional',
@@ -912,11 +916,11 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
             'Estruture avaliações psicopedagógicas, Planos Educacionais Individualizados (PEI), planos de sessão por habilidade acadêmica e relatórios claros para pais e escolas.',
         directAnswerTitle: 'O que um sistema para Psicopedagogia Clínica precisa oferecer',
         directAnswerBody:
-            'Psicopedagogas e clínicas infantis acompanham leitura, escrita, raciocínio lógico-matemático, atenção e funções executivas em ciclos contínuos que exigem alinhamento constante com a escola e a família. O CliniGo oferece avaliação psicopedagógica estruturada, planos de sessão com metas de aprendizagem, relatórios em três tons com CliniGo IA e link seguro do CliniGo Família com retorno da escola.',
+            'Psicopedagogas e clínicas infantis acompanham leitura, escrita, raciocínio lógico-matemático, atenção e funções executivas em ciclos contínuos que exigem alinhamento constante com a escola e a família. O CliniGo reúne avaliação psicopedagógica nativa, Inventário de Autonomia/AVDs e Prontidão Escolar (96 marcos), Escala de Desenvolvimento 0–6 anos (90 marcos), Gerador Assistido de PEI via CliniGo IA com Escudo LGPD, planos de sessão com fases (LB/INT/MAN/GEN) e coleta offline, além de link seguro do CliniGo Família com retorno da escola.',
         directAnswerFacts: [
-            'Avaliação psicopedagógica clínica e controle automático de prazo para reavaliação periódica.',
-            'Planos de sessão estruturados por funções executivas, alfabetização, cálculo e autonomia escolar.',
-            'CliniGo Família com boletim semanal e micro-retorno estruturado da escola sem exigir cadastro dos pais.',
+            'Avaliação psicopedagógica clínica, Inventário de Prontidão Escolar/AVDs (96 marcos) e Escala 0–6 anos (90 marcos) com alerta de reavaliação.',
+            'Gerador Assistido de PEI via CliniGo IA (Escudo LGPD) transformando marcos prioritários em metas revisáveis em segundos.',
+            'Planos de sessão com coleta offline (IndexedDB), fases LB/INT/MAN/GEN, cronômetro e CliniGo Família com retorno escolar sem app.',
             'Agenda recorrente, controle de faltas e reposições, termos assinados no celular e repasse automático.',
         ],
         recommendedPlan: {
@@ -938,10 +942,10 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
                     'Envie conquistas da semana e atividades de casa por link temporário LGPD (7 dias), coletando retorno estruturado da família e da escola direto no prontuário.',
             },
             {
-                code: 'CLINIGO IA · LAUDOS',
-                title: 'Relatórios em três tons com Escudo LGPD',
+                code: 'CLINIGO IA · PEI E LAUDOS',
+                title: 'Gerador Assistido de PEI e relatórios em três tons (Escudo LGPD)',
                 description:
-                    'Gere relatórios adaptados para escola, família ou neuropediatra a partir das evoluções reais da criança, sem expor dados sensíveis a terceiros.',
+                    'Converta marcos de avaliação em metas de PEI editáveis para sua aprovação e gere relatórios adaptados para escola, família ou neuropediatra sem enviar dados pessoais sensíveis a terceiros.',
             },
             {
                 code: 'AGENDA · REPASSE',
@@ -1021,9 +1025,9 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
             'Psicólogos em atendimento individual ou online precisam de três pilares sem burocracia: prontuário seguro alinhado às resoluções do CFP/CRP e à LGPD, sala de vídeo confiável sem pagar assinaturas paralelas e controle claro de sessões semanais, faltas e pacotes. O CliniGo Básico reúne todos esses recursos por R$ 149/mês com pacientes ilimitados.',
         directAnswerFacts: [
             'Plano Básico transparente a R$ 149/mês (1 licença) com atendimentos e pacientes ilimitados.',
-            'Prontuário estruturado SOAP com assinatura eletrônica, registro CRP e isolamento LGPD no servidor.',
+            'Prontuário estruturado SOAP com assinatura eletrônica CRP, isolamento RBAC/RLS e CliniGo IA (Estruturador de Evolução e Gerador de PEI sob Escudo LGPD).',
             'Teleconsulta WebRTC nativa integrada ao agendamento — sem pagar Zoom ou ferramentas extras.',
-            'Contratos terapêuticos e termos LGPD assinados pelo paciente direto no celular (Lei 14.063/2020).',
+            'Coleta offline em IndexedDB para protocolos comportamentais/ABC e contratos digitais (Lei 14.063/2020).',
         ],
         recommendedPlan: {
             name: 'Básico',
@@ -1109,11 +1113,13 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         councilBadge: 'ESDM 4 NÍVEIS · INTERVENÇÃO PRECOCE · PEI E CURVAS',
         seoTitle: 'Software para Modelo Denver (ESDM) e PEI Infantil',
         seoDescription:
-            'Software para clínicas de intervenção precoce com Modelo Denver (ESDM) nos 4 níveis, Modo Tatame, curvas automáticas de domínio (>=80% x 3) e CliniGo Família. Teste 7 dias.',
+            'Software para Modelo Denver (ESDM): Modo Tatame Offline (IndexedDB), cronômetro, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos (406 marcos) e Gerador de PEI via CliniGo IA.',
         keywords: [
             'software modelo denver esdm',
             'sistema intervenção precoce tea esdm',
             'checklist modelo denver software',
+            'modo tatame offline esdm',
+            'gerador de pei modelo denver ia',
             'sistema pei aba curvas aprendizagem',
             'software clínica autismo intervenção precoce',
         ],
@@ -1121,15 +1127,15 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         h1Accent: 'Modelo Denver (ESDM)',
         h1After: ' e intervenção precoce.',
         subtitle:
-            'Aplique o checklist curricular do ESDM nos 4 níveis, colete dados em tempo real no Modo Tatame, acompanhe curvas automáticas de aquisição e compartilhe conquistas com a família.',
+            'Aplique o checklist ESDM nos 4 níveis (e outros 6 protocolos nativos com 406 marcos), gere o PEI com CliniGo IA sob o Escudo LGPD, colete offline no Modo Tatame com cronômetro, fases LB/INT/MAN/GEN e ficha ABC.',
         directAnswerTitle: 'Como o CliniGo digitaliza o Modelo Denver (ESDM) e a supervisão clínica',
         directAnswerBody:
-            'Clínicas especializadas em intervenção precoce (TEA) perdem horas semanais tabulando planilhas de checklists ESDM e desenhando gráficos de aquisição à mão. O CliniGo estrutura avaliações do Modelo Denver nos 4 níveis, integra objetivos ao plano de sessão com coleta em 1 toque no Modo Tatame, aplica a regra de domínio (>=80% em 3 sessões consecutivas) e envia o progresso real no CliniGo Família.',
+            'Clínicas especializadas em intervenção precoce (TEA) perdem horas semanais tabulando planilhas de checklists ESDM e montando PEIs e gráficos à mão. O CliniGo estrutura o Modelo Denver (80 marcos) junto aos protocolos de Operantes Verbais ABA (90), Autonomia/AVDs (96) e Desenvolvimento 0–6 anos (90), aciona o Gerador Assistido de PEI via CliniGo IA com Escudo LGPD, coleta dados no Modo Tatame Offline-First (IndexedDB) com cronômetro monotônico, linhas de fase (LB/INT/MAN/GEN) e ficha rápida ABC, além de gerar o Relatório de Renovação em 1 clique.',
         directAnswerFacts: [
-            'Avaliação estruturada do Modelo Denver de Intervenção Precoce (ESDM) com alerta automático de reavaliação trimestral.',
-            'Modo Tatame (DTT e NET) em 1 toque no tablet ou celular para registrar tentativas e níveis de ajuda sem tirar a atenção da criança.',
-            'Curvas automáticas de aprendizagem com semáforo de estagnação, calibração entre aplicadores e metas prontas para promoção.',
-            'Relatório de renovação de convênio em 1 clique consolidando evolução, frequência biométrica e justificativa clínica.',
+            'Checklist ESDM (4 níveis · 80 marcos) integrado a 6 outros protocolos nativos (406 marcos + CSV) com alerta de reavaliação 90/180 dias.',
+            'Gerador Assistido de PEI via CliniGo IA (Escudo LGPD): prioriza marcos Em Emergência (+/-) e grava metas revisadas direto em Planos Terapêuticos.',
+            'Modo Tatame Offline-First (IndexedDB, zero PII), cronômetro monotônico, linhas de fase (LB/INT/MAN/GEN) e ficha rápida ABC (15s).',
+            'Mesa de Supervisão com alertas ABC de alta intensidade (30d), curvas >=80% x 3 e Relatório de Renovação de Convênio em 1 clique.',
         ],
         recommendedPlan: {
             name: 'Avançado ou Professional',
@@ -1138,28 +1144,28 @@ export const SOLUTIONS_DATA: SolutionPageData[] = [
         },
         features: [
             {
-                code: 'ESDM · 4 NÍVEIS',
-                title: 'Checklist curricular e controle de reavaliação',
+                code: 'ESDM · 7 PROTOCOLOS + PEI IA',
+                title: 'Checklist ESDM, 406 marcos nativos e Gerador de PEI IA',
                 description:
-                    'Acompanhe comunicação receptiva, expressiva, atenção compartilhada, imitação, cognição e motricidade com alertas automáticos de revisão a cada ciclo.',
+                    'Aplique ESDM (4 níveis), Operantes Verbais ABA, Autonomia/AVDs ou Desenvolvimento 0–6 anos e use a CliniGo IA (Escudo LGPD) para sugerir metas estruturadas de PEI para aprovação do supervisor.',
             },
             {
-                code: 'MODO TATAME',
-                title: 'Coleta DTT e NET em 1 toque durante o brincar',
+                code: 'MODO TATAME OFFLINE',
+                title: 'Coleta offline (IndexedDB), cronômetro e ficha ABC (15s)',
                 description:
-                    'Interface limpa para tablet e celular que permite registrar resposta independente, dica ou ajuda sem interromper a interação naturalística com a criança.',
+                    'Interface tátil que continua salvando tentativas, duração monotônica e episódios ABC mesmo sem Wi-Fi na sala de brincar, sincronizando automaticamente sem duplicar dados.',
             },
             {
-                code: 'SUPERVISÃO · CURVAS',
-                title: 'Regra de domínio (>=80% x 3) e semáforo',
+                code: 'FASES · SUPERVISÃO',
+                title: 'Linhas de fase (LB/INT/MAN/GEN) e domínio >=80% x 3',
                 description:
-                    'A supervisão identifica imediatamente metas dominadas prontas para generalização e alvos estagnados que precisam de ajuste de protocolo.',
+                    'Gráficos evolutivos com marcadores de mudança de fase, sugestão de promoção para Manutenção e Generalização e alertas de episódios ABC de intensidade alta na Mesa de Supervisão.',
             },
             {
                 code: 'FAMÍLIA · CONVÊNIO',
                 title: 'CliniGo Família e Relatório de Renovação 1-clique',
                 description:
-                    'Engaje os pais com o boletim semanal de conquistas e atividades de casa e gere o relatório técnico de renovação de guia em segundos.',
+                    'Engaje os pais com o boletim semanal sem app e gere o relatório técnico de renovação de guia reunindo fases, duração, síntese ABC e frequência biométrica.',
             },
         ],
         comparison: [

@@ -36,11 +36,11 @@ import {
 
 const FEATURES_QUICK = [
     { icon: Calendar, text: 'Agenda recorrente e co-terapia' },
-    { icon: FileText, text: 'Prontuário por especialidade e ABA' },
+    { icon: FileText, text: 'Modo Tatame Offline, cronômetro, fases e ABC' },
+    { icon: Shield, text: '7 protocolos (406 marcos) e Gerador de PEI IA' },
     { icon: QrCode, text: 'Check-in QR Code e biometria facial' },
-    { icon: Video, text: 'Teleconsulta WebRTC integrada' },
-    { icon: Smartphone, text: 'WhatsApp automático por setores' },
-    { icon: Users, text: 'Repasse individual com sigilo RBAC' },
+    { icon: Video, text: 'Teleconsulta WebRTC e CliniGo Família 2.0' },
+    { icon: Users, text: 'Repasse individual, DRE e TISS ANS' },
 ]
 
 const TRUST_ITEMS = [
@@ -52,8 +52,10 @@ const TRUST_ITEMS = [
 const SPECIALTIES = [
     'Psicologia',
     'ABA e Neurodesenvolvimento',
+    'Modelo Denver (ESDM)',
     'Fonoaudiologia',
     'Terapia Ocupacional',
+    'Psicopedagogia',
     'Psicomotricidade',
     'Fisioterapia',
 ]
@@ -73,9 +75,9 @@ const EVALUATION_ROADMAP = [
     },
     {
         step: 'DIAS 4 E 5',
-        title: 'Prontuário por especialidade, ABA e sigilo RBAC',
+        title: 'Modo Tatame Offline, 7 protocolos, Gerador de PEI IA e sigilo RBAC',
         description:
-            'Registre evoluções clínicas nos workspaces dedicados, avalie o registro estruturado de planos ABA/PEI e comprove o isolamento de sigilo por perfil (CRP, CRFa e CREFITO).',
+            'Aplique os 7 protocolos nativos (406 marcos + CSV), gere sugestões de PEI pela CliniGo IA sob o Escudo LGPD, teste o Modo Tatame Offline (IndexedDB) com cronômetro monotônico, fases (LB/INT/MAN/GEN) e ficha ABC (15s), e comprove o isolamento RBAC/RLS por conselho.',
     },
     {
         step: 'DIAS 6 E 7',
@@ -91,8 +93,8 @@ const TRIAL_FAQS = [
         answer: 'Não. A avaliação de 7 dias é liberada imediatamente após o preenchimento do formulário, sem solicitação de cartão de crédito e sem renovação automática.',
     },
     {
-        question: 'Quais especialidades podem ser avaliadas durante o período gratuito?',
-        answer: 'A clínica pode testar os fluxos de Psicologia, ABA e Neurodesenvolvimento, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia, incluindo agenda recorrente, co-terapia e prontuário por especialidade.',
+        question: 'Quais especialidades e recursos clínicos podem ser avaliados durante o período gratuito?',
+        answer: 'A clínica pode testar Psicologia, ABA e Neurodesenvolvimento, Modelo Denver (ESDM), Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia — incluindo Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos nativos (406 marcos), Gerador Assistido de PEI via CliniGo IA e agenda recorrente com co-terapia.',
     },
     {
         question: 'Os dados cadastrados durante o teste ficam protegidos pela LGPD?',
@@ -333,7 +335,7 @@ export default function TrialPage() {
                                     da sua clínica de terapias.
                                 </h1>
                                 <p className="text-base sm:text-lg text-[#4B5B56] leading-relaxed max-w-xl">
-                                    Crie seu ambiente em segundos, sem cartão de crédito e sem fidelidade. Valide a agenda recorrente, evoluções por especialidade e o controle de repasses na prática.
+                                    Crie seu ambiente em segundos, sem cartão de crédito e sem renovação automática. Valide a agenda recorrente, Modo Tatame Offline, 7 protocolos com Gerador de PEI IA e o controle de repasses na prática.
                                 </p>
                             </div>
 

@@ -9,7 +9,9 @@
 
 import {
     computeSessionPlansAnalytics,
+    extractAbcEpisodesFromSession,
     extractPerformancePct,
+    getAbcHypothesisLabel,
     getPromptLevelMeta,
 } from './learning-curve'
 
@@ -23,7 +25,20 @@ export interface RawClinicSessionPlan {
     data_sessao: string
     registro_desempenho?: any[]
     grafico_indicadores?: any
+    abc_episodes?: any[]
     status?: string | null
+}
+
+export interface HighIntensityAbcAlert {
+    patientId: string
+    patientName: string
+    especialidade: string
+    highIntensityCount: number
+    totalAbcCount30d: number
+    topAntecedent: string
+    topBehavior: string
+    topHypothesisLabel: string
+    lastEpisodeDate: string
 }
 
 export interface PromotionCandidate {
@@ -85,6 +100,7 @@ export interface SupervisionRadarReport {
     promotionsReady: PromotionCandidate[]
     stagnationAlerts: StagnationAlert[]
     calibrationGaps: ApplicatorCalibrationGap[]
+    highIntensityAbcAlerts: HighIntensityAbcAlert[]
     periodComparison: SupervisionPeriodComparison
     clinicalDraftSummary: string
 }
@@ -116,6 +132,8 @@ export function computeSupervisionRadar(
     const promotionsReady: PromotionCandidate[] = []
     const stagnationAlerts: StagnationAlert[] = []
     const calibrationGaps: ApplicatorCalibrationGap[] = []
+    const highIntensityAbcAlerts: HighIntensityAbcAlert[] = []
+    const thirtyDaysCutoffMs = nowMs - 30 * 24 * 60 * 60 * 1000
 
     const uniquePatients = new Set<string>()
 
@@ -269,6 +287,53 @@ export function computeSupervisionRadar(
                 })
             }
         }
+
+        // 3B. Alertas de Episódios Comportamentais ABC de Intensidade Alta nos últimos 30 dias
+        let highAbc30d = 0
+        let totalAbc30d = 0
+        let lastAbcDate = ''
+        const antCounts = new Map<string, number>()
+        const behCounts = new Map<string, number>()
+        const hypCounts = new Map<string, number>()
+
+        for (const s of group) {
+            const dtMs = new Date(`${String(s.data_sessao || '').slice(0, 10)}T12:00:00Z`).getTime()
+            if (Number.isNaN(dtMs) || dtMs < thirtyDaysCutoffMs) continue
+            const eps = extractAbcEpisodesFromSession(s)
+            for (const ep of eps) {
+                totalAbc30d += 1
+                if (ep.intensity === 'alta') {
+                    highAbc30d += 1
+                    const dtStr = String(s.data_sessao || '').slice(0, 10)
+                    if (dtStr > lastAbcDate) lastAbcDate = dtStr
+                    const ant = String(ep.antecedent || 'Outro')
+                    antCounts.set(ant, (antCounts.get(ant) || 0) + 1)
+                    const beh = String(ep.behavior || 'Outro')
+                    behCounts.set(beh, (behCounts.get(beh) || 0) + 1)
+                    if (ep.hypothesis) {
+                        hypCounts.set(ep.hypothesis, (hypCounts.get(ep.hypothesis) || 0) + 1)
+                    }
+                }
+            }
+        }
+
+        if (highAbc30d > 0) {
+            const topAnt = Array.from(antCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Outro'
+            const topBeh = Array.from(behCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Outro'
+            const topHypKey = Array.from(hypCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || null
+
+            highIntensityAbcAlerts.push({
+                patientId: first.paciente_id,
+                patientName,
+                especialidade,
+                highIntensityCount: highAbc30d,
+                totalAbcCount30d: totalAbc30d,
+                topAntecedent: topAnt,
+                topBehavior: topBeh,
+                topHypothesisLabel: getAbcHypothesisLabel(topHypKey),
+                lastEpisodeDate: lastAbcDate,
+            })
+        }
     }
 
     // 4. Comparativo de Período (Últimos N dias vs N dias anteriores) + Prompt Fading
@@ -334,6 +399,7 @@ export function computeSupervisionRadar(
     promotionsReady.sort((a, b) => b.latestPct - a.latestPct)
     stagnationAlerts.sort((a, b) => a.deltaPct - b.deltaPct)
     calibrationGaps.sort((a, b) => b.gapPct - a.gapPct)
+    highIntensityAbcAlerts.sort((a, b) => b.highIntensityCount - a.highIntensityCount)
 
     // 5. Rascunho Técnico Assistido (baseado apenas nos indicadores reais, para revisão do supervisor)
     const draftParts: string[] = [
@@ -357,6 +423,11 @@ export function computeSupervisionRadar(
             `${calibrationGaps.length} divergência(s) acima de 25 p.p. entre aplicadores no mesmo objetivo — recomenda-se sessão breve de calibração de procedimento e critério de registro.`
         )
     }
+    if (highIntensityAbcAlerts.length > 0) {
+        draftParts.push(
+            `${highIntensityAbcAlerts.length} paciente(s) registraram episódios comportamentais ABC de intensidade alta nos últimos 30 dias — recomenda-se revisão prioritária da hipótese funcional e do plano de manejo comportamental.`
+        )
+    }
     draftParts.push(
         'Nota: síntese automatizada de apoio; toda alteração de programa e conduta permanece sob decisão exclusiva do profissional supervisor.'
     )
@@ -367,6 +438,7 @@ export function computeSupervisionRadar(
         promotionsReady: promotionsReady.slice(0, 20),
         stagnationAlerts: stagnationAlerts.slice(0, 20),
         calibrationGaps: calibrationGaps.slice(0, 15),
+        highIntensityAbcAlerts: highIntensityAbcAlerts.slice(0, 20),
         periodComparison,
         clinicalDraftSummary: draftParts.join(' '),
     }

@@ -2,6 +2,9 @@ export type AssessmentScoreValue = 'acquired' | 'emerging' | 'not_acquired' | 'n
 
 export type AssessmentSpecialty =
     | 'denver_esdm'
+    | 'aba_operantes'
+    | 'autonomia_avds'
+    | 'desenvolvimento_infantil'
     | 'fonoaudiologia'
     | 'psicologia'
     | 'psicopedagogia'

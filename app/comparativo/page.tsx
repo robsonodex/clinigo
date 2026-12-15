@@ -58,10 +58,10 @@ const MATRIX_ROWS: MatrixRow[] = [
         clinigo: 'Bloqueio físico de Sala Sensorial, AVD e Motora integrado à grade',
     },
     {
-        criterion: '4. Workspaces por especialidade e planos ABA',
-        spreadsheets: 'Documentos soltos em pastas sem padronização',
-        genericMedical: 'Prontuário clínico focado em receita médica e CID',
-        clinigo: 'Workspaces de ABA, Psicologia, Fono, TO, Psicomotricidade e Fisioterapia',
+        criterion: '4. Workspaces, Modo Tatame Offline, Fases, ABC e 7 Protocolos + PEI IA',
+        spreadsheets: 'Documentos soltos em pastas; queda de Wi-Fi ou papel gera retrabalho noturno',
+        genericMedical: 'Prontuário clínico focado em receita médica e CID sem protocolos terapêuticos',
+        clinigo: '7 áreas, Modo Tatame Offline (IndexedDB), cronômetro, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos (406 marcos) e Gerador de PEI IA (LGPD)',
     },
     {
         criterion: '5. Sigilo clínico RBAC + RLS (CRP, CRFa, CREFITO)',
@@ -82,10 +82,10 @@ const MATRIX_ROWS: MatrixRow[] = [
         clinigo: 'Link/QR Code sem login com assinatura na tela, IP, timestamp e SHA-256',
     },
     {
-        criterion: '8. Faturamento TISS padrão ANS e gestão de glosas',
-        spreadsheets: 'Digitação manual nos portais das operadoras',
-        genericMedical: 'Voltado a consulta única; fraco em saldo de sessões seriadas',
-        clinigo: 'Autorizações prévias, lotes XML ANS, saldo de guias e recursos de glosa',
+        criterion: '8. Faturamento TISS padrão ANS, Dossiê 1-Clique e DRE Contábil',
+        spreadsheets: 'Digitação manual nos portais das operadoras e fechamento em Excel',
+        genericMedical: 'Voltado a consulta única; fraco em saldo de sessões seriadas e glosas',
+        clinigo: 'Autorizações prévias, Score do Lote XML ANS 4.01/4.02, Dossiê Anti-Glosa 1-Clique, Carta ANS IA e DRE Contábil',
     },
     {
         criterion: '9. Comprovação de presença por biometria facial',
@@ -100,10 +100,10 @@ const MATRIX_ROWS: MatrixRow[] = [
         clinigo: 'Regras individuais por terapeuta, convênio e paciente com extrato privado',
     },
     {
-        criterion: '11. BI de Terapia (evasão, retenção e conformidade)',
-        spreadsheets: 'Sem alertas preventivos de abandono ou atraso de evolução',
-        genericMedical: 'Relatórios genéricos de volume de consultas',
-        clinigo: 'Painéis de retenção, risco de evasão, fila de espera e evoluções pendentes',
+        criterion: '11. Mesa de Supervisão ABA/PEI e BI de Terapia',
+        spreadsheets: 'Sem alertas preventivos de estagnação, ABC, evasão ou atraso de evolução',
+        genericMedical: 'Relatórios genéricos de volume de consultas sem indicadores terapêuticos',
+        clinigo: 'Mesa de Supervisão (alertas ABC alta intensidade 30d, calibração e promoção de fase), retenção, evasão e conformidade',
     },
     {
         criterion: '12. WhatsApp integrado, Teleconsulta WebRTC e Guia de Uso',
@@ -125,9 +125,9 @@ const COMPARATIVE_FAQS = [
             'Assim que a clínica passa a gerir múltiplos horários recorrentes, precisa controlar faltas e reposições sem conflitos, enfrenta atrasos em evoluções clínicas ou perde horas mensais calculando repasses e conferindo guias de convênio. O CliniGo inclui importação em lote via Excel e CSV a partir do plano Avançado.',
     },
     {
-        question: 'Como funcionam os planos, vigência e licenças do CliniGo?',
+        question: 'Como funcionam os planos, assinatura fixa e licenças do CliniGo?',
         answer:
-            'Os atendimentos são ilimitados em todos os planos para 1 unidade: Básico (R$ 149/mês, 1 licença), Avançado (R$ 249/mês, até 5 licenças) e Professional (R$ 449/mês, até 30 licenças), com vigência contratual de 12 meses, taxa única de implantação e licença extra avulsa a R$ 49,90/mês.',
+            'Todos os recursos clínicos (Modo Tatame Offline, cronômetro, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos nativos com 406 marcos e Gerador de PEI IA) unem-se ao TISS ANS, Biometria Facial, Dossiê Anti-Glosa 1-Clique, Repasse e DRE Contábil por assinatura fixa transparente (1 unidade operacional): Básico (R$ 149/mês, 1 licença), Avançado (R$ 249/mês, até 5 licenças) e Professional (R$ 449/mês, até 30 licenças), com taxa única de implantação e licença adicional a R$ 49,90/mês.',
     },
     {
         question: 'É possível testar o CliniGo antes de migrar a equipe?',

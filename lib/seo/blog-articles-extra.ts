@@ -77,9 +77,9 @@ export const EXTRA_BLOG_ARTICLES: BlogArticle[] = [
         id: 'modelo-denver-esdm-clinicas-tea',
         title: 'Modelo Denver (ESDM) em clínicas de neurodesenvolvimento: avaliação, PEI e curvas',
         excerpt:
-            'Como digitalizar o checklist curricular do ESDM nos 4 níveis, aplicar coleta em 1 toque no tatame e gerar curvas automáticas de domínio para supervisão e famílias.',
+            'Como digitalizar o checklist ESDM nos 4 níveis (e outros 6 protocolos nativos com 406 marcos), gerar PEI assistido pela CliniGo IA, coletar offline no Modo Tatame com cronômetro, fases LB/INT/MAN/GEN e ficha ABC.',
         directAnswer:
-            'Para aplicar o Modelo Denver de Intervenção Precoce (ESDM) em escala numa clínica de neurodesenvolvimento sem afogar a equipe em papel, o sistema precisa estruturar o checklist nos 4 níveis, converter objetivos diretamente no plano de sessão com coleta em 1 toque no tatame, gerar curvas automáticas de domínio (>=80% x 3) e alertar reavaliações trimestrais.',
+            'Para aplicar o Modelo Denver de Intervenção Precoce (ESDM) em escala numa clínica de neurodesenvolvimento sem afogar a equipe em papel, o sistema precisa estruturar o checklist nos 4 níveis junto a protocolos complementares (Operantes Verbais ABA, Autonomia/AVDs e Desenvolvimento 0–6 anos), acionar o Gerador Assistido de PEI via IA com Escudo LGPD, coletar offline no Modo Tatame (IndexedDB) com cronômetro monotônico, linhas de mudança de fase (LB/INT/MAN/GEN) e ficha ABC, gerando curvas automáticas (>=80% x 3) e alertas trimestrais.',
         category: 'Prontuário e ABA',
         date: '15 Dez 2026',
         isoDate: '2026-12-15',
@@ -89,17 +89,19 @@ export const EXTRA_BLOG_ARTICLES: BlogArticle[] = [
             'software modelo denver esdm',
             'sistema intervenção precoce tea',
             'checklist curricular esdm software',
+            'modo tatame offline esdm',
+            'gerador de pei ia lgpd esdm',
             'curva de aprendizagem aba esdm',
             'software pei terapia infantil',
         ],
         relatedSolutionSlug: 'modelo-denver-esdm',
         relatedToolHref: '/ferramentas/modelos-prontuario-terapia',
-        relatedToolLabel: 'Ver modelo gratuito de folha de registro ABA/ESDM',
+        relatedToolLabel: 'Ver modelo gratuito de folha ABA/ESDM com Fases e ABC',
         takeaways: [
-            'Organize os domínios do ESDM (comunicação, atenção compartilhada, imitação, cognição, motricidade) nos 4 níveis com revisão periódica.',
-            'Troque pranchetas de papel pelo Modo Tatame 1-toque no tablet para preservar o brincar naturalístico.',
-            'Automatize a regra de domínio (>=80% em 3 sessões consecutivas) e o semáforo de estagnação para a supervisora agir rápido.',
-            'Compartilhe metas de generalização em casa no CliniGo Família e emita relatórios de renovação de convênio em 1 clique.',
+            'Aplique o checklist ESDM (80 marcos) junto aos novos protocolos de Operantes Verbais ABA (90), Autonomia/AVDs (96) e Desenvolvimento 0–6 anos (90), totalizando 406 marcos nativos + CSV.',
+            'Acione o Gerador Assistido de PEI via CliniGo IA (Escudo LGPD) para priorizar marcos Em Emergência (+/-) e incorporar metas revisadas direto em Planos Terapêuticos.',
+            'Troque pranchetas pelo Modo Tatame Offline-First (IndexedDB) com cronômetro monotônico, linhas de fase (LB/INT/MAN/GEN) e ficha rápida ABC (15s).',
+            'Compartilhe metas no CliniGo Família e emita relatórios de renovação com fases, durações e resumo ABC em 1 clique.',
         ],
         sections: [
             {
@@ -112,8 +114,8 @@ export const EXTRA_BLOG_ARTICLES: BlogArticle[] = [
             {
                 heading: 'Do Modo Tatame à devolutiva para a família e para o convênio',
                 paragraphs: [
-                    'Durante a sessão naturalística, a terapeuta não pode ficar presa a um teclado digitando parágrafos longos. Uma interface de tatame com botões amplos registra em 1 toque cada tentativa e nível de ajuda, atualizando a curva de aquisição em tempo real.',
-                    'No fim da semana, o CliniGo Família traduz esse avanço em linguagem acolhedora para os pais (com uma atividade prática para casa), enquanto o Relatório de Renovação em 1 clique reúne dados objetivos de evolução e presença biométrica para a operadora de saúde.',
+                    'Durante a sessão naturalística, a terapeuta não pode ficar presa a um teclado nem perder dados quando o Wi-Fi oscila. O Modo Tatame Offline-First (IndexedDB, sem salvar PII) registra em 1 toque tentativas, níveis de ajuda, cronômetro monotônico de duração, mudança de fase (LB/INT/MAN/GEN) e episódios ABC em 15 segundos, sincronizando com idempotência assim que a rede retorna.',
+                    'Na hora de montar ou atualizar o PEI, o Gerador Assistido de PEI via CliniGo IA (Escudo LGPD) propõe até 12 metas priorizando marcos Em Emergência (+/-) para revisão e aprovação da supervisora. No fim da semana, o CliniGo Família traduz o avanço para os pais e o Relatório de Renovação em 1 clique consolida fases, durações, resumo ABC e biometria facial para o convênio.',
                 ],
             },
         ],
@@ -145,7 +147,7 @@ export const EXTRA_BLOG_ARTICLES: BlogArticle[] = [
         excerpt:
             'Como psicopedagogas clínicas organizam avaliação psicopedagógica, planos de sessão, devolutivas para escolas e comunicação com famílias com LGPD.',
         directAnswer:
-            'Um sistema ideal para psicopedagogia clínica organiza a avaliação psicopedagógica inicial, acompanha metas de leitura, escrita, raciocínio lógico e funções executivas em planos de sessão, automatiza lembretes de reavaliação e facilita relatórios claros para pais, escolas e neuropediatras com sigilo LGPD.',
+            'Um sistema ideal para psicopedagogia clínica organiza a avaliação psicopedagógica, o Inventário de Autonomia/AVDs e Prontidão Escolar (96 marcos) e a Escala de Desenvolvimento 0–6 anos (90 marcos), converte marcos prioritários em metas de PEI via Gerador Assistido com IA LGPD, acompanha sessões com fases (LB/INT/MAN/GEN) e coleta offline, automatiza lembretes de reavaliação e gera relatórios claros para pais, escolas e neuropediatras.',
         category: 'Psicopedagogia',
         date: '15 Dez 2026',
         isoDate: '2026-12-15',
@@ -163,7 +165,7 @@ export const EXTRA_BLOG_ARTICLES: BlogArticle[] = [
         takeaways: [
             'Substitua pastas de Word por planos de sessão psicopedagógicos com metas observáveis por ciclo.',
             'Compartilhe orientações e conquistas com a família e a escola via link seguro (CliniGo Família) com registro de retorno.',
-            'Use o Redator em 3 Tons com Escudo LGPD para gerar relatórios específicos para escola, família e médico parceiro.',
+            'Use o Gerador Assistido de PEI e o Redator em 3 Tons com Escudo LGPD para estruturar metas individuais e relatórios específicos para escola, família e médico parceiro.',
             'Mantenha controle claro de pacotes, faltas, reposições e reavaliações periódicas.',
         ],
         sections: [

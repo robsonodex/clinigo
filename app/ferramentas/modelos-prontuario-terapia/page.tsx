@@ -7,7 +7,7 @@ import { ClinicalTemplatesLibrary } from '@/components/marketing/tools/ClinicalT
 export const metadata: Metadata = {
     title: 'Modelos de Prontuário SOAP, ABA e TISS (Grátis)',
     description:
-        'Copie gratuitamente modelos prontos de Evolução SOAP para Psicologia (CRP), Folha de Registro ABA/ESDM, Relatório de Renovação TISS e Termo LGPD.',
+        'Copie gratuitamente modelos prontos de Evolução SOAP (CRP), Folha ABA/ESDM com Fases (LB/INT/MAN/GEN), Cronômetro e Ficha ABC, Relatório de Renovação TISS e Termo LGPD.',
     alternates: {
         canonical: 'https://clinigo.app/ferramentas/modelos-prontuario-terapia',
     },
@@ -38,7 +38,7 @@ const FAQS = [
     {
         question: 'Como funciona o preenchimento desses modelos dentro do CliniGo?',
         answer:
-            'No CliniGo os registros SOAP, os programas ABA/ESDM (com Modo Tatame 1-toque), os relatórios de renovação de convênio em 1 clique e os termos eletrônicos LGPD (com assinatura na tela, IP, timestamp e hash SHA-256) funcionam integrados ao prontuário e ao sigilo RBAC/RLS.',
+            'No CliniGo os registros SOAP, os planos ABA/ESDM com Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, linhas de fase (LB/INT/MAN/GEN) e ficha rápida ABC (15s), os 7 protocolos nativos (406 marcos) com Gerador Assistido de PEI via CliniGo IA, os relatórios de renovação em 1 clique e os termos eletrônicos LGPD (Lei 14.063/2020) funcionam integrados ao prontuário sob sigilo RBAC/RLS.',
     },
     {
         question: 'O prontuário eletrônico ajuda a cumprir a Resolução CFP 01/2009 e a LGPD?',
@@ -107,7 +107,7 @@ export default function ModelosProntuarioPage() {
                             e Termo LGPD.
                         </h1>
                         <p className="text-base sm:text-lg text-[#4B5B56] max-w-3xl leading-relaxed mb-10">
-                            Estruturas objetivas prontas para copiar e aplicar na rotina de Psicologia, ABA, Modelo Denver (ESDM), Fonoaudiologia, Terapia Ocupacional, Psicopedagogia e Fisioterapia.
+                            Estruturas objetivas prontas para copiar e aplicar na rotina de Psicologia, ABA, Modelo Denver (ESDM), Fonoaudiologia, Terapia Ocupacional, Psicopedagogia e Fisioterapia — incluindo Fases (LB/INT/MAN/GEN), Cronômetro de Duração, Ficha Comportamental ABC e o fluxo contínuo Avaliação → PEI → Plano de Sessão.
                         </p>
 
                         <ClinicalTemplatesLibrary />

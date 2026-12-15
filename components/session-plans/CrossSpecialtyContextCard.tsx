@@ -13,6 +13,9 @@ interface CrossSpecialtyNote {
     professionalName: string
     summary: string
     interferingCount: number
+    abcCount?: number
+    abcHighIntensityCount?: number
+    abcHighlight?: string | null
 }
 
 export function CrossSpecialtyContextCard({
@@ -74,8 +77,28 @@ export function CrossSpecialtyContextCard({
                                         {note.interferingCount} interferente(s)
                                     </Badge>
                                 )}
+                                {note.abcCount && note.abcCount > 0 ? (
+                                    <Badge
+                                        variant="outline"
+                                        className={
+                                            note.abcHighIntensityCount && note.abcHighIntensityCount > 0
+                                                ? 'text-[10px] bg-rose-50 text-rose-800 border-rose-200'
+                                                : 'text-[10px] bg-slate-50 text-slate-700 border-slate-200'
+                                        }
+                                    >
+                                        {note.abcCount} ABC
+                                        {note.abcHighIntensityCount && note.abcHighIntensityCount > 0
+                                            ? ` (${note.abcHighIntensityCount} alta)`
+                                            : ''}
+                                    </Badge>
+                                ) : null}
                             </div>
                             <p className="text-slate-700 leading-snug">{note.summary}</p>
+                            {note.abcHighlight && (
+                                <p className="text-[11px] text-amber-900 bg-amber-50/70 rounded px-2 py-0.5 border border-amber-200/70">
+                                    {note.abcHighlight}
+                                </p>
+                            )}
                         </div>
                     </div>
                 ))}

@@ -144,31 +144,32 @@ const CORE_BLOG_ARTICLES: BlogArticle[] = [
         id: 'como-escolher-sistema-clinica-aba',
         title: 'Como escolher um sistema para clínica ABA e neurodesenvolvimento (TEA)',
         excerpt:
-            'Checklist técnico definitivo para gestores e coordenadores ABA: Modo Tatame DTT/NET, Modelo Denver ESDM, curvas de domínio, supervisão e biometria facial TISS.',
+            'Checklist técnico definitivo para gestores e coordenadores ABA: Modo Tatame Offline (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos (406 marcos), Gerador de PEI IA e biometria facial TISS.',
         directAnswer:
-            'O melhor sistema para clínica ABA e autismo (TEA) precisa unir cinco pilares em uma única plataforma: planos terapêuticos com coleta rápida de tentativas e níveis de ajuda (DTT/NET), curvas automáticas de aquisição (>=80% x 3), co-terapia para supervisão em sala, boletim para famílias sem app e faturamento TISS com biometria facial para estancar glosas.',
+            'O melhor sistema para clínica ABA e autismo (TEA) precisa unir seis pilares em uma única plataforma: Modo Tatame Offline-First (IndexedDB, zero PII local) com cronômetro monotônico, fases clínicas (LB/INT/MAN/GEN) e ficha rápida ABC (15s); catálogo de 7 protocolos nativos (406 marcos: Denver ESDM, Operantes Verbais ABA, Autonomia/AVDs, Desenvolvimento 0–6 + CSV) com Gerador Assistido de PEI via IA LGPD; curvas automáticas (>=80% x 3); co-terapia nativa; boletim familiar sem app; e faturamento TISS com biometria facial.',
         category: 'Prontuário e ABA',
-        date: '12 Dez 2026',
-        isoDate: '2026-12-12',
+        date: '15 Dez 2026',
+        isoDate: '2026-12-15',
         readTime: '10 min',
         iconKey: 'layers',
         keywords: [
             'software aba',
             'sistema aba',
             'sistema para clínica ABA',
-            'software para terapeutas aba',
+            'modo tatame offline aba',
+            'registro comportamental abc software aba',
+            'gerador de pei aba inteligencia artificial',
             'software para clínica de neurodesenvolvimento',
-            'como escolher software clínica autismo TEA',
             'biometria facial TISS terapia ABA',
         ],
         relatedSolutionSlug: 'clinica-aba',
         relatedToolHref: '/ferramentas/modelos-prontuario-terapia',
-        relatedToolLabel: 'Baixar modelo gratuito de registro ABA DTT/NET',
+        relatedToolLabel: 'Baixar modelo gratuito de registro ABA DTT/NET e Ficha ABC',
         takeaways: [
-            'Fuja de sistemas que oferecem apenas texto livre: exija metas estruturadas, coleta DTT/NET em 1 toque e níveis de ajuda padronizados.',
-            'Verifique se o software gera curvas automáticas de domínio (>=80% em 3 sessões) e alerta metas estagnadas para a supervisão.',
-            'Exija co-terapia nativa na agenda para sessões intensivas de 10 a 20 horas semanais com supervisão simultânea.',
-            'Para clínicas conveniadas, a dupla comprovação de presença por biometria facial vinculada ao lote XML TISS é decisiva contra glosas.',
+            'Exija Modo Tatame Offline-First (IndexedDB sem PII), cronômetro monotônico imune a bloqueio de tela, fases clínicas (LB/INT/MAN/GEN) e ficha rápida ABC (15s).',
+            'Verifique se o software entrega protocolos nativos (Operantes Verbais ABA, Autonomia/AVDs, Desenvolvimento 0–6, Denver ESDM + CSV) e Gerador Assistido de PEI com Escudo LGPD.',
+            'Confira curvas automáticas com linhas de mudança de fase (>=80% em 3 sessões) e alertas ABC de alta intensidade (30 dias) na Mesa de Supervisão.',
+            'Para clínicas conveniadas, a dupla comprovação de presença por biometria facial vinculada ao lote XML TISS e Dossiê em 1 clique é decisiva contra glosas.',
         ],
         sections: [
             {
@@ -184,11 +185,11 @@ const CORE_BLOG_ARTICLES: BlogArticle[] = [
                     'Antes de assinar qualquer plataforma para sua clínica de neurodesenvolvimento, valide na prática durante o teste grátis se o sistema resolve estes cinco pontos sem depender de arquivos externos:',
                 ],
                 bullets: [
-                    'Coleta ágil no tatame (Modo Tatame DTT/NET): botões de 1 toque no tablet ou celular para registrar resposta independente, dica gestual, dica verbal, dica física parcial/total ou erro sem tirar a atenção da criança.',
-                    'Curvas automáticas de aprendizagem e critério de domínio: visualização imediata de metas que atingiram o critério (por exemplo, >=80% em 3 sessões consecutivas) e semáforo de estagnação para revisão rápida pela supervisora.',
-                    'Avaliações estruturadas e Modelo Denver (ESDM): suporte aos protocolos de linha de base e controle automático de prazo para reavaliações periódicas.',
-                    'Engajamento familiar estruturado: envio de conquistas da semana e orientações de generalização em casa (como o CliniGo Família via link seguro LGPD sem exigir cadastro dos pais).',
-                    'Relatório de renovação de convênio em 1 clique: consolidação automática da evolução clínica e frequência para justificar a continuidade da carga horária junto à operadora.',
+                    'Modo Tatame Offline-First (IndexedDB) + Cronômetro Monotônico: botões de 1 toque no tablet ou celular que funcionam mesmo se o Wi-Fi cair (sem gravar PII local), além de cronômetro de duração imune a bloqueio de tela.',
+                    'Linhas de Mudança de Fase (LB/INT/MAN/GEN) e Ficha Rápida ABC (15s): marcação visual automática de transição de fase nos gráficos evolutivos, sugestão de promoção (>=80% x 3) e registro ABC (Antecedente, Comportamento, Consequência e Hipótese Funcional) com alertas de alta intensidade na supervisão.',
+                    '7 Protocolos Nativos (406 marcos + CSV) e Gerador Assistido de PEI via CliniGo IA: Denver ESDM (80), Operantes Verbais ABA (90), Autonomia/AVDs (96), Desenvolvimento Infantil 0–6 anos (90), Fono, Psico e Psicopedagogia gerando metas de PEI revisáveis sob o Escudo LGPD.',
+                    'Engajamento familiar estruturado: envio de conquistas da semana e orientações de generalização em casa (CliniGo Família via link seguro LGPD sem exigir app).',
+                    'Relatório de renovação de convênio em 1 clique: consolidação automática das fases, durações, resumo ABC e frequência biométrica para a operadora.',
                 ],
             },
             {
@@ -210,8 +211,8 @@ const CORE_BLOG_ARTICLES: BlogArticle[] = [
             title: 'Checklist de decisão para clínicas ABA e neurodesenvolvimento',
             headers: ['Requisito Crítico', 'Sistema Genérico + Excel', 'CliniGo (ABA + Multidisciplinar)'],
             rows: [
-                ['Coleta de tentativas e níveis de ajuda', 'Papel na sala + digitação manual à noite', 'Modo Tatame DTT/NET 1-toque sincronizado ao prontuário'],
-                ['Curvas de domínio e estagnação', 'Gráficos montados manualmente no Excel', 'Curvas automáticas (>=80% x 3) e semáforo de supervisão'],
+                ['Coleta offline, cronômetro e ficha ABC', 'Papel na sala ou perda de dados sem Wi-Fi', 'Modo Tatame Offline (IndexedDB), cronômetro monotônico e ficha ABC (15s)'],
+                ['Avaliações, PEI e mudança de fase', 'Planilhas manuais de protocolos e gráficos no Excel', '7 protocolos (406 marcos + CSV), Gerador de PEI IA e linhas de fase (LB/INT/MAN/GEN)'],
                 ['Comprovação de presença TISS', 'Lista de papel sujeita a rasura e glosa', 'Biometria facial multi-superfície + Dossiê Probatório 1-clique'],
                 ['Escala de licenças e preço transparente', 'Cobrança surpresa por profissional ou módulo', 'Avançado (até 5 lic. R$ 249) e Professional (até 30 lic. R$ 449)'],
             ],
@@ -238,12 +239,12 @@ const CORE_BLOG_ARTICLES: BlogArticle[] = [
         id: 'planos-terapeuticos-aba-evolucoes',
         title: 'Planos terapêuticos estruturados e conformidade de evoluções clínicas',
         excerpt:
-            'Como padronizar objetivos, níveis de ajuda, revisão periódica e auditoria de evoluções pendentes nas 7 especialidades sem sobrecarregar as terapeutas.',
+            'Como padronizar objetivos, fases clínicas (LB/INT/MAN/GEN), cronômetro de duração, ficha ABC, Gerador de PEI via IA e auditoria de evoluções nas 7 especialidades.',
         directAnswer:
-            'A conformidade de evoluções clínicas em clínicas de terapias é alcançada combinando templates estruturados por especialidade, clonagem rápida da sessão anterior, revisão assistida por IA com anonimização LGPD e um radar diário de sessões concluídas sem assinatura, eliminando cobranças emergenciais no fim do mês.',
+            'A conformidade de evoluções clínicas em clínicas de terapias é alcançada combinando 7 protocolos nativos (406 marcos) conectados ao Gerador Assistido de PEI via IA LGPD, planos de sessão com coleta offline (IndexedDB), fases (LB/INT/MAN/GEN), cronômetro e ficha ABC, clonagem rápida da sessão anterior e um radar diário de sessões concluídas sem assinatura.',
         category: 'Prontuário e ABA',
-        date: '10 Dez 2026',
-        isoDate: '2026-12-10',
+        date: '15 Dez 2026',
+        isoDate: '2026-12-15',
         readTime: '8 min',
         iconKey: 'clipboard',
         keywords: [
@@ -274,7 +275,7 @@ const CORE_BLOG_ARTICLES: BlogArticle[] = [
                 heading: 'Continuidade clínica real entre sessões nas 7 especialidades',
                 paragraphs: [
                     'Cada disciplina possui raciocínio e vocabulário próprios. Forçar uma fonoaudióloga ou psicomotricista a usar um formulário médico padrão compromete a qualidade do prontuário. Com planos de sessão estruturados por área, a profissional abre o atendimento já visualizando as metas ativas, o desempenho da sessão anterior e os critérios de progressão.',
-                    'O recurso de Clonar Última Sessão somado à estruturação assistida com Escudo LGPD (anonimização prévia de dados identificáveis) permite registrar uma evolução técnica completa, específica e livre de textos genéricos em menos de um minuto, logo após o encerramento da sessão.',
+                    'O recurso de Clonar Última Sessão (herdando automaticamente a fase clínica LB/INT/MAN/GEN e metas de duração) somado ao Modo Tatame Offline-First em IndexedDB, à ficha rápida ABC e à estruturação assistida com Escudo LGPD permite registrar uma evolução técnica completa, específica e livre de textos genéricos em menos de um minuto, logo após o encerramento da sessão.',
                 ],
             },
             {

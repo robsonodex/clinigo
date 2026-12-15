@@ -272,7 +272,7 @@ export default function SitePage() {
                                         Conecte seu novo site diretamente ao sistema CliniGo.
                                     </h3>
                                     <p className="text-sm sm:text-base text-white/80 leading-relaxed">
-                                        Unifique a captação de famílias no Google com o agendamento online, pré-cadastro pelo celular e prontuário da sua unidade. Planos CliniGo a partir de R$ 149/mês com taxa única de implantação e Guia de Uso integrado.
+                                        Unifique a captação de famílias no Google com o agendamento online, pré-cadastro pelo celular, prontuário das 7 especialidades, Modo Tatame Offline e CliniGo Família da sua unidade. Planos CliniGo a partir de R$ 149/mês com taxa única de implantação e Guia de Uso integrado.
                                     </p>
                                     <div className="flex flex-wrap gap-3 pt-2">
                                         <a

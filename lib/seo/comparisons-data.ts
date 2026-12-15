@@ -61,9 +61,9 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
         whenClinigoFitsTitle: 'Quando o CliniGo entrega superioridade operacional e clínica',
         whenClinigoFits: [
             'Clínicas de Psicologia em expansão para equipe multidisciplinar (Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia).',
-            'Clínicas de neurodesenvolvimento que precisam de planos ABA, Modelo Denver (ESDM), Modo Tatame 1-toque e curvas automáticas de domínio.',
-            'Operações com alto volume de convênios que dependem de faturamento TISS ANS 4.01/4.02, Escudo Anti-Glosa e comprovação por biometria facial.',
-            'Gestores que precisam calcular repasses individuais por profissional/paciente e acompanhar DRE Gerencial e indicadores de evasão sem planilhas.',
+            'Clínicas de neurodesenvolvimento que precisam de Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases (LB/INT/MAN/GEN), ficha ABC, 7 protocolos nativos (406 marcos) e Gerador Assistido de PEI via CliniGo IA.',
+            'Operações com alto volume de convênios que dependem de faturamento TISS ANS 4.01/4.02, Biometria Facial, Dossiê Anti-Glosa em 1 clique e Carta ANS IA.',
+            'Gestores que precisam calcular repasses individuais por profissional/paciente e acompanhar DRE Contábil por assinatura fixa (até 30 licenças por R$ 449/mês).',
         ],
         matrixTitle: 'Comparativo direto por critério clínico e operacional',
         matrix: [
@@ -78,9 +78,9 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
                 clinigo: 'Workspaces por conselho (CRP, CRFa, CREFITO) com isolamento RBAC + RLS no banco',
             },
             {
-                criterion: 'ABA e Modelo Denver (ESDM)',
+                criterion: 'ABA, 7 protocolos nativos e Gerador de PEI IA',
                 competitor: 'Não é o foco nativo da plataforma',
-                clinigo: 'Protocolos ABA/ESDM, Modo Tatame 1-toque, curvas automáticas (>=80% x 3) e PEI',
+                clinigo: 'Modo Tatame Offline (IndexedDB), cronômetro, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos (406 marcos + CSV) e Gerador de PEI IA (LGPD)',
             },
             {
                 criterion: 'Agenda recorrente e co-terapia',
@@ -161,7 +161,7 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
         subtitle:
             'Entenda a diferença entre uma ferramenta focada no registro clínico ABA e uma plataforma ponta a ponta que une Modo Tatame, ESDM, agenda multidisciplinar, TISS e DRE.',
         directAnswer:
-            'Clínicas de neurodesenvolvimento e TEA frequentemente sofrem quando o registro clínico ABA fica isolado da agenda recorrente, da recepção, do faturamento de convênios TISS e do repasse dos terapeutas. O CliniGo integra em um único ambiente a coleta 1-toque no Modo Tatame (ABA e Modelo Denver ESDM), curvas automáticas de domínio (>=80% x 3), CliniGo Família sem app, agenda com co-terapia e salas sensoriais, biometria facial, TISS ANS 4.01/4.02 e DRE Gerencial.',
+            'Clínicas de neurodesenvolvimento e TEA frequentemente sofrem quando o registro clínico ABA fica isolado da agenda recorrente, da recepção, do faturamento de convênios TISS e do repasse dos terapeutas. O CliniGo integra em um único ambiente o Modo Tatame Offline-First em IndexedDB (zero PII local), cronômetro monotônico de duração, linhas de mudança de fase (LB/INT/MAN/GEN), ficha rápida ABC (15s), 7 protocolos nativos (406 marcos: Denver ESDM, Operantes Verbais ABA, Autonomia/AVDs, Desenvolvimento 0–6 e mais), Gerador Assistido de PEI via CliniGo IA com Escudo LGPD, biometria facial, TISS ANS 4.01/4.02, Dossiê Anti-Glosa 1-Clique, repasses e DRE Contábil por assinatura fixa (até 30 licenças por R$ 449/mês).',
         whenCompetitorFitsTitle: 'Quando uma ferramenta focada somente em registro ABA pode fazer sentido',
         whenCompetitorFits: [
             'Supervisores ABA independentes que prestam consultoria externa e não administram recepção, agenda de salas ou convênios próprios.',
@@ -169,17 +169,22 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
         ],
         whenClinigoFitsTitle: 'Quando o CliniGo elimina retrabalho e vazamento de receita na clínica ABA',
         whenClinigoFits: [
-            'Clínicas de TEA/neurodesenvolvimento que querem unificar ABA, Modelo Denver (ESDM), Fonoaudiologia, TO, Psicopedagogia e Psicomotricidade no mesmo prontuário.',
-            'Equipes que precisam do Modo Tatame 1-toque no tablet durante a sessão naturalística com geração automática de curvas de domínio e semáforo de estagnação.',
+            'Clínicas de TEA/neurodesenvolvimento que querem unificar ABA, Modelo Denver (ESDM), Fonoaudiologia, TO, Psicopedagogia e Psicomotricidade com 7 protocolos nativos (406 marcos) e Gerador de PEI IA no mesmo prontuário.',
+            'Equipes que precisam do Modo Tatame Offline-First (IndexedDB) mesmo sem Wi-Fi, com cronômetro monotônico, linhas de fase (LB/INT/MAN/GEN) e ficha ABC (15s) alimentando alertas na Mesa de Supervisão.',
             'Clínicas com convênios TISS que precisam vincular cada sessão registrada à biometria facial, ao Escudo Anti-Glosa e ao Dossiê Probatório em 1 clique.',
-            'Diretores clínicos que desejam fechar repasses de aplicadores e supervisores sem cruzar planilhas manuais todo mês.',
+            'Diretores clínicos que desejam fechar repasses e DRE Contábil por assinatura fixa transparente (até 30 licenças por R$ 449/mês) sem cruzar planilhas manuais.',
         ],
         matrixTitle: 'Comparativo operacional para clínicas de ABA e TEA',
         matrix: [
             {
-                criterion: 'Coleta de dados ABA e ESDM',
-                competitor: 'Foco em registro comportamental',
-                clinigo: 'Planos ABA + Modelo Denver (ESDM), Modo Tatame 1-toque e curvas automáticas (>=80% x 3)',
+                criterion: 'Coleta offline, cronômetro, fases e ficha ABC',
+                competitor: 'Foco em registro comportamental dependente de conexão ou módulo isolado',
+                clinigo: 'Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, linhas de fase (LB/INT/MAN/GEN), ficha ABC (15s) e curvas (>=80% x 3)',
+            },
+            {
+                criterion: 'Protocolos de avaliação e Gerador de PEI IA',
+                competitor: 'Avaliações separadas ou montagem manual do plano individualizado',
+                clinigo: '7 protocolos nativos (406 marcos: Denver ESDM, Operantes ABA, Autonomia/AVDs, 0–6 anos + CSV) e Gerador Assistido de PEI via CliniGo IA (LGPD)',
             },
             {
                 criterion: 'Outras especialidades da criança',
@@ -270,7 +275,7 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
         subtitle:
             'Compare ponto a ponto o que faz diferença na rotina diária de clínicas multidisciplinares com sessões seriadas, convênios TISS e exigência de sigilo por conselho.',
         directAnswer:
-            'Ao comparar sistemas para clínicas multidisciplinares como CliniGo e CliniConect, os maiores diferenciais operacionais aparecem na profundidade clínica e financeira: o CliniGo reúne em um fluxo nativo o Escudo Anti-Glosa com Score de Saúde do Lote TISS ANS 4.01/4.02, biometria facial multi-superfície sem leitor proprietário, Modo Tatame para ABA e Modelo Denver (ESDM), CliniGo Família 2.0 sem app, CliniGo IA com Escudo LGPD e DRE Gerencial.',
+            'Ao comparar sistemas para clínicas multidisciplinares como CliniGo e CliniConect, os maiores diferenciais operacionais aparecem na profundidade clínica e financeira unificada por assinatura fixa (até 30 licenças por R$ 449/mês): o CliniGo reúne Modo Tatame Offline-First em IndexedDB, cronômetro monotônico, linhas de mudança de fase (LB/INT/MAN/GEN), ficha rápida ABC (15s), 7 protocolos nativos (406 marcos + CSV), Gerador Assistido de PEI via CliniGo IA com Escudo LGPD, Escudo Anti-Glosa com Score do Lote TISS ANS 4.01/4.02, biometria facial multi-superfície, Dossiê em 1 clique, repasses e DRE Contábil.',
         whenCompetitorFitsTitle: 'Pontos para observar ao avaliar qualquer plataforma concorrente',
         whenCompetitorFits: [
             'Verifique se o sistema suporta co-terapia real sem acusar conflito de horário quando dois terapeutas atendem o mesmo paciente juntos.',
@@ -281,8 +286,8 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
         whenClinigoFits: [
             'Escudo Anti-Glosa e Score de Saúde do Lote TISS antes de transmitir o XML ANS, somados ao Dossiê Probatório em 1 clique para recursos.',
             'Biometria facial multi-superfície (totem da recepção, webcam da sala ou celular) vinculada diretamente à comprovação de presença das terapias seriadas.',
-            'CliniGo IA com Escudo LGPD: transcrição de voz, resumo em 30 segundos e Redator em 3 Tons (Técnico/Convênio, Escola e Família) com pseudonimização prévia.',
-            'Preços públicos sem surpresas: Básico R$ 149/mês (1 lic.), Avançado R$ 249/mês (até 5 lic.) e Professional R$ 449/mês (até 30 lic.), todos com atendimentos ilimitados.',
+            'CliniGo IA com Escudo LGPD: Estruturador Instantâneo de Evolução, Gerador Assistido de PEI a partir dos 7 protocolos nativos (406 marcos), Tradutor CliniGo Família, Redator em 3 Tons e Carta Técnica ANS com anonimização prévia.',
+            'Modo Tatame Offline-First (IndexedDB) com cronômetro monotônico, linhas de mudança de fase (LB/INT/MAN/GEN) e ficha ABC (15s) incluídos nos 3 planos fixos: Básico R$ 149/mês (1 lic.), Avançado R$ 249/mês (até 5 lic.) e Professional R$ 449/mês (até 30 lic.).',
         ],
         matrixTitle: 'Critérios decisivos para clínicas multidisciplinares com convênios',
         matrix: [
@@ -302,9 +307,9 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
                 clinigo: 'Biometria facial na webcam, tablet/totem ou celular sem comprar leitor dedicado',
             },
             {
-                criterion: 'Protocolos ABA e Modelo Denver (ESDM)',
+                criterion: 'Protocolos ABA, Modo Tatame Offline, Fases e ABC',
                 competitor: 'Prontuário estruturado geral',
-                clinigo: 'Modo Tatame 1-toque, curvas automáticas (>=80% x 3), semáforo de estagnação e PEI',
+                clinigo: 'Modo Tatame Offline (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC (15s), 7 protocolos (406 marcos) e Gerador de PEI IA',
             },
             {
                 criterion: 'Portal de retorno para famílias',
@@ -380,7 +385,7 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
         subtitle:
             'Sistemas projetados para consultas pontuais de 15 minutos quebram diante de sessões seriadas, co-terapia, salas sensoriais, planos longitudinais e glosas TISS de terapias.',
         directAnswer:
-            'Softwares médicos tradicionais (focados em receituário, prescrição medicamentosa e consulta avulsa) falham em clínicas de terapias porque bloqueiam co-terapia, ignoram durações reais de 40 a 120 minutos em séries recorrentes, não oferecem workspaces para ABA/ESDM, Fonoaudiologia ou Psicopedagogia e deixam descoberto o saldo de guias TISS seriadas com comprovação biométrica. O CliniGo foi construído do zero para resolver esses sete gargalos em uma única plataforma.',
+            'Softwares médicos tradicionais (focados em receituário, prescrição medicamentosa e consulta avulsa) falham em clínicas de terapias porque bloqueiam co-terapia, ignoram durações reais de 40 a 120 minutos em séries recorrentes, não oferecem Modo Tatame Offline-First, cronômetro, fases clínicas (LB/INT/MAN/GEN), ficha ABC, protocolos de neurodesenvolvimento ou Gerador de PEI com IA LGPD, e deixam descoberto o saldo de guias TISS seriadas com biometria facial. O CliniGo unifica toda a clínica de terapias, TISS, repasses e DRE Contábil por assinatura fixa (até 30 licenças por R$ 449/mês).',
         whenCompetitorFitsTitle: 'Quando um software médico tradicional é a ferramenta adequada',
         whenCompetitorFits: [
             'Clínicas estritamente médicas centradas em prescrição eletrônica de medicamentos, pedidos de exames laboratoriais e consultas esporádicas.',
@@ -411,9 +416,9 @@ export const COMPARISONS_DATA: ComparisonItem[] = [
                 clinigo: 'Reserva física de Sala Sensorial, AVD e Motora integrada à grade',
             },
             {
-                criterion: 'Prontuário clínico por especialidade',
+                criterion: 'Prontuário clínico, coleta offline e Gerador de PEI IA',
                 competitor: 'Layout de consulta médica, receita e CID isolado',
-                clinigo: 'Workspaces de Psicologia, ABA/ESDM, Fono, TO, Psicopedagogia, Psicomotricidade e Fisio',
+                clinigo: '7 especialidades, Modo Tatame Offline (IndexedDB), cronômetro, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos (406 marcos) e Gerador de PEI IA',
             },
             {
                 criterion: 'Sigilo entre conselhos (CRP, CRFa, CREFITO)',

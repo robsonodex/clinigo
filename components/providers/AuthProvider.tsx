@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import type { User } from '@supabase/supabase-js'
+import { clearSyncedTatameDrafts } from '@/lib/session-plans/offline-tatame-store'
 
 export interface UserProfile {
     id: string
@@ -469,6 +470,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const { data: { subscription } } = supabase.auth.onAuthStateChange(
             (event, session) => {
                 if (event === 'SIGNED_OUT') {
+                    void clearSyncedTatameDrafts().catch(() => {})
                     setStableUser(null)
                     setStableProfile(null)
                     setClinic(null)
@@ -597,6 +599,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStableProfile(null)
         setClinic(null)
 
+        await clearSyncedTatameDrafts().catch(() => {})
         await supabase.auth.signOut({ scope: 'local' })
 
         if (role === 'CLINIC_ADMIN') {

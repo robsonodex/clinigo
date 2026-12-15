@@ -10,6 +10,42 @@
 
 ## Módulos
 
+### [15/12/2026] - Modo Tatame Offline-First (IndexedDB) + Cronômetro Monotônico + Fases Clínicas + Ficha ABC | 3 Novos Protocolos Nativos (276 Marcos) + Gerador Assistido de PEI (`CliniGo IA`) | Paridade das 42 URLs Públicas, SEO/GEO, Bot Clin, Ajuda e Disparo `IndexNow`
+- **Data**: 15/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`). Migração SQL 100% aditiva (`ADD COLUMN IF NOT EXISTS`) com fallback retrocompatível JSONB em runtime (zero erro `42703` / `PGRST204`).
+- **Arquivos criados**:
+  - `supabase/migrations/20261215153000_tatame_offline_phases_abc_and_pei_ai.sql` (colunas aditivas `planos_sessao.client_revision_id`, `planos_sessao.abc_episodes`, `therapeutic_plan_goals.metadata`, índice e `NOTIFY pgrst, 'reload schema'`).
+  - `lib/session-plans/offline-tatame-store.ts` (cofre IndexedDB `clinigo_tatame_offline_v1` + fallback em memória para SSR/Jest, chave composta `${clinicId}:${userId}:${patientId}:${especialidade}:${sessaoId}`, sanitizador recursivo anti-PII LGPD, `clientRevisionId` monotônico e limpeza de rascunhos sincronizados no `signOut`).
+  - `components/session-plans/TargetDurationTimer.tsx` (cronômetro monotônico `accumulatedMs + (Date.now() - runningSinceMs)` imune a bloqueio de tela, meta de duração opcional, múltiplas tomadas, `mm:ss` `tabular-nums`, `AlertDialog` para remoção).
+  - `lib/assessments/protocols/aba-comunicacao-operantes.ts` (3 níveis · 10 domínios · 90 marcos autorais).
+  - `lib/assessments/protocols/autonomia-avds-prontidao.ts` (4 eixos · 12 domínios · 96 marcos autorais).
+  - `lib/assessments/protocols/desenvolvimento-infantil-0-6.ts` (6 faixas etárias · 5 áreas · 90 marcos autorais).
+  - `lib/assessments/pei-generator.ts` (validação Zod, cálculo seguro de idade em meses por `date_of_birth`, priorização de até 12 marcos equilibrados com `+/-` primeiro, prompts zero-PII e fallback determinístico local zero-500).
+  - `lib/assessments/pei-auth.ts` (autenticação, RBAC estrito bloqueando `RECEPTIONIST`, `FINANCIAL` e `READONLY` com HTTP `403`, `resolveClinicId` e verificação `doctor-patient-scope`).
+  - `app/api/patients/[id]/assessments/[assessmentId]/generate-pei/route.ts` (`POST` integrando `runClinigoAiTask` sob Escudo LGPD com fallback determinístico zero-500).
+  - `app/api/patients/[id]/assessments/[assessmentId]/commit-pei/route.ts` (`POST` selecionando ou criando `therapeutic_plans`, inserção idempotente em `therapeutic_plan_goals` com fallback `42703`/`PGRST204` e auditoria `audit_logs` com `action: 'GENERATE_AND_COMMIT_PEI_GOALS'`, `severity: 'info'`).
+  - `components/assessments/PeiAiReviewModal.tsx` (modal editorial de revisão/edição inline pelo supervisor com atalho para `/dashboard/planos-terapeuticos`).
+  - `__tests__/session-plans/tatame-offline-timer-phases-abc.test.ts`
+  - `__tests__/assessments/expanded-protocols-and-pei-generator.test.ts`
+  - `__tests__/marketing/public-pages-aba3-parity.test.ts`
+- **Arquivos modificados**:
+  - **Fase 1 (Tatame Offline, Timer, Fases, ABC e Supervisão):** `lib/session-plans/learning-curve.ts`, `lib/session-plans/supervision-radar.ts`, `app/api/planos-sessao/[especialidade]/[pacienteId]/sessoes/route.ts`, `app/api/planos-sessao/[especialidade]/[pacienteId]/sessoes/[sessaoId]/route.ts`, `app/api/patients/[id]/cross-specialty-context/route.ts`, `app/api/patients/[id]/renewal-report/route.ts`, `components/providers/AuthProvider.tsx`, `components/session-plans/QuickDttCollector.tsx`, `components/session-plans/SessionPlanFormClient.tsx`, `components/session-plans/SessionPlansAnalyticsPanel.tsx`, `components/session-plans/SupervisionRadarPanel.tsx`, `components/session-plans/CrossSpecialtyContextCard.tsx`, `components/patients/InsuranceRenewalReportButton.tsx`, `app/dashboard/(clinic)/pacientes/[id]/planos-sessao/[especialidade]/sessao/[sessaoId]/page.tsx`.
+  - **Fase 2 (Protocolos e Gerador de PEI IA):** `lib/assessments/types.ts`, `lib/assessments/catalog.ts`, `components/assessments/PatientAssessmentsTab.tsx`, `__tests__/lib/clinical-assessments-denver.test.ts`.
+  - **Fase 3 (42 Páginas Públicas, SEO/GEO, Sitemap, IndexNow e Bot Clin):** `app/page.tsx`, `components/preview-home/content.ts`, `components/preview-home/ClinigoAiShowcaseSection.tsx` (`HeroStageSection.tsx` mantido intacto), `app/solucoes/page.tsx`, `lib/seo/solutions-data.ts`, `app/comparativo/page.tsx`, `lib/seo/comparisons-data.ts`, `app/ferramentas/page.tsx`, `app/ferramentas/modelos-prontuario-terapia/page.tsx`, `components/marketing/tools/ClinicalTemplatesLibrary.tsx`, `app/ferramentas/calculadora-glosas-e-faltas/page.tsx`, `app/ferramentas/calculadora-repasse-terapeutas/page.tsx`, `app/(public)/planos/page.tsx`, `app/trial/page.tsx`, `app/trial/layout.tsx`, `app/sobre/page.tsx`, `app/site/page.tsx`, `app/contato/page.tsx`, `lib/seo/blog-articles.ts`, `lib/seo/blog-articles-extra.ts`, `app/llms.txt/route.ts`, `app/llms-full.txt/route.ts`, `public/.well-known/ai-summary.json`, `app/sitemap.ts`, `app/robots.ts`, `scripts/ping-indexnow.mjs`, `lib/chatbot/clin-messages.ts`, `lib/chatbot/clin-engine.ts`.
+  - **Fase 4 (Ajuda, Academy e Docs):** `lib/help/knowledge-base.ts`, `components/help/academy/academy-data.ts`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`.
+- **Como reverter (Rollback)**:
+  - **Código:** `git revert <commit>` (ponto de restauração anterior: `2da4b30d`) e redeploy da imagem anterior.
+  - **Banco PostgreSQL (opcional, caso a migração aditiva tenha sido aplicada):**
+    ```sql
+    DROP INDEX IF EXISTS idx_planos_sessao_clinica_revision;
+    ALTER TABLE public.therapeutic_plan_goals DROP COLUMN IF EXISTS metadata;
+    ALTER TABLE public.planos_sessao DROP COLUMN IF EXISTS abc_episodes;
+    ALTER TABLE public.planos_sessao DROP COLUMN IF EXISTS client_revision_id;
+    NOTIFY pgrst, 'reload schema';
+    ```
+
+---
+
 ### [13/12/2026] - Auditoria Completa do Sistema, Blindagem de Segurança e RBAC, Redesign Ficha 360º, Novo Módulo Financeiro e DRE Gerencial/Contábil, e Limpeza Global de Menu e Copy
 - **Data**: 13/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`). Nenhuma alteração de esquema no banco de dados PostgreSQL (100% compatível com o esquema em produção).

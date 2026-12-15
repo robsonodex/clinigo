@@ -42,6 +42,7 @@ import {
 import { toast } from 'sonner'
 import {
     BarChart3,
+    Brain,
     CalendarClock,
     CheckCircle2,
     ClipboardCheck,
@@ -60,6 +61,7 @@ import {
 } from 'lucide-react'
 import { AssessmentCharts } from './AssessmentCharts'
 import { ProtocolBuilderModal } from './ProtocolBuilderModal'
+import { PeiAiReviewModal, type PeiGenerationPayload } from './PeiAiReviewModal'
 import {
     addDaysToIsoDate,
     computeAssessmentSummaries,
@@ -141,6 +143,11 @@ export function PatientAssessmentsTab({
     const [promoteModalOpen, setPromoteModalOpen] = useState(false)
     const [selectedGoalCodes, setSelectedGoalCodes] = useState<Set<string>>(new Set())
     const [isPromoting, setIsPromoting] = useState(false)
+
+    // Gerador Assistido de PEI via CliniGo IA
+    const [peiModalOpen, setPeiModalOpen] = useState(false)
+    const [isGeneratingPei, setIsGeneratingPei] = useState(false)
+    const [peiPayload, setPeiPayload] = useState<PeiGenerationPayload | null>(null)
 
     const loadData = useCallback(
         async (preferredId?: string | null) => {
@@ -470,6 +477,46 @@ export function PatientAssessmentsTab({
         setPromoteModalOpen(true)
     }
 
+    const handleOpenPeiGenerator = async () => {
+        if (!activeAssessment) return
+        if (goalCandidates.length === 0) {
+            toast.info(
+                'Pontue ao menos um marco como Em Emergência (+/-) ou Não Adquirido (-) no checklist antes de gerar sugestões de PEI.'
+            )
+            return
+        }
+
+        if (isDirty) {
+            await handleSaveAssessment()
+        }
+
+        setPeiModalOpen(true)
+        setIsGeneratingPei(true)
+        setPeiPayload(null)
+
+        try {
+            const res = await fetch(
+                `/api/patients/${encodeURIComponent(patientId)}/assessments/${encodeURIComponent(activeAssessment.id)}/generate-pei`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                }
+            )
+            const json = await res.json()
+            if (!res.ok || !json.success) {
+                toast.error(json.error || 'Não foi possível gerar sugestão de PEI.')
+                setPeiModalOpen(false)
+                return
+            }
+            setPeiPayload(json.data)
+        } catch {
+            toast.error('Erro de conexão ao gerar sugestão de PEI.')
+            setPeiModalOpen(false)
+        } finally {
+            setIsGeneratingPei(false)
+        }
+    }
+
     const handleConfirmPromoteGoals = async () => {
         if (!activeAssessment || selectedGoalCodes.size === 0) return
 
@@ -761,8 +808,8 @@ export function PatientAssessmentsTab({
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                            {protocols.slice(0, 4).map((proto) => (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                            {protocols.filter((p) => p.isNative).map((proto) => (
                                 <div
                                     key={proto.key}
                                     className="rounded-lg border border-border bg-[#FAFAF8] dark:bg-slate-900/40 p-4 flex flex-col justify-between gap-3"
@@ -770,7 +817,7 @@ export function PatientAssessmentsTab({
                                     <div className="space-y-1.5">
                                         <div className="flex items-center justify-between gap-2">
                                             <Badge variant="outline" className="text-[10px] bg-white dark:bg-slate-900">
-                                                {proto.levels.length} níveis · {proto.domains.length} domínios
+                                                {proto.levels.length} níveis · {proto.domains.length} domínios · {proto.items.length} marcos
                                             </Badge>
                                         </div>
                                         <p className="text-sm font-semibold text-foreground leading-snug">
@@ -784,7 +831,7 @@ export function PatientAssessmentsTab({
                                         type="button"
                                         size="sm"
                                         disabled={isCreating}
-                                        className="w-full min-h-[40px] text-xs bg-[#155E4B] hover:bg-[#114D3E] text-white"
+                                        className="w-full min-h-[44px] text-xs bg-[#155E4B] hover:bg-[#114D3E] text-white"
                                         onClick={() =>
                                             handleCreateAssessment({ protocolKey: proto.key })
                                         }
@@ -986,9 +1033,18 @@ export function PatientAssessmentsTab({
                                 <div className="flex flex-wrap items-center gap-2">
                                     <Button
                                         type="button"
+                                        size="sm"
+                                        className="min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium gap-1.5 bg-[#155E4B] hover:bg-[#0F493A] text-white shadow-none"
+                                        onClick={handleOpenPeiGenerator}
+                                    >
+                                        <Brain className="w-3.5 h-3.5" />
+                                        Gerar Sugestão de PEI (CliniGo IA)
+                                    </Button>
+                                    <Button
+                                        type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="h-9 min-h-[40px] sm:min-h-[34px] text-xs font-medium gap-1.5 shadow-none"
+                                        className="min-h-[44px] sm:min-h-[36px] text-xs font-medium gap-1.5 shadow-none"
                                         onClick={handleOpenPromoteModal}
                                     >
                                         <Target className="w-3.5 h-3.5 text-primary" />
@@ -998,7 +1054,7 @@ export function PatientAssessmentsTab({
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="h-9 min-h-[40px] sm:min-h-[34px] text-xs font-medium gap-1.5 shadow-none"
+                                        className="min-h-[44px] sm:min-h-[36px] text-xs font-medium gap-1.5 shadow-none"
                                         onClick={handlePrintWhiteLabelPdf}
                                     >
                                         <Printer className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1299,6 +1355,15 @@ export function PatientAssessmentsTab({
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Button
                                             type="button"
+                                            size="sm"
+                                            className="min-h-[44px] text-xs gap-1.5 bg-[#155E4B] hover:bg-[#0F493A] text-white"
+                                            onClick={handleOpenPeiGenerator}
+                                        >
+                                            <Brain className="w-4 h-4" />
+                                            Gerar Sugestão de PEI (CliniGo IA)
+                                        </Button>
+                                        <Button
+                                            type="button"
                                             variant="outline"
                                             size="sm"
                                             className="min-h-[44px] text-xs gap-1.5"
@@ -1556,6 +1621,16 @@ export function PatientAssessmentsTab({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Modal: Gerador Assistido de PEI via CliniGo IA */}
+            <PeiAiReviewModal
+                open={peiModalOpen}
+                onOpenChange={setPeiModalOpen}
+                patientId={patientId}
+                data={peiPayload}
+                isLoading={isGeneratingPei}
+                onCommitted={() => loadData(activeAssessment?.id || null)}
+            />
 
             {/* Modal: Construtor / Importador CSV de Protocolos */}
             <ProtocolBuilderModal

@@ -6,6 +6,7 @@ import {
     ArrowRight,
     BrainCircuit,
     Check,
+    ClipboardCheck,
     FileText,
     HeartHandshake,
     Lock,
@@ -39,6 +40,7 @@ export function ClinigoAiShowcaseSection() {
 
     const renderTabIcon = (id: ClinigoAiTabId) => {
         if (id === 'evolucao') return <BrainCircuit className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+        if (id === 'pei') return <ClipboardCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} />
         if (id === 'familia') return <HeartHandshake className="w-4 h-4 shrink-0" strokeWidth={1.75} />
         if (id === 'laudos') return <FileText className="w-4 h-4 shrink-0" strokeWidth={1.75} />
         return <Scale className="w-4 h-4 shrink-0" strokeWidth={1.75} />
@@ -112,11 +114,11 @@ export function ClinigoAiShowcaseSection() {
                     </div>
                 </div>
 
-                {/* Seletor interativo dos 4 fluxos da CliniGo IA */}
+                {/* Seletor interativo dos 5 fluxos da CliniGo IA */}
                 <div
                     role="tablist"
-                    aria-label="Testar os 4 fluxos reais da CliniGo IA"
-                    className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
+                    aria-label="Testar os 5 fluxos reais da CliniGo IA"
+                    className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"
                 >
                     {tabs.map((tab, idx) => {
                         const selected = tab.id === activeTab.id

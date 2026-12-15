@@ -24,13 +24,13 @@ import { EditorialShell } from '@/components/marketing/EditorialShell'
 const PILLARS = [
     {
         code: 'ESPECIALIDADES',
-        title: '6 disciplinas terapêuticas nativas',
-        detail: 'Psicologia, ABA e Neurodesenvolvimento, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia.',
+        title: '7 disciplinas e 7 protocolos nativos',
+        detail: 'Psicologia, ABA e Modelo Denver ESDM, Fonoaudiologia, TO, Psicopedagogia, Psicomotricidade e Fisioterapia com 406 marcos autorais + CSV.',
     },
     {
-        code: 'GOVERNANÇA',
-        title: 'Sigilo clínico RBAC e RLS',
-        detail: 'Isolamento real de perfis aplicado na camada de banco de dados e autenticação, em conformidade com a LGPD.',
+        code: 'TATAME · IA LGPD',
+        title: 'Modo Tatame Offline e Gerador de PEI IA',
+        detail: 'Coleta offline em IndexedDB (zero PII local), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC e CliniGo IA com Escudo LGPD.',
     },
     {
         code: 'PROBATÓRIO',
@@ -107,8 +107,8 @@ const TIMELINE = [
     },
     {
         year: '2026',
-        title: 'Especialização em terapias multidisciplinares',
-        description: 'Lançamento dos workspaces de ABA, Psicologia, Fonoaudiologia, TO, Psicomotricidade e Fisioterapia, BI clínico, TISS completo e biometria facial.',
+        title: 'Especialização em terapias multidisciplinares, Tatame Offline e CliniGo IA',
+        description: 'Lançamento dos workspaces das 7 especialidades, Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC, catálogo de 7 protocolos nativos (406 marcos + CSV), Gerador Assistido de PEI com Escudo LGPD, TISS completo e biometria facial.',
     },
     {
         year: '2027',
@@ -183,7 +183,7 @@ export default function SobrePage() {
                                 Estruturar a operação para que a equipe clínica foque na evolução de cada paciente.
                             </h2>
                             <p className="text-sm sm:text-base text-[#4B5B56] leading-relaxed">
-                                Clínicas de neurodesenvolvimento, psicologia, fonoaudiologia, terapia ocupacional, psicomotricidade e fisioterapia operam com agendas recorrentes intensas, co-terapia, controle de guias de convênio e regras individuais de repasse.
+                                Clínicas de neurodesenvolvimento, psicologia, fonoaudiologia, terapia ocupacional, psicopedagogia, psicomotricidade e fisioterapia operam com agendas recorrentes intensas, co-terapia, avaliações estruturadas, controle de guias de convênio e regras individuais de repasse.
                             </p>
                             <p className="text-sm sm:text-base text-[#4B5B56] leading-relaxed">
                                 Nosso compromisso é entregar uma arquitetura única onde recepção, coordenação, financeiro administrativo e terapeutas trabalham com clareza, sigilo e previsibilidade.
@@ -205,7 +205,7 @@ export default function SobrePage() {
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <Check className="w-4 h-4 text-[#155E4B] shrink-0 mt-0.5" strokeWidth={2.25} />
-                                    <span>Planos objetivos sem fidelidade, com licenças extras sob demanda a R$ 49,90/mês.</span>
+                                    <span>Planos objetivos com atendimentos ilimitados e licenças extras sob demanda a R$ 49,90/mês.</span>
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <Check className="w-4 h-4 text-[#155E4B] shrink-0 mt-0.5" strokeWidth={2.25} />

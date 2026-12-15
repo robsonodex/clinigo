@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -19,6 +19,10 @@ import {
     Check,
     Target,
     Copy,
+    WifiOff,
+    RefreshCw,
+    ClipboardList,
+    Layers,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -38,13 +42,30 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
 import { SpecialtyTemplateConfig, ObjectiveTemplate } from '@/lib/session-plans/types'
-import { QuickDttCollector } from '@/components/session-plans/QuickDttCollector'
+import { QuickDttCollector, type PhasePromotionHint } from '@/components/session-plans/QuickDttCollector'
 import { CrossSpecialtyContextCard } from '@/components/session-plans/CrossSpecialtyContextCard'
 import { EvolutionAiStructurer } from '@/components/ai/EvolutionAiStructurer'
 import {
+    ABC_INTENSITY_OPTIONS,
+    INTERVENTION_PHASE_OPTIONS,
     buildSessionIndicatorSummary,
+    computeSessionPlansAnalytics,
+    extractAbcEpisodesFromSession,
+    formatDurationMmSs,
+    getAbcHypothesisLabel,
+    getInterventionPhaseMeta,
+    normalizeInterventionPhase,
+    type AbcEpisodeEntry,
     type InterferingBehaviorEntry,
+    type InterventionPhase,
 } from '@/lib/session-plans/learning-curve'
+import {
+    loadTatameDraftOffline,
+    markTatameDraftSynced,
+    saveTatameDraftOffline,
+    type OfflineSyncStatus,
+    type OfflineTatameSessionPayload,
+} from '@/lib/session-plans/offline-tatame-store'
 
 interface SessionPlanFormClientProps {
     patient: {
@@ -57,7 +78,10 @@ interface SessionPlanFormClientProps {
     especialidade: string
     template: SpecialtyTemplateConfig
     clinicName?: string
+    clinicId?: string
+    userId?: string
     initialSessao: any
+    previousSessions?: any[]
 }
 
 export function SessionPlanFormClient({
@@ -65,7 +89,10 @@ export function SessionPlanFormClient({
     especialidade,
     template,
     clinicName = 'CliniGo',
+    clinicId,
+    userId,
     initialSessao,
+    previousSessions = [],
 }: SessionPlanFormClientProps) {
     const router = useRouter()
     const normalizedSpec = especialidade.toLowerCase()
@@ -122,6 +149,9 @@ export function SessionPlanFormClient({
         Array.isArray(initialSessao.grafico_indicadores?.sessionInterfering)
             ? initialSessao.grafico_indicadores.sessionInterfering
             : []
+    )
+    const [abcEpisodes, setAbcEpisodes] = useState<AbcEpisodeEntry[]>(() =>
+        extractAbcEpisodesFromSession(initialSessao)
     )
     const [showTatameMode, setShowTatameMode] = useState<boolean>(
         Array.isArray(initialSessao.registro_desempenho) && initialSessao.registro_desempenho.length > 0
@@ -187,16 +217,105 @@ export function SessionPlanFormClient({
         }
     )
 
-    // Status e Salvamento (inicializado com null para evitar Hydration Mismatch SSR/CSR)
+    // Status, Offline-First IndexedDB e Salvamento
     const [isSaving, setIsSaving] = useState(false)
     const [isCloningLast, setIsCloningLast] = useState(false)
     const [lastSaved, setLastSaved] = useState<Date | null>(null)
+    const [isOnline, setIsOnline] = useState<boolean>(true)
+    const [syncStatus, setSyncStatus] = useState<OfflineSyncStatus>('synced')
+    const [pendingOfflineCount, setPendingOfflineCount] = useState<number>(0)
     const [activeTab, setActiveTab] = useState<string>(
         template.categories?.[0]?.id || 'MOB'
     )
     const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
     const isAutoSaveMountedRef = useRef(false)
     const isSavingRef = useRef(false)
+    const clientRevisionRef = useRef<number>(
+        Number(
+            initialSessao?.client_revision_id ??
+                initialSessao?.grafico_indicadores?.clientRevisionId ??
+                0
+        )
+    )
+
+    const effectiveClinicId = clinicId || initialSessao?.clinica_id || ''
+    const effectiveUserId = userId || initialSessao?.profissional_id || 'local-user'
+    const offlineIdentity = useMemo(
+        () =>
+            effectiveClinicId && effectiveUserId && patient.id && initialSessao?.id
+                ? {
+                      clinicId: effectiveClinicId,
+                      userId: effectiveUserId,
+                      patientId: patient.id,
+                      especialidade,
+                      sessaoId: String(initialSessao.id),
+                  }
+                : null,
+        [effectiveClinicId, effectiveUserId, patient.id, especialidade, initialSessao?.id]
+    )
+
+    const isSigned = sessao?.status === 'assinado'
+
+    const buildCurrentOfflinePayload = useCallback((): OfflineTatameSessionPayload => {
+        return {
+            data_sessao: dataSessao,
+            duracao_minutos: Number(duracao) || 50,
+            contexto,
+            forma_mobilidade: formaMobilidade,
+            condicao_inicial: condicaoInicial,
+            objetivos_selecionados: objetivosSelecionados,
+            estrategias: {
+                nivel_assistencia: nivelAssistencia,
+                selecionadas: estrategias,
+            },
+            planejamento_etapas: planejamentoEtapas,
+            registro_desempenho: registroDesempenho,
+            sessionInterfering,
+            abcEpisodes,
+            qualidade_movimento: qualidadeMovimento,
+            analise_clinica: analiseClinica,
+            decisao_proxima_sessao: decisaoProximaSessao,
+            orientacao_familia: orientacaoFamilia,
+        }
+    }, [
+        dataSessao,
+        duracao,
+        contexto,
+        formaMobilidade,
+        condicaoInicial,
+        objetivosSelecionados,
+        nivelAssistencia,
+        estrategias,
+        planejamentoEtapas,
+        registroDesempenho,
+        sessionInterfering,
+        abcEpisodes,
+        qualidadeMovimento,
+        analiseClinica,
+        decisaoProximaSessao,
+        orientacaoFamilia,
+    ])
+
+    // Sugestões não-bloqueantes de promoção de fase (>= 80% por 3 sessões consecutivas)
+    const promotionHintsByCode = useMemo(() => {
+        const combined = [
+            ...(Array.isArray(previousSessions) ? previousSessions : []),
+            {
+                id: sessao.id,
+                data_sessao: dataSessao,
+                registro_desempenho: registroDesempenho,
+                grafico_indicadores: { abcEpisodes },
+            },
+        ]
+        const analytics = computeSessionPlansAnalytics(combined)
+        const hints: Record<string, PhasePromotionHint> = {}
+        for (const obj of analytics.objectives) {
+            if (obj.promotionSuggestion) {
+                hints[obj.code] = obj.promotionSuggestion
+            }
+        }
+        return hints
+    }, [previousSessions, sessao.id, dataSessao, registroDesempenho, abcEpisodes])
 
     // Sincroniza aba ativa caso template mude ou a aba atual não exista no template
     useEffect(() => {
@@ -260,6 +379,7 @@ export function SessionPlanFormClient({
                 {
                     code: obj.code,
                     title: obj.title,
+                    phase: 'INTERVENTION' as InterventionPhase,
                     baseline: '',
                     meta: '',
                     resultado: '',
@@ -299,19 +419,43 @@ export function SessionPlanFormClient({
             }))
             setObjetivosSelecionados(clonedObjectives)
 
-            // Reinicia a coleta de desempenho para a sessão de hoje preservando metas e códigos
+            // Reinicia a coleta de desempenho para a sessão de hoje preservando metas, fase clínica anterior e meta de duração
+            const prevPerfByCode = new Map<string, any>()
+            if (Array.isArray(previous.registro_desempenho)) {
+                for (const item of previous.registro_desempenho) {
+                    if (item?.code) prevPerfByCode.set(String(item.code), item)
+                }
+            }
+
             setRegistroDesempenho(
-                clonedObjectives.map((obj: any) => ({
-                    code: obj.code,
-                    title: obj.title,
-                    baseline: '',
-                    meta: '',
-                    resultado: '',
-                    assistencia: previous.estrategias?.nivel_assistencia || 'Independente',
-                    qualidade: 'Adequada',
-                    atingida: 'sim',
-                    medicoes: ['% de independência'],
-                }))
+                clonedObjectives.map((obj: any) => {
+                    const prevPerf = prevPerfByCode.get(String(obj.code))
+                    const inheritedPhase = normalizeInterventionPhase(
+                        prevPerf?.phase || previous.grafico_indicadores?.phasesByObjective?.[obj.code]
+                    )
+                    const inheritedTargetSec =
+                        prevPerf?.durationTimer?.targetDurationSec ?? null
+                    return {
+                        code: obj.code,
+                        title: obj.title,
+                        phase: inheritedPhase,
+                        durationTimer: inheritedTargetSec
+                            ? {
+                                  accumulatedMs: 0,
+                                  runningSinceMs: null,
+                                  targetDurationSec: inheritedTargetSec,
+                                  trials: [],
+                              }
+                            : undefined,
+                        baseline: '',
+                        meta: prevPerf?.meta || '',
+                        resultado: '',
+                        assistencia: previous.estrategias?.nivel_assistencia || 'Independente',
+                        qualidade: 'Adequada',
+                        atingida: 'sim',
+                        medicoes: ['% de independência'],
+                    }
+                })
             )
 
             if (previous.estrategias?.nivel_assistencia) {
@@ -335,102 +479,285 @@ export function SessionPlanFormClient({
         }
     }
 
-    // Salvar Dados no Servidor
-    const handleSaveSession = async (newStatus?: string) => {
-        try {
-            setIsSaving(true)
-
-            const payload = {
-                data_sessao: dataSessao,
-                duracao_minutos: Number(duracao) || 50,
-                contexto,
-                forma_mobilidade: formaMobilidade,
-                condicao_inicial: condicaoInicial,
-                objetivos_selecionados: objetivosSelecionados,
-                estrategias: {
-                    nivel_assistencia: nivelAssistencia,
-                    selecionadas: estrategias,
-                },
-                planejamento_etapas: planejamentoEtapas,
-                registro_desempenho: registroDesempenho,
-                grafico_indicadores: buildSessionIndicatorSummary(
-                    registroDesempenho,
-                    sessionInterfering
-                ),
-                qualidade_movimento: qualidadeMovimento,
-                analise_clinica: analiseClinica,
-                decisao_proxima_sessao: decisaoProximaSessao,
-                orientacao_familia: orientacaoFamilia,
-                status: newStatus || sessao.status || 'rascunho',
-            }
-
-            const res = await fetch(
-                `/api/planos-sessao/${especialidade}/${patient.id}/sessoes/${sessao.id}`,
-                {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
+    // Salvar Dados no Servidor (com gravação prévia no IndexedDB e idempotência por client_revision_id)
+    const handleSaveSession = useCallback(
+        async (
+            newStatus?: string,
+            options?: { silent?: boolean; overridePayload?: OfflineTatameSessionPayload; overrideRevisionId?: number }
+        ) => {
+            if (isSigned) {
+                if (!options?.silent) {
+                    toast.info('Esta sessão já está assinada e bloqueada para edição.')
                 }
-            )
-
-            if (!res.ok) throw new Error('Falha ao salvar sessão')
-
-            const data = await res.json()
-            setSessao(data.sessao)
-            setLastSaved(new Date())
-
-            if (newStatus === 'assinado') {
-                toast.success('Plano de Sessão assinado e finalizado com sucesso!')
-                router.push(`/dashboard/pacientes/${patient.id}/planos-sessao/${especialidade}`)
-            } else {
-                toast.success('Rascunho salvo com sucesso!')
+                return false
             }
-        } catch (err: any) {
-            toast.error(err.message || 'Erro ao salvar plano')
-        } finally {
-            setIsSaving(false)
-        }
-    }
 
-    // Autosave com debounce a cada 30 segundos apenas quando houver alterações e a sessão NÃO estiver assinada
+            const activePayload = options?.overridePayload || buildCurrentOfflinePayload()
+            let revisionId = options?.overrideRevisionId || clientRevisionRef.current
+
+            if (offlineIdentity) {
+                const stored = await saveTatameDraftOffline({
+                    identity: offlineIdentity,
+                    payload: activePayload,
+                    syncStatus: 'pending',
+                    incrementPending: false,
+                    explicitRevisionId: revisionId > 0 ? revisionId : undefined,
+                })
+                revisionId = stored.clientRevisionId
+                clientRevisionRef.current = revisionId
+            } else if (!revisionId) {
+                revisionId = Date.now()
+                clientRevisionRef.current = revisionId
+            }
+
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                setIsOnline(false)
+                setSyncStatus('pending')
+                setPendingOfflineCount((prev) => Math.max(1, prev))
+                if (!options?.silent) {
+                    toast.info('Sem conexão no momento. Alterações salvas localmente neste aparelho e serão sincronizadas automaticamente.')
+                }
+                return false
+            }
+
+            try {
+                setIsSaving(true)
+                setSyncStatus('syncing')
+
+                const indicators = buildSessionIndicatorSummary(
+                    activePayload.registro_desempenho,
+                    activePayload.sessionInterfering,
+                    activePayload.abcEpisodes,
+                    revisionId
+                )
+
+                const payload = {
+                    ...activePayload,
+                    grafico_indicadores: indicators,
+                    abc_episodes: activePayload.abcEpisodes,
+                    client_revision_id: revisionId,
+                    status: newStatus || sessao.status || 'rascunho',
+                }
+
+                const res = await fetch(
+                    `/api/planos-sessao/${especialidade}/${patient.id}/sessoes/${sessao.id}`,
+                    {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                    }
+                )
+
+                if (res.status === 409) {
+                    const errJson = await res.json().catch(() => ({}))
+                    setSyncStatus('synced')
+                    setPendingOfflineCount(0)
+                    toast.warning(
+                        errJson?.error || 'Sessão já assinada; alterações não sobrescreveram o documento final.'
+                    )
+                    return false
+                }
+
+                if (!res.ok) throw new Error('Falha ao sincronizar sessão')
+
+                const data = await res.json()
+                setSessao(data.sessao)
+                setLastSaved(new Date())
+
+                if (offlineIdentity) {
+                    const updatedRec = await markTatameDraftSynced(offlineIdentity, revisionId)
+                    if (updatedRec && updatedRec.syncStatus === 'pending') {
+                        setSyncStatus('pending')
+                        setPendingOfflineCount(updatedRec.pendingChangesCount)
+                    } else {
+                        setSyncStatus('synced')
+                        setPendingOfflineCount(0)
+                    }
+                } else {
+                    setSyncStatus('synced')
+                    setPendingOfflineCount(0)
+                }
+
+                if (newStatus === 'assinado') {
+                    toast.success('Plano de Sessão assinado e finalizado com sucesso!')
+                    router.push(`/dashboard/pacientes/${patient.id}/planos-sessao/${especialidade}`)
+                } else if (!options?.silent) {
+                    toast.success('Rascunho salvo e sincronizado com sucesso!')
+                }
+                return true
+            } catch {
+                setSyncStatus('pending')
+                setPendingOfflineCount((prev) => Math.max(1, prev))
+                if (!options?.silent) {
+                    toast.warning(
+                        'Oscilação de rede detectada. Dados preservados no cofre offline deste aparelho.'
+                    )
+                }
+                return false
+            } finally {
+                setIsSaving(false)
+            }
+        },
+        [isSigned, buildCurrentOfflinePayload, offlineIdentity, sessao.status, sessao.id, especialidade, patient.id, router]
+    )
+
+    // 1. Hidratação inicial do cofre IndexedDB (caso haja pendências offline mais recentes neste aparelho)
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            setIsOnline(navigator.onLine !== false)
+        }
+        if (!offlineIdentity || isSigned) return
+
+        let active = true
+        loadTatameDraftOffline(offlineIdentity).then((stored) => {
+            if (!active || !stored) return
+            const serverRev = Number(
+                initialSessao?.client_revision_id ??
+                    initialSessao?.grafico_indicadores?.clientRevisionId ??
+                    0
+            )
+            if (
+                stored.syncStatus === 'pending' &&
+                stored.pendingChangesCount > 0 &&
+                stored.clientRevisionId > serverRev
+            ) {
+                const p = stored.payload
+                clientRevisionRef.current = stored.clientRevisionId
+                if (p.data_sessao) setDataSessao(p.data_sessao)
+                if (p.duracao_minutos) setDuracao(p.duracao_minutos)
+                if (p.contexto) setContexto(p.contexto)
+                if (p.forma_mobilidade) setFormaMobilidade(p.forma_mobilidade)
+                if (p.condicao_inicial) setCondicaoInicial(p.condicao_inicial)
+                if (Array.isArray(p.objetivos_selecionados)) setObjetivosSelecionados(p.objetivos_selecionados)
+                if (p.estrategias?.nivel_assistencia) setNivelAssistencia(p.estrategias.nivel_assistencia)
+                if (Array.isArray(p.estrategias?.selecionadas)) setEstrategias(p.estrategias.selecionadas)
+                if (Array.isArray(p.planejamento_etapas)) setPlanejamentoEtapas(p.planejamento_etapas)
+                if (Array.isArray(p.registro_desempenho)) setRegistroDesempenho(p.registro_desempenho)
+                if (Array.isArray(p.sessionInterfering)) setSessionInterfering(p.sessionInterfering)
+                if (Array.isArray(p.abcEpisodes)) setAbcEpisodes(p.abcEpisodes)
+                if (p.qualidade_movimento) setQualidadeMovimento(p.qualidade_movimento)
+                if (p.analise_clinica) setAnaliseClinica(p.analise_clinica)
+                if (p.decisao_proxima_sessao) setDecisaoProximaSessao(p.decisao_proxima_sessao)
+                if (p.orientacao_familia) setOrientacaoFamilia(p.orientacao_familia)
+
+                setSyncStatus('pending')
+                setPendingOfflineCount(stored.pendingChangesCount)
+                toast.info(
+                    `Rascunho offline restaurado neste aparelho (${stored.pendingChangesCount} pendência(s)).`
+                )
+
+                if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+                    void handleSaveSession(undefined, {
+                        silent: true,
+                        overridePayload: p,
+                        overrideRevisionId: stored.clientRevisionId,
+                    })
+                }
+            }
+        })
+
+        return () => {
+            active = false
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [offlineIdentity, isSigned])
+
+    // 2. Listeners de reconexão (online / offline / visibilitychange) para sincronização automática
+    useEffect(() => {
+        if (typeof window === 'undefined') return
+
+        const flushIfPending = () => {
+            if (isSigned || isSavingRef.current) return
+            if (navigator.onLine === false) return
+            if (!offlineIdentity) return
+            loadTatameDraftOffline(offlineIdentity).then((stored) => {
+                if (stored && stored.syncStatus === 'pending' && stored.pendingChangesCount > 0) {
+                    isSavingRef.current = true
+                    Promise.resolve(
+                        handleSaveSession(undefined, {
+                            silent: true,
+                            overridePayload: stored.payload,
+                            overrideRevisionId: stored.clientRevisionId,
+                        })
+                    ).finally(() => {
+                        isSavingRef.current = false
+                    })
+                }
+            })
+        }
+
+        const handleOnline = () => {
+            setIsOnline(true)
+            flushIfPending()
+        }
+        const handleOffline = () => {
+            setIsOnline(false)
+        }
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                setIsOnline(navigator.onLine !== false)
+                flushIfPending()
+            }
+        }
+
+        window.addEventListener('online', handleOnline)
+        window.addEventListener('offline', handleOffline)
+        document.addEventListener('visibilitychange', handleVisibility)
+
+        return () => {
+            window.removeEventListener('online', handleOnline)
+            window.removeEventListener('offline', handleOffline)
+            document.removeEventListener('visibilitychange', handleVisibility)
+        }
+    }, [isSigned, offlineIdentity, handleSaveSession])
+
+    // 3. Persistência instantânea (<10ms) no IndexedDB a cada toque + autosave de rede com debounce
     useEffect(() => {
         if (!isAutoSaveMountedRef.current) {
             isAutoSaveMountedRef.current = true
             return
         }
-        if (sessao?.status === 'assinado' || isSavingRef.current) {
+        if (isSigned) {
+            return
+        }
+
+        const snapshot = buildCurrentOfflinePayload()
+
+        if (offlineIdentity) {
+            void saveTatameDraftOffline({
+                identity: offlineIdentity,
+                payload: snapshot,
+                syncStatus: 'pending',
+                incrementPending: true,
+            }).then((rec) => {
+                clientRevisionRef.current = rec.clientRevisionId
+                setSyncStatus('pending')
+                setPendingOfflineCount(rec.pendingChangesCount)
+            })
+        }
+
+        if (isSavingRef.current) {
             return
         }
         if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
 
         autoSaveTimerRef.current = setTimeout(() => {
-            if (sessao?.status === 'assinado' || isSavingRef.current) return
+            if (isSigned || isSavingRef.current) return
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return
             isSavingRef.current = true
-            Promise.resolve(handleSaveSession()).finally(() => {
+            Promise.resolve(handleSaveSession(undefined, { silent: true })).finally(() => {
                 isSavingRef.current = false
             })
-        }, 30000)
+        }, 12000)
 
         return () => {
             if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
         }
     }, [
-        sessao?.status,
-        dataSessao,
-        duracao,
-        contexto,
-        formaMobilidade,
-        condicaoInicial,
-        objetivosSelecionados,
-        registroDesempenho,
-        sessionInterfering,
-        nivelAssistencia,
-        estrategias,
-        planejamentoEtapas,
-        qualidadeMovimento,
-        analiseClinica,
-        decisaoProximaSessao,
-        orientacaoFamilia,
+        isSigned,
+        offlineIdentity,
+        buildCurrentOfflinePayload,
+        handleSaveSession,
     ])
 
     // Renderizador de Frase de Objetivo com Inputs Reais
@@ -549,6 +876,24 @@ export function SessionPlanFormClient({
                                     Assinado
                                 </Badge>
                             )}
+                            {!isSigned && (
+                                syncStatus === 'syncing' ? (
+                                    <Badge variant="outline" className="border-border bg-muted/40 text-muted-foreground text-[11px] font-medium shrink-0 gap-1">
+                                        <RefreshCw className="w-3 h-3 animate-spin text-primary" />
+                                        Sincronizando...
+                                    </Badge>
+                                ) : !isOnline || (syncStatus === 'pending' && pendingOfflineCount > 0) ? (
+                                    <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-950 text-[11px] font-medium shrink-0 gap-1">
+                                        <WifiOff className="w-3 h-3 text-amber-700" />
+                                        Modo Offline — Salvo neste aparelho ({Math.max(1, pendingOfflineCount)})
+                                    </Badge>
+                                ) : (
+                                    <Badge variant="outline" className="border-primary/25 bg-[#E6F2EE] text-[#114D3E] text-[11px] font-medium shrink-0 gap-1">
+                                        <CheckCircle2 className="w-3 h-3 text-[#155E4B]" />
+                                        Sincronizado
+                                    </Badge>
+                                )
+                            )}
                         </div>
                         <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap mt-0.5 leading-tight">
                             <span className="font-medium text-foreground">{patient.full_name}</span>
@@ -627,13 +972,21 @@ export function SessionPlanFormClient({
                 currentSpecialty={especialidade}
             />
 
-            {/* Modo Tatame — Coleta Rápida DTT/NET em 1 Toque */}
+            {/* Modo Tatame — Coleta Rápida DTT/NET, Cronômetro, Fases e ABC */}
             {showTatameMode && (
                 <QuickDttCollector
                     registroDesempenho={registroDesempenho}
                     onUpdateRegistro={setRegistroDesempenho}
                     sessionInterfering={sessionInterfering}
                     onUpdateSessionInterfering={setSessionInterfering}
+                    abcEpisodes={abcEpisodes}
+                    onUpdateAbcEpisodes={setAbcEpisodes}
+                    promotionHintsByCode={promotionHintsByCode}
+                    syncStatus={syncStatus}
+                    pendingOfflineCount={pendingOfflineCount}
+                    isOnline={isOnline}
+                    onSyncNow={() => void handleSaveSession('rascunho')}
+                    disabled={isSigned}
                 />
             )}
 
@@ -1007,7 +1360,37 @@ export function SessionPlanFormClient({
                                             <span className="text-primary tabular-nums mr-1.5">#{idx + 1} {reg.code}</span>
                                             — {reg.title}
                                         </span>
-                                        <div className="flex items-center gap-2 shrink-0">
+                                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                            <Badge
+                                                variant="outline"
+                                                className={`text-[10px] font-medium ${getInterventionPhaseMeta(reg.phase).badgeClass}`}
+                                            >
+                                                <Layers className="w-3 h-3 mr-1" />
+                                                {getInterventionPhaseMeta(reg.phase).label} ({getInterventionPhaseMeta(reg.phase).shortCode})
+                                            </Badge>
+                                            <Select
+                                                value={normalizeInterventionPhase(reg.phase)}
+                                                onValueChange={(val) => {
+                                                    setRegistroDesempenho((prev) =>
+                                                        prev.map((r) =>
+                                                            r.code === reg.code
+                                                                ? { ...r, phase: val as InterventionPhase }
+                                                                : r
+                                                        )
+                                                    )
+                                                }}
+                                            >
+                                                <SelectTrigger className="h-9 text-xs w-36">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {INTERVENTION_PHASE_OPTIONS.map((opt) => (
+                                                        <SelectItem key={opt.value} value={opt.value}>
+                                                            {opt.label} ({opt.shortCode})
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
                                             <Label className="text-xs font-medium text-muted-foreground whitespace-nowrap">Meta atingida</Label>
                                             <Select
                                                 value={reg.atingida || 'sim'}
@@ -1096,6 +1479,60 @@ export function SessionPlanFormClient({
                                     </div>
                                 </div>
                             ))}
+                        </div>
+                    )}
+
+                    {/* Resumo de Episódios Comportamentais ABC registrados na Sessão */}
+                    {abcEpisodes.length > 0 && (
+                        <div className="mt-4 pt-4 border-t border-border space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                                    <ClipboardList className="w-3.5 h-3.5 text-primary" />
+                                    Episódios Comportamentais ABC na Sessão ({abcEpisodes.length})
+                                </p>
+                                <Badge variant="outline" className="text-[11px] bg-[#FAFAF8]">
+                                    Integrado à Supervisão e ao PDF
+                                </Badge>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                {abcEpisodes.map((ep) => {
+                                    const intensityMeta =
+                                        ABC_INTENSITY_OPTIONS.find((i) => i.value === ep.intensity) ||
+                                        ABC_INTENSITY_OPTIONS[1]
+                                    return (
+                                        <div
+                                            key={ep.id}
+                                            className="rounded-lg border border-border bg-[#FAFAF8] p-3 space-y-1 text-xs"
+                                        >
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <Badge
+                                                    variant="outline"
+                                                    className={`text-[10px] ${intensityMeta.badgeClass}`}
+                                                >
+                                                    Intensidade {intensityMeta.label}
+                                                </Badge>
+                                                {ep.hypothesis && (
+                                                    <Badge variant="outline" className="text-[10px] bg-white">
+                                                        {getAbcHypothesisLabel(ep.hypothesis)}
+                                                    </Badge>
+                                                )}
+                                                {ep.durationSec && ep.durationSec > 0 && (
+                                                    <Badge variant="outline" className="font-mono text-[10px] bg-white">
+                                                        {formatDurationMmSs(ep.durationSec)}
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <p className="text-foreground leading-snug">
+                                                <strong>A:</strong> {ep.antecedent} · <strong>B:</strong> {ep.behavior} ·{' '}
+                                                <strong>C:</strong> {ep.consequence}
+                                            </p>
+                                            {ep.notes && (
+                                                <p className="text-[11px] text-muted-foreground">{ep.notes}</p>
+                                            )}
+                                        </div>
+                                    )
+                                })}
+                            </div>
                         </div>
                     )}
                 </CardContent>

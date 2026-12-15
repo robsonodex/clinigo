@@ -25,6 +25,9 @@ import {
     ArrowUpRight,
     ArrowDownRight,
     Minus,
+    Layers,
+    ClipboardList,
+    Timer,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -39,6 +42,8 @@ import {
 import { toast } from 'sonner'
 import {
     computeSessionPlansAnalytics,
+    formatDurationMmSs,
+    getInterventionPhaseMeta,
     type ObjectiveMasteryStatus,
 } from '@/lib/session-plans/learning-curve'
 
@@ -93,6 +98,25 @@ export function SessionPlansAnalyticsPanel({
         }
         return [selectedCode]
     }, [selectedCode, analytics.objectives])
+
+    const visiblePhaseChanges = useMemo(() => {
+        const activeSet = new Set(activeObjectiveCodes)
+        const matching = analytics.phaseChangesTimeline.filter((pc) => activeSet.has(pc.code))
+        // Deduplica por dateLabel quando em modo "todos" para manter clareza visual
+        const seen = new Map<string, { dateLabel: string; shortLabel: string; color: string }>()
+        for (const pc of matching) {
+            const meta = getInterventionPhaseMeta(pc.toPhase)
+            const key = selectedCode === 'all' ? `${pc.dateLabel}::${pc.toShortCode}` : `${pc.dateLabel}::${pc.code}`
+            if (!seen.has(key)) {
+                seen.set(key, {
+                    dateLabel: pc.dateLabel,
+                    shortLabel: selectedCode === 'all' ? pc.toShortCode : `${pc.toShortCode}`,
+                    color: meta.color,
+                })
+            }
+        }
+        return Array.from(seen.values())
+    }, [analytics.phaseChangesTimeline, activeObjectiveCodes, selectedCode])
 
     const handleExportProgressPdf = async () => {
         try {
@@ -165,21 +189,22 @@ export function SessionPlansAnalyticsPanel({
             doc.setFontSize(8)
             doc.setTextColor(17, 77, 62)
             doc.text('Código / Meta', 16, cursorY + 4.8)
-            doc.text('Inicial', 112, cursorY + 4.8)
-            doc.text('Atual', 128, cursorY + 4.8)
-            doc.text('Suporte Atual', 143, cursorY + 4.8)
-            doc.text('Status', 173, cursorY + 4.8)
+            doc.text('Fase', 102, cursorY + 4.8)
+            doc.text('Inicial', 116, cursorY + 4.8)
+            doc.text('Atual', 131, cursorY + 4.8)
+            doc.text('Suporte Atual', 145, cursorY + 4.8)
+            doc.text('Status', 175, cursorY + 4.8)
             cursorY += 10
 
             doc.setFont('helvetica', 'normal')
             doc.setTextColor(15, 31, 27)
 
             for (const obj of analytics.objectives) {
-                if (cursorY > 270) {
+                if (cursorY > 265) {
                     doc.addPage()
                     cursorY = 20
                 }
-                const shortTitle = `${obj.code} — ${obj.title}`.slice(0, 56)
+                const shortTitle = `${obj.code} — ${obj.title}`.slice(0, 48)
                 const statusLabel =
                     obj.status === 'dominada'
                         ? 'Dominada'
@@ -189,14 +214,54 @@ export function SessionPlansAnalyticsPanel({
 
                 doc.setFontSize(8)
                 doc.text(shortTitle, 16, cursorY)
-                doc.text(`${obj.baselinePct}%`, 112, cursorY)
-                doc.text(`${obj.latestPct}%`, 128, cursorY)
-                doc.text(obj.latestHelpLabel.slice(0, 16), 143, cursorY)
-                doc.text(statusLabel, 173, cursorY)
+                doc.text(obj.currentPhaseMeta.shortCode, 102, cursorY)
+                doc.text(`${obj.baselinePct}%`, 116, cursorY)
+                doc.text(`${obj.latestPct}%`, 131, cursorY)
+                doc.text(obj.latestHelpLabel.slice(0, 15), 145, cursorY)
+                doc.text(statusLabel, 175, cursorY)
 
                 doc.setDrawColor(235, 238, 236)
                 doc.line(14, cursorY + 2.5, 196, cursorY + 2.5)
                 cursorY += 7.5
+            }
+
+            // Resumo de Mudanças de Fase e Episódios Comportamentais ABC no PDF White-Label
+            if (analytics.phaseChangesTimeline.length > 0 || analytics.abcSummary.totalEpisodes > 0) {
+                cursorY += 4
+                if (cursorY > 245) {
+                    doc.addPage()
+                    cursorY = 20
+                }
+                doc.setFont('helvetica', 'bold')
+                doc.setFontSize(9.5)
+                doc.setTextColor(15, 31, 27)
+                doc.text('Fases Clínicas (LB/INT/MAN/GEN) e Análise Funcional ABC', 14, cursorY)
+                cursorY += 5.5
+                doc.setFont('helvetica', 'normal')
+                doc.setFontSize(8)
+                doc.setTextColor(75, 91, 86)
+
+                if (analytics.phaseChangesTimeline.length > 0) {
+                    const phaseStr = analytics.phaseChangesTimeline
+                        .slice(-6)
+                        .map((pc) => `${pc.dateLabel} ${pc.code}->${pc.toShortCode}`)
+                        .join(' | ')
+                    doc.text(`Mudanças de fase registradas: ${phaseStr}`, 14, cursorY)
+                    cursorY += 5
+                }
+
+                if (analytics.abcSummary.totalEpisodes > 0) {
+                    const topAnt = analytics.abcSummary.byAntecedent[0]
+                    const topHyp = analytics.abcSummary.byHypothesis[0]
+                    doc.text(
+                        `Episódios ABC: ${analytics.abcSummary.totalEpisodes} total (${analytics.abcSummary.highIntensityCount} intensidade alta)` +
+                            (topAnt ? ` · Principal antecedente: ${topAnt.label} (${topAnt.pct}%)` : '') +
+                            (topHyp ? ` · Hipótese predominante: ${topHyp.label} (${topHyp.pct}%)` : ''),
+                        14,
+                        cursorY
+                    )
+                    cursorY += 6
+                }
             }
 
             // Rodapé LGPD
@@ -397,6 +462,22 @@ export function SessionPlansAnalyticsPanel({
                                             fontSize: 10,
                                         }}
                                     />
+                                    {visiblePhaseChanges.map((pc, idx) => (
+                                        <ReferenceLine
+                                            key={`phase-change-${pc.dateLabel}-${pc.shortLabel}-${idx}`}
+                                            x={pc.dateLabel}
+                                            stroke={pc.color}
+                                            strokeDasharray="4 3"
+                                            strokeWidth={1.6}
+                                            label={{
+                                                value: pc.shortLabel,
+                                                position: 'top',
+                                                fill: pc.color,
+                                                fontSize: 10,
+                                                fontWeight: 700,
+                                            }}
+                                        />
+                                    ))}
                                     {activeObjectiveCodes.map((code, idx) => (
                                         <Line
                                             key={code}
@@ -469,6 +550,106 @@ export function SessionPlansAnalyticsPanel({
                     </div>
                 )}
 
+                {/* Legenda das Linhas de Mudança de Fase */}
+                {analytics.timeline.length > 0 && chartView === 'curva' && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground rounded-lg border border-border/60 bg-[#FAFAF8] px-3 py-2">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                            <Layers className="w-3.5 h-3.5 text-[#155E4B]" />
+                            Legenda de Fases Clínicas (linhas verticais tracejadas):
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span><strong>LB</strong> Linha de Base</span>
+                            <span>·</span>
+                            <span><strong>INT</strong> Intervenção</span>
+                            <span>·</span>
+                            <span><strong>MAN</strong> Manutenção</span>
+                            <span>·</span>
+                            <span><strong>GEN</strong> Generalização</span>
+                        </div>
+                    </div>
+                )}
+
+                {/* Distribuição Analítica ABC por Antecedente e Hipótese Funcional */}
+                {analytics.abcSummary.totalEpisodes > 0 && (
+                    <div className="rounded-xl border border-border/80 bg-[#FAFAF8] p-4 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <ClipboardList className="w-4 h-4 text-[#155E4B]" />
+                                <div>
+                                    <h4 className="text-xs font-semibold text-[#0F1F1B]">
+                                        Distribuição Funcional ABC por Antecedente e Hipótese
+                                    </h4>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {analytics.abcSummary.totalEpisodes} episódio(s) registrado(s) no histórico ·{' '}
+                                        {analytics.abcSummary.highIntensityCount} intensidade alta
+                                    </p>
+                                </div>
+                            </div>
+                            {analytics.abcSummary.highIntensityCount > 0 && (
+                                <Badge variant="outline" className="bg-rose-50 text-rose-800 border-rose-200 text-[11px]">
+                                    {analytics.abcSummary.highIntensityCount} episódio(s) de intensidade alta
+                                </Badge>
+                            )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div className="rounded-lg border border-border bg-white p-3 space-y-2">
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                    Principais Antecedentes (A)
+                                </p>
+                                <div className="space-y-1.5">
+                                    {analytics.abcSummary.byAntecedent.slice(0, 5).map((item) => (
+                                        <div key={item.label} className="space-y-0.5 text-xs">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-foreground truncate">{item.label}</span>
+                                                <span className="font-mono text-[11px] text-muted-foreground tabular-nums shrink-0">
+                                                    {item.count} ({item.pct}%)
+                                                </span>
+                                            </div>
+                                            <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                                <div
+                                                    className="h-full bg-[#155E4B] rounded-full"
+                                                    style={{ width: `${Math.max(6, item.pct)}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="rounded-lg border border-border bg-white p-3 space-y-2">
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                                    Hipóteses Funcionais
+                                </p>
+                                {analytics.abcSummary.byHypothesis.length === 0 ? (
+                                    <p className="text-xs text-muted-foreground py-2">
+                                        Nenhuma hipótese funcional marcada nos episódios ABC até o momento.
+                                    </p>
+                                ) : (
+                                    <div className="space-y-1.5">
+                                        {analytics.abcSummary.byHypothesis.map((item) => (
+                                            <div key={item.key} className="space-y-0.5 text-xs">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-foreground truncate">{item.label}</span>
+                                                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums shrink-0">
+                                                        {item.count} ({item.pct}%)
+                                                    </span>
+                                                </div>
+                                                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                                    <div
+                                                        className="h-full bg-amber-600 rounded-full"
+                                                        style={{ width: `${Math.max(6, item.pct)}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* Quadro de Metas do PEI */}
                 {analytics.objectives.length > 0 && (
                     <div className="space-y-2.5">
@@ -491,10 +672,16 @@ export function SessionPlansAnalyticsPanel({
                                     >
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
-                                                <div className="flex items-center gap-1.5">
+                                                <div className="flex flex-wrap items-center gap-1.5">
                                                     <span className="font-mono text-[11px] font-semibold text-[#155E4B]">
                                                         {obj.code}
                                                     </span>
+                                                    <Badge
+                                                        variant="outline"
+                                                        className={`text-[10px] font-medium px-1.5 py-0 ${obj.currentPhaseMeta.badgeClass}`}
+                                                    >
+                                                        {obj.currentPhaseMeta.shortCode} · {obj.currentPhaseMeta.label}
+                                                    </Badge>
                                                     {obj.status === 'dominada' && (
                                                         <CheckCircle2 className="w-3.5 h-3.5 text-[#155E4B] shrink-0" />
                                                     )}
@@ -547,14 +734,28 @@ export function SessionPlansAnalyticsPanel({
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/50">
-                                            <span>
-                                                {obj.sessionsCount} sessão(ões) · {obj.totalTrials} tentativa(s)
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground pt-1 border-t border-border/50">
+                                            <span className="inline-flex items-center gap-2">
+                                                <span>
+                                                    {obj.sessionsCount} sessão(ões) · {obj.totalTrials} tentativa(s)
+                                                </span>
+                                                {obj.bestDurationSec && (
+                                                    <span className="inline-flex items-center gap-0.5 font-mono text-[#114D3E]">
+                                                        <Timer className="w-3 h-3" />
+                                                        {formatDurationMmSs(obj.bestDurationSec)}
+                                                    </span>
+                                                )}
                                             </span>
                                             <span>
                                                 Sequência ≥80%: <strong>{obj.consecutiveMasterySessions}/3</strong>
                                             </span>
                                         </div>
+
+                                        {obj.promotionSuggestion && (
+                                            <div className="rounded-md border border-[#C4E1D7] bg-[#E6F2EE]/55 px-2.5 py-1.5 text-[11px] text-[#114D3E]">
+                                                {obj.promotionSuggestion.message}
+                                            </div>
+                                        )}
                                     </div>
                                 )
                             })}

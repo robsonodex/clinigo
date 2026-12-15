@@ -49,10 +49,11 @@ Assinatura eletrônica / Carimbo profissional: _______________________`,
         id: 'registro-aba-esdm',
         category: 'ABA e ESDM',
         council: 'Protocolo Comportamental / Neurodesenvolvimento',
-        title: 'Folha de Registro de Sessão ABA e Modelo Denver (ESDM)',
+        title: 'Folha de Registro de Sessão ABA / ESDM (Fases, Duração e Ficha ABC)',
         summary:
-            'Modelo estruturado com programas ativos, níveis de dica, percentual de acerto independente e critério de domínio (>=80% em 3 sessões).',
+            'Modelo estruturado no fluxo Avaliação -> PEI -> Plano de Sessão com fases clínicas (LB/INT/MAN/GEN), cronômetro de duração, tentativas, níveis de dica e ficha ABC com hipótese funcional.',
         body: `REGISTRO DE SESSÃO — INTERVENÇÃO ABA / MODELO DENVER (ESDM)
+Fluxo Clínico: Avaliação Estruturada (7 Protocolos) -> PEI Revisado -> Plano de Sessão
 
 Paciente: [Nome da Criança] | Data: [DD/MM/AAAA] | Duração: [XX min]
 Aplicador(a): [Nome] | Supervisor(a) Clínico(a): [Nome / Registro]
@@ -60,19 +61,26 @@ Aplicador(a): [Nome] | Supervisor(a) Clínico(a): [Nome / Registro]
 1. ESTADO INICIAL E REGULAGEM:
 - Engajamento inicial, motivadores/reforçadores identificados na sessão: [descrever].
 
-2. COLETA POR PROGRAMA / META ATIVA:
-- Programa 01 ([ex.: Contato visual / Mando funcional / Imitação motora]):
-  • Tentativas aplicadas: [10] | Respostas independentes (+): [8] | Com dica (D): [2] | Erro (-): [0]
+2. COLETA POR PROGRAMA / META ATIVA (TENTATIVAS, FASE E CRONÔMETRO):
+- Programa 01 ([ex.: Mando Funcional / Contato Visual / Imitação Motora]):
+  • Fase Clínica Atual: [Linha de Base (LB) / Intervenção (INT) / Manutenção (MAN) / Generalização (GEN)]
+  • Tentativas aplicadas: [10] | Independentes (+): [8] | Com dica (D): [2] | Erro (-): [0]
   • Nível predominante de ajuda: [Independente / Gestual / Verbal / Física Parcial]
-  • Percentual independente: [80%] | Status de domínio (>=80% x 3 sessões): [Em aquisição / Dominado]
+  • Duração alvo (cronômetro monotônico): Meta [02:00] | Melhor tomada: [02:15] | Média: [01:58]
+  • Percentual independente: [80%] | Critério (>=80% x 3 sessões): [Em aquisição / Promover fase]
 
 - Programa 02 ([nome do programa]):
-  • Tentativas aplicadas: [10] | Respostas independentes (+): [ ] | Com dica (D): [ ] | Erro (-): [ ]
-  • Nível predominante de ajuda: [ ]
+  • Fase Clínica Atual: [LB / INT / MAN / GEN]
+  • Tentativas aplicadas: [10] | Independentes (+): [ ] | Com dica (D): [ ] | Erro (-): [ ]
+  • Nível predominante de ajuda: [ ] | Melhor duração: [mm:ss]
   • Percentual independente: [ %] | Status: [Em aquisição / Revisar estratégia]
 
-3. COMPORTAMENTOS-ALVO E MANEJO (ABC):
-- Antecedente (A): [descrever] | Comportamento (B): [descrever] | Consequência (C): [descrever].
+3. FICHA RÁPIDA DE REGISTRO COMPORTAMENTAL ABC:
+- A — Antecedente: [Apresentação de demanda / Transição de atividade / Negativa ou retirada / Estímulo sensorial / Baixa atenção / Espera / Outro]
+- B — Comportamento: [Fuga ou esquiva / Desregulação / Heteroagressividade / Autolesão / Recusa ativa / Outro] | Intensidade: [Leve / Moderada / Alta] | Duração: [mm:ss]
+- C — Consequência / Manejo: [Redirecionamento funcional / FCT / DRA-DRO / Pausa sensorial / Extinção planejada / Adaptação da demanda]
+- Hipótese Funcional: [Fuga ou Esquiva / Acesso a Item / Atenção Social / Automático ou Sensorial]
+- Observação breve (até 280 caracteres): [registrar contexto objetivo].
 
 4. GENERALIZAÇÃO PARA A FAMÍLIA:
 - Sugestão prática de 5 minutos para casa nesta semana: [orientação clara e acolhedora].`,
@@ -223,7 +231,7 @@ export function ClinicalTemplatesLibrary() {
 
                             <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#E6E8E5] flex flex-wrap items-center justify-between gap-3 text-xs text-[#4B5B56]">
                                 <span>
-                                    Dica: no CliniGo este formato já vem estruturado no prontuário com assinatura eletrônica e sigilo RBAC/RLS.
+                                    Dica: no CliniGo o ciclo Avaliação (7 protocolos) → Gerador de PEI IA → Modo Tatame Offline (fases LB/INT/MAN/GEN, cronômetro e ficha ABC) → Assinatura Digital opera integrado sob sigilo RBAC/RLS.
                                 </span>
                                 <Link
                                     href="/trial"

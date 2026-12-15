@@ -8,7 +8,7 @@ import { WHATSAPP_URL } from '@/components/preview-home/content'
 export const metadata: Metadata = {
     title: 'Soluções para Clínicas de Terapias',
     description:
-        'Soluções do CliniGo para Psicologia, ABA, Modelo Denver (ESDM), Fonoaudiologia, TO, Psicopedagogia, Psicomotricidade, Fisioterapia e TISS com biometria.',
+        'Soluções do CliniGo para Psicologia, ABA, Modelo Denver (ESDM), Fonoaudiologia, TO, Psicopedagogia, Psicomotricidade e Fisioterapia: Modo Tatame Offline, ABC, 7 protocolos (406 marcos), Gerador de PEI IA e TISS.',
     alternates: {
         canonical: 'https://clinigo.app/solucoes',
     },
@@ -85,7 +85,7 @@ export default function SolucoesHubPage() {
                             da sua clínica de terapias.
                         </h1>
                         <p className="text-base sm:text-lg text-[#4B5B56] max-w-3xl leading-relaxed mb-8">
-                            Diferente de softwares médicos genéricos, o CliniGo oferece workspaces clínicos, regras de sigilo, controle de salas e faturamento TISS desenhados para a realidade das terapias seriadas.
+                            Diferente de softwares médicos genéricos, o CliniGo oferece workspaces clínicos, Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases clínicas (LB/INT/MAN/GEN), ficha rápida ABC, 7 protocolos nativos (406 marcos + CSV), Gerador Assistido de PEI via CliniGo IA, regras de sigilo RBAC/RLS e faturamento TISS desenhados para terapias seriadas.
                         </p>
 
                         <div className="flex flex-wrap items-center gap-3">

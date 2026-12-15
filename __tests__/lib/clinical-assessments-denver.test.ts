@@ -34,7 +34,10 @@ describe('Motor de Avaliacoes Clinicas (Modelo Denver ESDM, Fono, Psico, Psicope
             codes.add(item.code)
         }
 
-        expect(NATIVE_ASSESSMENT_PROTOCOLS).toHaveLength(4)
+        expect(NATIVE_ASSESSMENT_PROTOCOLS).toHaveLength(7)
+        expect(getNativeAssessmentProtocol('aba-comunicacao-operantes')).toBeDefined()
+        expect(getNativeAssessmentProtocol('autonomia-avds-prontidao')).toBeDefined()
+        expect(getNativeAssessmentProtocol('desenvolvimento-infantil-0-6')).toBeDefined()
         expect(getNativeAssessmentProtocol('fono_linguagem')).toBeDefined()
         expect(getNativeAssessmentProtocol('psico_desenvolvimento')).toBeDefined()
         expect(getNativeAssessmentProtocol('psicopedagogia_clinica')).toBeDefined()

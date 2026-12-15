@@ -11,7 +11,7 @@
  * - 1 unidade operacional por assinatura, taxa única de implantação e capacitação digital
  *   pelo Guia de Uso Integrado e CliniGo Academy.
  * - Totem enxuto com Check-in Facial e QR Code + Painel de TV (sem emissão de senhas).
- * - Zero emojis, zero "&", zero promessas fora do escopo.
+ * - Zero emojis, zero e comercial, zero promessas fora do escopo.
  */
 
 // ========== MENU INICIAL ==========
@@ -224,7 +224,7 @@ Veja mais: https://clinigo.app/solucoes/clinica-multidisciplinar${MSG_FUNC_FOOTE
 export const MSG_FUNC_4B = [
   `*Prontuário, Modo Tatame DTT/NET, Curvas ABA e Mesa de Supervisão*
 
-• *ABA e Neurodesenvolvimento:* planos terapêuticos, *Modo Tatame 1-toque* (coleta DTT/NET durante a sessão), *Curvas de Aprendizagem com regra automática de domínio (>= 80% em 3 sessões)* e *Mesa de Supervisão* (semáforo de estagnação e calibração entre aplicadores).
+• *ABA e Neurodesenvolvimento (TEA):* *Modo Tatame Offline-First (IndexedDB)* que funciona mesmo sem Wi-Fi na sala (sem salvar PII local), cronômetro monotônico de duração, linhas de mudança de fase (LB/INT/MAN/GEN), ficha rápida ABC (15s), *7 protocolos nativos (406 marcos + CSV: Denver ESDM, Operantes Verbais ABA, Autonomia/AVDs e Desenvolvimento 0–6 anos)*, *Gerador Assistido de PEI via CliniGo IA* e Mesa de Supervisão com alertas ABC (30d).
 • *Psicologia (CRP):* evolução estruturada SOAP, histórico comparativo e sigilo rigoroso RBAC/RLS no servidor.
 • *Fonoaudiologia (CRFa) e Terapia Ocupacional (CREFITO):* planos por domínio, integração sensorial, AVD e anexos privados criptografados.
 • *Psicomotricidade e Fisioterapia:* biblioteca visual com 55 objetivos psicomotores (A-K) com gráfico evolutivo automático e avaliação funcional.
@@ -279,6 +279,7 @@ export const MSG_FUNC_4G = [
 
 • *CliniGo IA com Escudo LGPD:* anonimiza automaticamente qualquer dado identificável antes do processamento e acelera a clínica com:
   - Estruturador instantâneo de evolução + Check Anti-Glosa no prontuário
+  - *Gerador Assistido de PEI* a partir dos 7 protocolos nativos (406 marcos) com revisão e aprovação exclusiva do supervisor
   - Redator de Laudos Multidisciplinares em 3 tons (técnico, escolar e família)
   - Tradutor empático para famílias e Advogado Anti-Glosa TISS (Carta ANS)
 • *CliniGo Família 2.0 (sem precisar baixar app):*
@@ -299,12 +300,12 @@ export const MSG_FUNC_4H = [
 
 // ========== RESPOSTAS DIRETAS POR ESPECIALIDADE / INTENÇÃO (PERGUNTAS LIVRES) ==========
 export const MSG_INTENT_ABA = [
-  `Sim! O CliniGo tem uma suíte completa dedicada para *clínicas ABA e Neurodesenvolvimento (TEA)*:
+  `Sim! O CliniGo tem uma suíte completa dedicada para *clínicas ABA, Modelo Denver (ESDM) e Neurodesenvolvimento (TEA)*:
 
-• *Modo Tatame DTT/NET 1-toque:* registre tentativas, acertos e níveis de ajuda durante a sessão sem burocracia.
-• *Curvas de Aprendizagem automáticas:* gráficos evolutivos com regra automática de domínio (>= 80% em 3 sessões consecutivas).
-• *Mesa de Supervisão ABA/PEI:* semáforo de estagnação, metas prontas para promoção, calibração entre aplicadores e prompt fading.
-• *Co-terapia nativa* na agenda + *Faturamento TISS ANS com biometria facial* e Dossiê Anti-Glosa 1-Clique.
+• *Modo Tatame Offline-First (IndexedDB):* colete tentativas, níveis de ajuda, cronômetro monotônico de duração, fases clínicas (LB/INT/MAN/GEN) e ficha rápida ABC (15s) mesmo se o Wi-Fi da sala cair — sem gravar dados pessoais sensíveis no aparelho e sincronizando automaticamente ao reconectar.
+• *7 Protocolos Nativos (406 marcos + CSV):* Denver ESDM (80 marcos), Operantes Verbais ABA (90), Autonomia/AVDs e Prontidão Escolar (96), Desenvolvimento Infantil 0 a 6 anos (90), Fonoaudiologia, Psicologia e Psicopedagogia.
+• *Gerador Assistido de PEI (CliniGo IA com Escudo LGPD):* prioriza marcos Em Emergência (+/-) e propõe metas estruturadas para revisão e aprovação do supervisor direto em Planos Terapêuticos.
+• *Mesa de Supervisão e Linhas de Fase:* marcadores de mudança de fase no gráfico (LB/INT/MAN/GEN), domínio automático (>= 80% x 3), alertas ABC de intensidade alta (30d), co-terapia nativa e *TISS ANS com biometria facial* e Dossiê Anti-Glosa 1-Clique.
 
 Veja a página completa: https://clinigo.app/solucoes/clinica-aba
 
@@ -383,10 +384,10 @@ Como prefere seguir?
 export const MSG_INTENT_CLINIGO_IA = [
   `Sim! O CliniGo conta com a *CliniGo IA com Escudo LGPD nativo* — nenhum dado identificável do paciente (nome, CPF, telefone ou carteirinha) sai do servidor:
 
+• *Gerador Assistido de PEI:* a partir das avaliações concluídas nos 7 protocolos nativos (406 marcos + CSV), sugere metas estruturadas com critério de domínio e estratégia de ensino para revisão e incorporação pelo supervisor.
 • *Estruturador Instantâneo de Evolução + Check Anti-Glosa:* transforma anotações rápidas em evolução clínica estruturada e aponta campos que evitam glosas.
 • *Redator Multidisciplinar de Laudos em 3 Tons:* gera versões técnica, escolar e empática para os pais em segundos.
-• *Tradutor Empático no CliniGo Família:* explica o progresso das metas em linguagem acolhedora para os responsáveis.
-• *Advogado Anti-Glosa TISS:* redige a Carta de Recurso ANS no Dossiê Probatório.
+• *Tradutor Empático no CliniGo Família* e *Advogado Anti-Glosa TISS* (Carta de Recurso ANS no Dossiê Probatório).
 
 Como prefere seguir?
 *1* — Testar grátis por 7 dias

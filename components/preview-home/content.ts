@@ -91,18 +91,18 @@ export const PAIN_CHAPTERS_CONTENT = {
             headlineAccent: 'pronta em segundos',
             headlineAfter: '.',
             story:
-                'No CliniGo, a profissional abre o Meu Dia Clínico, coleta tentativas no Modo Tatame em 1 toque sem tirar os olhos da criança, clona a estrutura da sessão anterior e aciona a CliniGo IA para transformar tópicos rápidos em uma evolução técnica completa e auditável.',
+                'No CliniGo, a profissional abre o Meu Dia Clínico, coleta tentativas no Modo Tatame Offline-First (IndexedDB) em 1 toque mesmo sem Wi-Fi na sala, mede duração no cronômetro monotônico, registra episódios ABC em 15 segundos, alterna fases clínicas (LB/INT/MAN/GEN) e aciona a CliniGo IA para estruturar evoluções e sugerir o PEI sob o Escudo LGPD.',
             beforeLabel: 'Sem o CliniGo',
             beforeText:
-                'Evoluções acumuladas por semanas, folhas soltas de ABA no tatame, supervisão no escuro e risco de glosa por texto genérico.',
+                'Evoluções acumuladas por semanas, folhas soltas de ABA no tatame, queda de Wi-Fi perdendo coleta, supervisão no escuro e risco de glosa por texto genérico.',
             afterLabel: 'Com o CliniGo 2.0 + IA',
             afterText:
-                '456+ objetivos em 6 especialidades, Modo Tatame DTT/NET, Curvas de Aprendizagem automáticas e revisão técnica com CliniGo IA antes de assinar.',
+                '456+ objetivos em 7 áreas, Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases (LB/INT/MAN/GEN), ficha ABC, 7 protocolos nativos (406 marcos) e Gerador Assistido de PEI via CliniGo IA.',
             capabilities: [
-                'Meu Dia Clínico com fila do dia',
-                'Modo Tatame DTT/NET 1-toque',
-                'Clonar Última Sessão',
-                'Curva de Domínio (>=80% x 3)',
+                'Modo Tatame Offline-First (IndexedDB)',
+                'Cronômetro Monotônico e Fases LB/INT/MAN/GEN',
+                'Ficha Rápida ABC (15s) e Curva (>=80% x 3)',
+                '7 Protocolos (406 marcos) + Gerador de PEI IA',
             ],
             imageSrc: '/images/landing/sessao-terapia-clinica.jpg',
             imageAlt: 'Terapeuta em atendimento clínico acolhedor com paciente em sala iluminada',
@@ -219,7 +219,7 @@ export const PAIN_CHAPTERS_CONTENT = {
     ] as PainChapter[],
 }
 
-export type ClinigoAiTabId = 'evolucao' | 'familia' | 'laudos' | 'recurso'
+export type ClinigoAiTabId = 'evolucao' | 'pei' | 'familia' | 'laudos' | 'recurso'
 export type ReportToneId = 'convenio' | 'medico' | 'escola'
 
 export const CLINIGO_AI_CONTENT = {
@@ -269,8 +269,36 @@ export const CLINIGO_AI_CONTENT = {
             ],
         },
         {
-            id: 'familia' as ClinigoAiTabId,
+            id: 'pei' as ClinigoAiTabId,
             badge: 'Fluxo 02',
+            label: 'Gerador Assistido de PEI',
+            shortDesc: 'Converte marcos prioritários dos 7 protocolos nativos em metas estruturadas para revisão.',
+            inputTitle: 'Avaliação concluída nos 7 protocolos nativos (406 marcos)',
+            inputMeta: 'Denver ESDM · Operantes ABA · Autonomia/AVDs · Desenvolvimento 0–6',
+            inputText:
+                'Protocolo aplicado (idade: 42 meses): 12 marcos prioritários extraídos automaticamente — priorizando habilidades Em Emergência (+/-) nos níveis iniciais antes de Não Adquirido (-), equilibrados por domínio, sem enviar nome civil ou CPF.',
+            outputTitle: 'Sugestão Estruturada de PEI para Revisão do Supervisor',
+            outputMeta: 'Escudo LGPD ativo · Incorporação direta em Planos Terapêuticos',
+            outputSections: [
+                {
+                    heading: 'Meta Prioritária 01 · Mandos Funcionais (Fase: Intervenção)',
+                    body: 'Critério de domínio: >=80% de respostas independentes em 3 sessões consecutivas. Estratégia: ensino naturalista (NET) com espera estruturada de 5 segundos e dica inicial gestual leve. Medição por taxa de tentativas.',
+                },
+                {
+                    heading: 'Meta Prioritária 02 · Permanência em Tarefa (Fase: Linha de Base)',
+                    body: 'Critério de domínio: 120 segundos contínuos medidos no cronômetro monotônico em 3 sessões seguidas. Estratégia: reforçamento diferencial (DRA) com antecipação visual de transição e orientação de generalização para a família.',
+                },
+            ],
+            auditChecks: [
+                'Prioriza automaticamente marcos Em Emergência (+/-) antes de Não Adquirido (-)',
+                'Supervisor revisa, edita inline e aprova antes de gravar no PEI',
+                'Gravação idempotente sem duplicar metas e trilha auditada (LGPD)',
+                'Zero PII enviado ao modelo externo (somente idade em meses e códigos técnicos)',
+            ],
+        },
+        {
+            id: 'familia' as ClinigoAiTabId,
+            badge: 'Fluxo 03',
             label: 'Tradutor CliniGo Família',
             shortDesc: 'Transforma jargão técnico de prontuário em boletim acolhedor para os pais.',
             inputTitle: 'Registro técnico no prontuário',
@@ -298,7 +326,7 @@ export const CLINIGO_AI_CONTENT = {
         },
         {
             id: 'laudos' as ClinigoAiTabId,
-            badge: 'Fluxo 03',
+            badge: 'Fluxo 04',
             label: 'Laudos em 3 Tons',
             shortDesc: 'O mesmo histórico gera relatório para Convênio, Neuropediatra ou Escola.',
             inputTitle: 'Dados consolidados do paciente no CliniGo',
@@ -317,7 +345,7 @@ export const CLINIGO_AI_CONTENT = {
         },
         {
             id: 'recurso' as ClinigoAiTabId,
-            badge: 'Fluxo 04',
+            badge: 'Fluxo 05',
             label: 'Advogado de Glosa TISS',
             shortDesc: 'Monta carta formal ANS usando as provas reais já gravadas no CliniGo.',
             inputTitle: 'Glosa recebida + Provas automáticas do CliniGo',
@@ -388,11 +416,11 @@ export const OPERATIONAL_CONTRAST = {
     items: [
         {
             index: '01',
-            metricBadge: '456+ objetivos · 6 áreas',
-            solutionTitle: 'Planos de sessão, Modo Tatame e CliniGo IA',
+            metricBadge: '456+ objetivos · 7 protocolos',
+            solutionTitle: 'Modo Tatame Offline, Fases, ABC e Gerador de PEI IA',
             solutionDetail:
-                'Biblioteca pronta para ABA (DTT e NET), Psicologia, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia, com coleta rápida, curvas de aprendizagem e apoio da CliniGo IA com Escudo LGPD.',
-            resultHighlight: 'Acompanhamento objetivo por meta em cada especialidade',
+                'Coleta em 1 toque no Modo Tatame Offline-First (IndexedDB) com cronômetro monotônico, fases clínicas (LB/INT/MAN/GEN), ficha ABC, 7 protocolos nativos (406 marcos + CSV) e Gerador Assistido de PEI via CliniGo IA com Escudo LGPD.',
+            resultHighlight: 'Continuidade clínica sem queda de Wi-Fi da avaliação ao PEI',
         },
         {
             index: '02',
@@ -497,20 +525,20 @@ export const ECOSYSTEM_ROLES_CONTENT = {
             metricLabel: 'Objetivos clínicos em 6 áreas',
             highlights: [
                 {
-                    title: 'Mesa de Supervisão Clínica',
-                    detail: 'Detecta automaticamente alvos estagnados, prontos para promoção e divergência de calibração (>=25 p.p.).',
+                    title: 'Mesa de Supervisão Clínica e Alertas ABC',
+                    detail: 'Detecta alvos estagnados, prontos para promoção, divergência de calibração (>=25 p.p.) e episódios ABC de intensidade alta nos últimos 30 dias.',
                 },
                 {
-                    title: 'Curvas de Aprendizagem e Prompt Fading',
-                    detail: 'Regra automática de domínio (>=80% em 3 sessões) com gráfico evolutivo pronto.',
+                    title: 'Linhas de Mudança de Fase e Curvas de Domínio',
+                    detail: 'Marcadores visuais (LB, INT, MAN, GEN) nos gráficos, sugestão de promoção de fase (>=80% em 3 sessões) e distribuição ABC por antecedente e hipótese funcional.',
                 },
                 {
-                    title: 'Relatório de Renovação de Convênio em 1 Clique',
-                    detail: 'Consolida todas as especialidades e assina com a identidade visual da clínica.',
+                    title: '7 Protocolos Nativos (406 marcos) + Gerador de PEI IA',
+                    detail: 'Denver ESDM, Operantes Verbais ABA, Autonomia/AVDs, Desenvolvimento 0–6 anos, Fono, Psico, Psicopedagogia e CSV, convertendo marcos em PEI revisável.',
                 },
                 {
-                    title: 'Redator Multidisciplinar em 3 Tons (IA)',
-                    detail: 'Gera sínteses clínicas adaptadas para Convênio, Neuropediatra ou Escola com Escudo LGPD.',
+                    title: 'Redator em 3 Tons (IA) e Renovação em 1 Clique',
+                    detail: 'Gera relatórios para Convênio, Neuropediatra ou Escola com fases, duração e síntese ABC sob o Escudo LGPD.',
                 },
             ],
         },
@@ -525,16 +553,16 @@ export const ECOSYSTEM_ROLES_CONTENT = {
             metricLabel: 'Coleta DTT/NET no Modo Tatame',
             highlights: [
                 {
-                    title: 'Meu Dia Clínico + Clonar Última Sessão',
-                    detail: 'Agenda do dia em fila limpa, sem precisar procurar paciente por paciente.',
+                    title: 'Modo Tatame Offline-First (IndexedDB) + Cronômetro',
+                    detail: 'Coleta em 1 toque mesmo sem Wi-Fi na sala, com cronômetro monotônico imune a bloqueio de tela e sincronização automática.',
+                },
+                {
+                    title: 'Ficha Rápida ABC (15s) e Fases LB/INT/MAN/GEN',
+                    detail: 'Registre Antecedente, Comportamento, Consequência e Hipótese Funcional por chips táteis e herde fases ao Clonar Última Sessão.',
                 },
                 {
                     title: 'Estruturador CliniGo IA + Check de Auditoria',
                     detail: 'Transforma tópicos curtos em evolução técnica completa e valida critérios antes de assinar.',
-                },
-                {
-                    title: 'Biblioteca Visual de Psicomotricidade (55 objetivos)',
-                    detail: 'Fichas ilustradas de A a K com geração de PDF e histórico comparativo.',
                 },
                 {
                     title: 'Meu Repasse Ao Vivo + Busca Global Ctrl+K',
@@ -614,19 +642,19 @@ export const DAY_IN_LIFE_CONTENT = {
             number: '03',
             id: 'sessao',
             stage: 'Durante a sessão',
-            title: 'Modo Tatame, 456+ objetivos e CliniGo IA',
+            title: 'Modo Tatame Offline, Cronômetro, Fases e ABC',
             description:
-                'Coleta rápida em 1 toque no Modo Tatame, Clonar Última Sessão, evolução em 7 seções revisada pela CliniGo IA com Escudo LGPD e assinatura digital com registro de conselho.',
-            tag: 'Evolução + IA',
+                'Coleta em 1 toque com cofre offline em IndexedDB (funciona sem Wi-Fi), cronômetro monotônico de duração por alvo, fases clínicas (LB/INT/MAN/GEN), ficha rápida ABC (15s) e evolução assistida pela CliniGo IA com Escudo LGPD.',
+            tag: 'Tatame + IA',
         },
         {
             number: '04',
             id: 'gestao',
             stage: 'Supervisão e Família',
-            title: 'Mesa de Supervisão ABA/PEI e CliniGo Família 2.0',
+            title: '7 Protocolos (406 marcos), Gerador de PEI e Supervisão',
             description:
-                'Curvas de aprendizagem com regra automática de domínio (>=80% x 3), alertas de estagnação e calibração, além do boletim semanal traduzido pela IA para a família e a escola.',
-            tag: 'CliniGo 2.0',
+                'Avalie com Denver ESDM, Operantes Verbais ABA, Autonomia/AVDs, Desenvolvimento 0–6 anos e mais, converta marcos em metas de PEI via CliniGo IA, acompanhe linhas de fase e alertas ABC na Mesa de Supervisão e encante no CliniGo Família 2.0.',
+            tag: 'PEI + Supervisão',
         },
         {
             number: '05',
@@ -672,23 +700,23 @@ export const SPECIALTIES_XRAY_CONTENT = {
     subtitle:
         'Estruturas de sessão, coleta rápida e acompanhamento adaptados à terminologia, aos critérios de desempenho e ao conselho de cada área.',
     engineHighlights: [
-        'Modo Tatame DTT/NET 1-toque',
-        'Regra de Domínio (>=80% em 3 sessões)',
-        'Mesa de Supervisão (calibração >=25 p.p.)',
-        'Relatório de Renovação de Convênio em 1 clique',
+        'Modo Tatame Offline-First (IndexedDB) + Cronômetro Monotônico',
+        'Linhas de Mudança de Fase (LB/INT/MAN/GEN) e Registro ABC (15s)',
+        '7 Protocolos Nativos (406 marcos + CSV) e Gerador de PEI IA',
+        'Mesa de Supervisão (calibração >=25 p.p. e alertas ABC 30d)',
     ],
     specialties: [
         {
             id: 'aba',
             label: 'ABA e Neurodesenvolvimento',
             council: 'ABPMC / Supervisão ABA',
-            modelBadge: '106 Objetivos · Modo Tatame DTT/NET',
+            modelBadge: 'Modo Tatame Offline · 7 Protocolos · PEI IA',
             summary:
-                'Biblioteca completa com 106 objetivos parametrizados de pareamento, comunicação funcional, DTT e ensino naturalista acompanhados pela Mesa de Supervisão.',
+                'Biblioteca com 106 objetivos ABA, Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC, protocolos Denver ESDM, Operantes Verbais ABA, Autonomia/AVDs e Desenvolvimento 0–6 com Gerador de PEI IA.',
             benefits: [
-                'Coleta 1-toque no Modo Tatame com níveis de ajuda e Prompt Fading.',
-                'Curvas de Aprendizagem com regra automática de domínio (>=80% em 3 sessões).',
-                'Mesa de Supervisão com alertas de estagnação e calibração entre terapeutas.',
+                'Coleta 1-toque mesmo sem Wi-Fi (IndexedDB), cronômetro por alvo e ficha rápida ABC (15s).',
+                'Linhas de mudança de fase (LB/INT/MAN/GEN) nos gráficos e promoção automática (>=80% x 3).',
+                'Gerador Assistido de PEI via CliniGo IA com Escudo LGPD e alertas ABC de intensidade alta na supervisão.',
             ],
             sheet: {
                 headerTitle: 'Plano de Sessão · Intervenção Precoce (ABA)',
@@ -1003,8 +1031,8 @@ export const PLANS_CONTENT = {
             audience: 'Profissional autônomo ou início de operação',
             core: [
                 'Atendimentos ilimitados, agenda recorrente e Meu Dia Clínico',
-                'Planos de sessão (6 áreas · 456+ objetivos), Modo Tatame e evolução em 7 seções',
-                'CliniGo IA com Escudo LGPD e CliniGo Família 2.0 (boletins sem app)',
+                'Modo Tatame Offline (IndexedDB), cronômetro, fases LB/INT/MAN/GEN e ficha ABC',
+                '7 protocolos nativos (406 marcos + CSV), Gerador de PEI IA (Escudo LGPD) e CliniGo Família 2.0',
                 'Contratos com assinatura digital (Lei 14.063/2020) e Teleconsulta WebRTC',
             ],
             extra: [
@@ -1067,9 +1095,9 @@ export const FAQ_CONTENT = {
     title: 'Detalhes técnicos e comerciais sem letras miúdas.',
     items: [
         {
-            question: 'Como a CliniGo IA funciona sem violar a LGPD ou expor pacientes?',
+            question: 'Como a CliniGo IA funciona sem violar a LGPD — e o Modo Tatame funciona sem Wi-Fi?',
             answer:
-                'Antes de qualquer processamento, o Escudo LGPD no servidor do CliniGo substitui nomes civis, CPFs, telefones e e-mails por marcadores neutros. O modelo recebe apenas o contexto clínico anonimizado, devolve o rascunho para revisão humana do profissional e nenhum dado identificável fica retido fora da sua clínica.',
+                'Na CliniGo IA (incluindo Estruturador de Evolução, Gerador Assistido de PEI, Tradutor CliniGo Família, Laudos em 3 Tons e Carta ANS), o Escudo LGPD no servidor anonimiza nomes civis, CPFs, telefones e e-mails antes do processamento, mantendo a decisão final sempre com o profissional. Já o Modo Tatame salva cada toque, cronômetro, fase (LB/INT/MAN/GEN) e episódio ABC em cofre local IndexedDB sem gravar PII do paciente e sincroniza automaticamente quando o Wi-Fi retorna.',
         },
         {
             question: 'Como funciona a implantação e a taxa única inicial?',

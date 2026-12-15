@@ -3,14 +3,15 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
     title: 'Teste Grátis 7 Dias — Sistema para Clínicas de Terapias',
     description:
-        'Teste o CliniGo gratuitamente por 7 dias sem cartão de crédito. Agenda recorrente com co-terapia, prontuário ABA, Psicologia, Fonoaudiologia, TO, Psicomotricidade, Fisioterapia, TISS e repasse.',
+        'Teste o CliniGo gratuitamente por 7 dias sem cartão: Modo Tatame Offline, cronômetro, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos (406 marcos), Gerador de PEI IA, agenda recorrente, TISS e repasse.',
     alternates: {
         canonical: 'https://clinigo.app/trial',
     },
     keywords: [
         'teste grátis sistema clínica de terapias',
         'testar software clínica multidisciplinar',
-        'teste grátis sistema ABA',
+        'teste grátis sistema ABA modo tatame offline',
+        'teste grátis gerador de pei ia lgpd',
         'teste grátis prontuário psicologia e fonoaudiologia',
         'agenda recorrente terapias teste grátis',
         'clinigo trial',
@@ -53,10 +54,10 @@ const trialJsonLd = {
                 },
                 {
                     '@type': 'Question',
-                    name: 'Quais especialidades podem ser avaliadas durante o período gratuito?',
+                    name: 'Quais especialidades e recursos clínicos podem ser avaliados durante o período gratuito?',
                     acceptedAnswer: {
                         '@type': 'Answer',
-                        text: 'A clínica pode testar os fluxos de Psicologia, ABA e Neurodesenvolvimento, Fonoaudiologia, Terapia Ocupacional, Psicomotricidade e Fisioterapia, incluindo agenda recorrente, co-terapia e prontuário por especialidade.',
+                        text: 'A clínica pode testar Psicologia, ABA e Neurodesenvolvimento, Modelo Denver (ESDM), Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia — incluindo Modo Tatame Offline-First (IndexedDB), cronômetro monotônico, fases LB/INT/MAN/GEN, ficha ABC, 7 protocolos nativos (406 marcos), Gerador Assistido de PEI via CliniGo IA e agenda recorrente com co-terapia.',
                     },
                 },
                 {

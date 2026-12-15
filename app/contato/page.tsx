@@ -91,7 +91,7 @@ const ONBOARDING_PILLARS = [
         code: '01',
         title: 'Diagnóstico da rotina clínica',
         description:
-            'Entendemos o porte da clínica, especialidades atendidas (Psicologia, ABA, Fonoaudiologia, TO, Psicomotricidade e Fisioterapia), volume de sessões recorrentes e operadoras TISS.',
+            'Entendemos o porte da clínica, especialidades atendidas (Psicologia, ABA e Modelo Denver ESDM, Fonoaudiologia, TO, Psicopedagogia, Psicomotricidade e Fisioterapia), protocolos de avaliação, volume de sessões recorrentes e operadoras TISS.',
     },
     {
         code: '02',

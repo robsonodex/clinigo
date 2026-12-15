@@ -39,7 +39,7 @@ export function SupervisionRadarPanel() {
     const canSeeClinicalSupervision = !roleLoading && CLINICAL_SUPERVISION_ROLES.has(effectiveRole)
 
     const [days, setDays] = useState<30 | 60 | 90>(60)
-    const [activeTab, setActiveTab] = useState<'stagnation' | 'promotions' | 'calibration'>('stagnation')
+    const [activeTab, setActiveTab] = useState<'stagnation' | 'promotions' | 'calibration' | 'abc'>('stagnation')
 
     const { data, isLoading, isFetching, refetch } = useQuery<SupervisionRadarReport | null>({
         queryKey: ['terapia-supervision-radar', days],
@@ -127,7 +127,7 @@ export function SupervisionRadarPanel() {
                 </div>
 
                 {/* KPIs de Supervisão */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
                     <div className="rounded-lg border border-border bg-[#FAFAF8] p-3">
                         <p className="text-[11px] text-muted-foreground">Independência Média ({comp.recentDays}d)</p>
                         <div className="mt-1 flex items-baseline gap-2">
@@ -191,7 +191,7 @@ export function SupervisionRadarPanel() {
                         <p className="mt-1 text-xl font-bold tabular-nums text-[#114D3E]">
                             {data.promotionsReady.length}
                         </p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">Critério &ge;80% &times; 3 sessões</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">Critério ≥80% × 3 sessões</p>
                     </button>
 
                     <button
@@ -210,7 +210,26 @@ export function SupervisionRadarPanel() {
                         <p className="mt-1 text-xl font-bold tabular-nums text-blue-900">
                             {data.calibrationGaps.length}
                         </p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">Divergência &ge;25 p.p. entre aplicadores</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">Divergência ≥25 p.p. entre aplicadores</p>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('abc')}
+                        className={`rounded-lg border p-3 text-left transition-colors ${
+                            activeTab === 'abc'
+                                ? 'border-rose-400 bg-rose-50/70'
+                                : 'border-border bg-[#FAFAF8] hover:border-rose-300'
+                        }`}
+                    >
+                        <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5 text-rose-700" />
+                            ABC Intensidade Alta
+                        </p>
+                        <p className="mt-1 text-xl font-bold tabular-nums text-rose-900">
+                            {data.highIntensityAbcAlerts?.length || 0}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">Pacientes com alerta (30 dias)</p>
                     </button>
                 </div>
             </CardHeader>
@@ -281,7 +300,7 @@ export function SupervisionRadarPanel() {
                     <div className="space-y-2">
                         {data.promotionsReady.length === 0 ? (
                             <p className="text-xs text-muted-foreground py-4 text-center">
-                                Nenhuma meta atingiu o critério de domínio (&ge;80% em 3 sessões consecutivas) neste período.
+                                Nenhuma meta atingiu o critério de domínio (≥80% em 3 sessões consecutivas) neste período.
                             </p>
                         ) : (
                             data.promotionsReady.map((item, idx) => (
@@ -320,7 +339,7 @@ export function SupervisionRadarPanel() {
                     <div className="space-y-2">
                         {data.calibrationGaps.length === 0 ? (
                             <p className="text-xs text-muted-foreground py-4 text-center">
-                                Nenhuma divergência relevante (&ge;25 p.p.) detectada entre aplicadores no mesmo objetivo.
+                                Nenhuma divergência relevante (≥25 p.p.) detectada entre aplicadores no mesmo objetivo.
                             </p>
                         ) : (
                             data.calibrationGaps.map((gap, idx) => (
@@ -346,6 +365,46 @@ export function SupervisionRadarPanel() {
                                     <Button asChild variant="outline" size="sm" className="h-8 text-xs shrink-0 gap-1">
                                         <Link href={`/dashboard/pacientes/${gap.patientId}/planos-sessao/${gap.especialidade}`}>
                                             Abrir PEI
+                                            <ExternalLink className="w-3 h-3" />
+                                        </Link>
+                                    </Button>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                )}
+
+                {activeTab === 'abc' && (
+                    <div className="space-y-2">
+                        {!data.highIntensityAbcAlerts || data.highIntensityAbcAlerts.length === 0 ? (
+                            <p className="text-xs text-muted-foreground py-4 text-center">
+                                Nenhum episódio comportamental ABC de intensidade alta registrado nos últimos 30 dias.
+                            </p>
+                        ) : (
+                            data.highIntensityAbcAlerts.map((item, idx) => (
+                                <div
+                                    key={`${item.patientId}-${item.especialidade}-${idx}`}
+                                    className="rounded-lg border border-rose-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                                >
+                                    <div className="space-y-1 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <strong className="text-foreground">{item.patientName}</strong>
+                                            <Badge variant="outline" className="bg-rose-50 text-rose-800 border-rose-200 text-[10px]">
+                                                {item.highIntensityCount} episódio(s) de intensidade alta (30d)
+                                            </Badge>
+                                            <Badge variant="outline" className="text-[10px]">
+                                                Hipótese: {item.topHypothesisLabel}
+                                            </Badge>
+                                        </div>
+                                        <p className="text-slate-700 truncate">
+                                            Antecedente frequente: <strong>{item.topAntecedent}</strong> · Comportamento:{' '}
+                                            <strong>{item.topBehavior}</strong> ·{' '}
+                                            {SPECIALTY_LABELS[item.especialidade] || item.especialidade}
+                                        </p>
+                                    </div>
+                                    <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-[32px] text-xs shrink-0 gap-1">
+                                        <Link href={`/dashboard/pacientes/${item.patientId}/planos-sessao/${item.especialidade}`}>
+                                            Revisar ABC e PEI
                                             <ExternalLink className="w-3 h-3" />
                                         </Link>
                                     </Button>

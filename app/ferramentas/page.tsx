@@ -7,7 +7,7 @@ import { WHATSAPP_URL } from '@/components/preview-home/content'
 export const metadata: Metadata = {
     title: 'Ferramentas Gratuitas para Clínicas de Terapias',
     description:
-        'Calculadoras gratuitas de glosas TISS, faltas e repasse de terapeutas, além de modelos prontos de evolução SOAP, folha ABA/ESDM, relatório TISS e termo LGPD.',
+        'Calculadoras gratuitas de glosas TISS, faltas e repasse de terapeutas, além de modelos prontos de evolução SOAP, folha ABA/ESDM com fases (LB/INT/MAN/GEN), cronômetro e ficha ABC, relatório TISS e termo LGPD.',
     alternates: {
         canonical: 'https://clinigo.app/ferramentas',
     },
@@ -51,9 +51,9 @@ const TOOLS = [
     {
         href: '/ferramentas/modelos-prontuario-terapia',
         tag: 'PRONTUÁRIO E CONFORMIDADE',
-        title: 'Biblioteca de Modelos Clínicos (SOAP, ABA, TISS e LGPD)',
+        title: 'Biblioteca de Modelos Clínicos (SOAP, ABA/ABC/Fases, TISS e LGPD)',
         description:
-            'Copie em 1 clique modelos prontos de Evolução SOAP (CRP), Folha de Registro ABA/ESDM, Relatório de Renovação TISS e Termo de Consentimento LGPD.',
+            'Copie em 1 clique modelos prontos de Evolução SOAP (CRP), Folha ABA/ESDM com Fases (LB/INT/MAN/GEN), Cronômetro e Ficha ABC, Relatório de Renovação TISS e Termo LGPD.',
         cta: 'Acessar modelos',
         icon: FileText,
     },
@@ -109,7 +109,7 @@ export default function FerramentasHubPage() {
                             de terapias.
                         </h1>
                         <p className="text-base sm:text-lg text-[#4B5B56] max-w-3xl leading-relaxed">
-                            Use nossas calculadoras e modelos padronizados diretamente no navegador para diagnosticar perdas por glosas, estruturar repasses de terapeutas e padronizar prontuários com LGPD.
+                            Use nossas calculadoras e modelos padronizados diretamente no navegador para diagnosticar perdas por glosas, estruturar repasses de terapeutas e padronizar prontuários com registro ABC, fases clínicas (LB/INT/MAN/GEN) e fluxo Avaliação → PEI → Plano de Sessão sob a LGPD.
                         </p>
                     </div>
                 </section>

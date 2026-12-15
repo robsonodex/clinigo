@@ -175,6 +175,11 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                 masteredCount: analytics.masteredCount,
                 inProgressCount: analytics.inProgressCount,
                 attentionCount: analytics.attentionCount,
+                phaseChangesCount: analytics.phaseChangesTimeline.length,
+                abcTotalEpisodes: analytics.abcSummary.totalEpisodes,
+                abcHighIntensityCount: analytics.abcSummary.highIntensityCount,
+                abcTopAntecedent: analytics.abcSummary.byAntecedent[0]?.label || null,
+                abcTopHypothesis: analytics.abcSummary.byHypothesis[0]?.label || null,
                 topGoals: analytics.objectives.slice(0, 8).map((o) => ({
                     code: o.code,
                     title: o.title,
@@ -183,6 +188,11 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                     deltaPct: o.deltaPct,
                     status: o.status,
                     latestHelpLabel: o.latestHelpLabel,
+                    currentPhase: o.currentPhase,
+                    currentPhaseShort: o.currentPhaseMeta.shortCode,
+                    currentPhaseLabel: o.currentPhaseMeta.label,
+                    phaseChanges: o.phaseChanges.map((pc) => `${pc.dateLabel}: ${pc.toShortCode}`),
+                    bestDurationSec: o.bestDurationSec,
                 })),
             }
         })

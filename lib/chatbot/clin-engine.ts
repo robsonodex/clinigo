@@ -131,7 +131,7 @@ const INTENCOES: { type: IntentType; keywords: string[] }[] = [
     keywords: [
       'inteligência artificial', 'inteligencia artificial', 'clinigo ia',
       'laudo automático', 'laudo automatico', 'estruturar evolução', 'estruturar evolucao',
-      'carta ans', 'tem ia', 'usa ia',
+      'carta ans', 'tem ia', 'usa ia', 'gerador de pei', 'gerar pei', 'pei com ia', 'sugestão de pei', 'sugestao de pei',
     ],
   },
   {
@@ -148,6 +148,9 @@ const INTENCOES: { type: IntentType; keywords: string[] }[] = [
       'aba', 'autismo', 'tea', 'neurodesenvolvimento', 'folha de tentativas', 'modo tatame', 'tatame',
       'dtt', 'curva de aprendizagem', 'curvas aba', 'mesa de supervisão', 'mesa de supervisao',
       'nível de ajuda', 'nivel de ajuda', 'pareamento', 'intervenção precoce', 'intervencao precoce',
+      'offline', 'sem wi-fi', 'sem wifi', 'sem internet', 'indexeddb', 'registro abc', 'episódio abc', 'episodio abc',
+      'cronômetro', 'cronometro', 'mudança de fase', 'mudanca de fase', 'linha de base',
+      'denver', 'esdm', 'operantes verbais', 'protocolos aba', 'autonomia avds', 'desenvolvimento 0 a 6',
     ],
   },
   {

@@ -74,6 +74,11 @@ interface RenewalReportPayload {
         avgIndependencePct: number
         masteredCount: number
         inProgressCount: number
+        phaseChangesCount?: number
+        abcTotalEpisodes?: number
+        abcHighIntensityCount?: number
+        abcTopAntecedent?: string | null
+        abcTopHypothesis?: string | null
         topGoals: Array<{
             code: string
             title: string
@@ -82,6 +87,10 @@ interface RenewalReportPayload {
             deltaPct: number
             status: string
             latestHelpLabel: string
+            currentPhaseShort?: string
+            currentPhaseLabel?: string
+            phaseChanges?: string[]
+            bestDurationSec?: number | null
         }>
     }>
     generated_by: string
@@ -302,7 +311,8 @@ export function InsuranceRenewalReportButton({
                             doc.addPage()
                             y = 20
                         }
-                        const lineLabel = `${goal.code} — ${goal.title}`.slice(0, 58)
+                        const phaseTag = goal.currentPhaseShort ? `[${goal.currentPhaseShort}] ` : ''
+                        const lineLabel = `${phaseTag}${goal.code} — ${goal.title}`.slice(0, 58)
                         const statusTxt =
                             goal.status === 'dominada'
                                 ? 'Dominada'
@@ -314,6 +324,23 @@ export function InsuranceRenewalReportButton({
                         doc.text(goal.latestHelpLabel.slice(0, 14), 156, y)
                         doc.text(statusTxt, 180, y)
                         y += 6
+                    }
+                    if ((spec.phaseChangesCount || 0) > 0 || (spec.abcTotalEpisodes || 0) > 0) {
+                        doc.setFontSize(7.5)
+                        doc.setTextColor(75, 91, 86)
+                        const metaParts: string[] = []
+                        if (spec.phaseChangesCount && spec.phaseChangesCount > 0) {
+                            metaParts.push(`${spec.phaseChangesCount} mudança(s) de fase (LB/INT/MAN/GEN)`)
+                        }
+                        if (spec.abcTotalEpisodes && spec.abcTotalEpisodes > 0) {
+                            metaParts.push(
+                                `ABC: ${spec.abcTotalEpisodes} episódio(s)${spec.abcHighIntensityCount ? ` (${spec.abcHighIntensityCount} alta)` : ''}${spec.abcTopHypothesis ? ` · Hipótese: ${spec.abcTopHypothesis}` : ''}`
+                            )
+                        }
+                        doc.text(metaParts.join(' · '), 16, y)
+                        doc.setFontSize(8)
+                        doc.setTextColor(15, 31, 27)
+                        y += 5
                     }
                     y += 3
                 }

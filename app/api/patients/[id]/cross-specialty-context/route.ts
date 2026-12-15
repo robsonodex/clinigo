@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import { extractAbcEpisodesFromSession, getAbcHypothesisLabel } from '@/lib/session-plans/learning-curve'
 
 export const dynamic = 'force-dynamic'
 
@@ -93,6 +94,9 @@ export async function GET(
             professionalName: string
             summary: string
             interferingCount: number
+            abcCount?: number
+            abcHighIntensityCount?: number
+            abcHighlight?: string | null
         }> = []
 
         for (const p of Array.isArray(plans) ? plans : []) {
@@ -105,6 +109,12 @@ export async function GET(
             const nextGoal = p.decisao_proxima_sessao?.proxima_meta || ''
             const limitador = p.analise_clinica?.limitador_principal || ''
             const interfering = Number(p.grafico_indicadores?.interferingTotal || 0)
+            const abcEpisodes = extractAbcEpisodesFromSession(p)
+            const abcHighCount = abcEpisodes.filter((e) => e.intensity === 'alta').length
+            const leadAbc = abcEpisodes.find((e) => e.intensity === 'alta') || abcEpisodes[0] || null
+            const abcHighlight = leadAbc
+                ? `ABC (${leadAbc.intensity}): ${leadAbc.antecedent} -> ${leadAbc.behavior}${leadAbc.hypothesis ? ` [${getAbcHypothesisLabel(leadAbc.hypothesis)}]` : ''}`
+                : null
 
             const summary =
                 [condStates, condObs, limitador, nextGoal]
@@ -121,6 +131,9 @@ export async function GET(
                 professionalName: u?.full_name || 'Profissional',
                 summary,
                 interferingCount: interfering,
+                abcCount: abcEpisodes.length,
+                abcHighIntensityCount: abcHighCount,
+                abcHighlight,
             })
         }
 

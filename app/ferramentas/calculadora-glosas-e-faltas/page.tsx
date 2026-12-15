@@ -37,7 +37,7 @@ const FAQS = [
     {
         question: 'Como o CliniGo ajuda a reduzir glosas TISS e faltas na prática?',
         answer:
-            'O CliniGo bloqueia erros antes do envio com o Escudo Anti-Glosa e o Score de Saúde do Lote XML ANS 4.01/4.02, vincula comprovação de presença por biometria facial multi-superfície a cada guia e envia lembretes automáticos via WhatsApp com confirmação direta na agenda.',
+            'O CliniGo bloqueia erros antes do envio com o Escudo Anti-Glosa e o Score de Saúde do Lote XML ANS 4.01/4.02, vincula comprovação de presença por biometria facial multi-superfície a cada guia, conecta coleta offline no Modo Tatame (fases LB/INT/MAN/GEN, duração e síntese ABC) ao Relatório de Renovação e ao Dossiê Probatório em 1 clique, e envia lembretes automáticos via WhatsApp com confirmação direta na agenda.',
     },
     {
         question: 'Os dados digitados nesta calculadora são enviados para algum servidor?',

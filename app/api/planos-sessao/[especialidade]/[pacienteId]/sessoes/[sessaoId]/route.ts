@@ -122,6 +122,56 @@ export const PUT = withAxiom(async (request: AxiomRequest, { params }: RoutePara
 
         const body = await request.json()
 
+        const supabaseAny = supabase as any
+
+        // 1. Inspeciona sessão atual para impedir sobrescrita de sessão já assinada e validar idempotência
+        const { data: currentSession, error: currentErr } = await supabaseAny
+            .from('planos_sessao')
+            .select('*')
+            .eq('id', sessaoId)
+            .eq('clinica_id', clinicId)
+            .eq('paciente_id', pacienteId)
+            .single()
+
+        if (currentErr || !currentSession) {
+            return NextResponse.json({ error: 'Sessão não encontrada' }, { status: 404 })
+        }
+
+        if (currentSession.status === 'assinado') {
+            return NextResponse.json(
+                {
+                    error: 'Sessão já assinada e finalizada; alterações estão bloqueadas para preservar a integridade clínica.',
+                    code: 'SESSION_ALREADY_SIGNED',
+                },
+                { status: 409 }
+            )
+        }
+
+        const incomingRevision = Number(
+            body.client_revision_id ?? body.grafico_indicadores?.clientRevisionId ?? 0
+        )
+        const storedRevision = Number(
+            (currentSession as any).client_revision_id ??
+                currentSession.grafico_indicadores?.clientRevisionId ??
+                0
+        )
+
+        if (
+            Number.isFinite(incomingRevision) &&
+            incomingRevision > 0 &&
+            Number.isFinite(storedRevision) &&
+            storedRevision > 0 &&
+            incomingRevision <= storedRevision &&
+            body.status !== 'assinado'
+        ) {
+            return NextResponse.json({
+                success: true,
+                sessao: currentSession,
+                idempotentSkip: true,
+                client_revision_id: storedRevision,
+            })
+        }
+
         const updatePayload: Record<string, any> = {
             updated_at: new Date().toISOString(),
         }
@@ -139,18 +189,64 @@ export const PUT = withAxiom(async (request: AxiomRequest, { params }: RoutePara
         if (body.analise_clinica !== undefined) updatePayload.analise_clinica = body.analise_clinica
         if (body.decisao_proxima_sessao !== undefined) updatePayload.decisao_proxima_sessao = body.decisao_proxima_sessao
         if (body.orientacao_familia !== undefined) updatePayload.orientacao_familia = body.orientacao_familia
-        if (body.grafico_indicadores !== undefined) updatePayload.grafico_indicadores = body.grafico_indicadores
+
+        const mergedIndicators =
+            body.grafico_indicadores !== undefined
+                ? {
+                      ...body.grafico_indicadores,
+                      ...(Array.isArray(body.abc_episodes) ? { abcEpisodes: body.abc_episodes } : {}),
+                      ...(incomingRevision > 0 ? { clientRevisionId: incomingRevision } : {}),
+                  }
+                : incomingRevision > 0 || Array.isArray(body.abc_episodes)
+                  ? {
+                        ...(currentSession.grafico_indicadores || {}),
+                        ...(Array.isArray(body.abc_episodes) ? { abcEpisodes: body.abc_episodes } : {}),
+                        ...(incomingRevision > 0 ? { clientRevisionId: incomingRevision } : {}),
+                    }
+                  : undefined
+
+        if (mergedIndicators !== undefined) {
+            updatePayload.grafico_indicadores = mergedIndicators
+        }
         if (body.status !== undefined) updatePayload.status = body.status
         if (body.assinatura !== undefined) updatePayload.assinatura = body.assinatura
 
-        const { data: updated, error } = await supabase
+        const extendedPayload: Record<string, any> = { ...updatePayload }
+        if (incomingRevision > 0) {
+            extendedPayload.client_revision_id = incomingRevision
+        }
+        if (Array.isArray(body.abc_episodes)) {
+            extendedPayload.abc_episodes = body.abc_episodes
+        }
+
+        let { data: updated, error } = await supabaseAny
             .from('planos_sessao')
-            .update(updatePayload)
+            .update(extendedPayload)
             .eq('id', sessaoId)
             .eq('clinica_id', clinicId)
             .eq('paciente_id', pacienteId)
             .select()
             .single()
+
+        // Fallback retrocompatível caso colunas aditivas ainda não estejam no cache do PostgREST (42703 / PGRST204)
+        if (
+            error &&
+            (error.code === '42703' ||
+                error.code === 'PGRST204' ||
+                String(error.message || '').includes('client_revision_id') ||
+                String(error.message || '').includes('abc_episodes'))
+        ) {
+            const retry = await supabaseAny
+                .from('planos_sessao')
+                .update(updatePayload)
+                .eq('id', sessaoId)
+                .eq('clinica_id', clinicId)
+                .eq('paciente_id', pacienteId)
+                .select()
+                .single()
+            updated = retry.data
+            error = retry.error
+        }
 
         if (error) {
             console.error('[SESSAO-PUT] Erro:', error)
@@ -160,6 +256,7 @@ export const PUT = withAxiom(async (request: AxiomRequest, { params }: RoutePara
         return NextResponse.json({
             success: true,
             sessao: updated,
+            client_revision_id: incomingRevision || storedRevision || 0,
         })
     } catch (err) {
         request.log.error('planos-sessao/[especialidade]/[pacienteId]/sessoes/[sessaoId]', { error: err instanceof Error ? err.message : String(err) })

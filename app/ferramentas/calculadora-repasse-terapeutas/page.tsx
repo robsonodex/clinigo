@@ -37,7 +37,7 @@ const FAQS = [
     {
         question: 'Como o CliniGo automatiza o fechamento de repasses no dia a dia?',
         answer:
-            'No CliniGo você configura regras individuais por profissional, especialidade, convênio e até exceções por paciente específico (overrides). Cada sessão realizada alimenta automaticamente o fechamento mensal, o DRE Gerencial e o extrato privado do terapeuta.',
+            'No CliniGo você configura regras individuais por profissional, especialidade, convênio e até exceções por paciente específico (overrides). Cada sessão realizada — incluindo atendimentos coletados no Modo Tatame Offline (IndexedDB) com fases LB/INT/MAN/GEN, ficha ABC e assinatura eletrônica — alimenta automaticamente o fechamento mensal, a DRE Contábil e o extrato privado Meu Repasse Ao Vivo do terapeuta.',
     },
     {
         question: 'A simulação salva ou compartilha meus números financeiros?',
@@ -137,7 +137,7 @@ export default function SimuladorRepassePage() {
                                 </p>
                             </div>
                             <Link
-                                href="/blog/repasse-por-profissional-clinica-terapias"
+                                href="/blog/repasse-profissional-regras-individuais"
                                 className="min-h-[44px] px-4 rounded-md border border-[#155E4B] text-[#155E4B] hover:bg-[#155E4B] hover:text-white text-sm font-medium inline-flex items-center gap-2 transition-colors shrink-0"
                             >
                                 Ler artigo

@@ -3,8 +3,8 @@ import { SOLUTIONS_DATA } from '@/lib/seo/solutions-data'
 import { BLOG_ARTICLES } from '@/lib/seo/blog-articles'
 import { COMPARISONS_DATA } from '@/lib/seo/comparisons-data'
 
-const LAST_CONTENT_UPDATE = new Date('2026-12-15T12:00:00Z')
-const LAST_EVERGREEN_UPDATE = new Date('2026-11-20T12:00:00Z')
+const LAST_CONTENT_UPDATE = new Date('2026-12-15T15:30:00Z')
+const LAST_EVERGREEN_UPDATE = new Date('2026-12-15T15:30:00Z')
 
 const FREE_TOOL_SLUGS = [
     'calculadora-glosas-e-faltas',

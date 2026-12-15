@@ -1,4 +1,13 @@
 import type { ClinicalAssessmentProtocol } from './types'
+import { ABA_COMUNICACAO_OPERANTES_PROTOCOL } from './protocols/aba-comunicacao-operantes'
+import { AUTONOMIA_AVDS_PRONTIDAO_PROTOCOL } from './protocols/autonomia-avds-prontidao'
+import { DESENVOLVIMENTO_INFANTIL_0_6_PROTOCOL } from './protocols/desenvolvimento-infantil-0-6'
+
+export {
+    ABA_COMUNICACAO_OPERANTES_PROTOCOL,
+    AUTONOMIA_AVDS_PRONTIDAO_PROTOCOL,
+    DESENVOLVIMENTO_INFANTIL_0_6_PROTOCOL,
+}
 
 /**
  * Catalogo Nativo Autoral de Protocolos de Avaliacao e Reavaliacao Clinica do CliniGo.
@@ -268,6 +277,9 @@ export const PSICOPEDAGOGIA_PROTOCOL: ClinicalAssessmentProtocol = {
 
 export const NATIVE_ASSESSMENT_PROTOCOLS: readonly ClinicalAssessmentProtocol[] = [
     DENVER_ESDM_PROTOCOL,
+    ABA_COMUNICACAO_OPERANTES_PROTOCOL,
+    AUTONOMIA_AVDS_PRONTIDAO_PROTOCOL,
+    DESENVOLVIMENTO_INFANTIL_0_6_PROTOCOL,
     FONOAUDIOLOGIA_PROTOCOL,
     PSICOLOGIA_PROTOCOL,
     PSICOPEDAGOGIA_PROTOCOL,

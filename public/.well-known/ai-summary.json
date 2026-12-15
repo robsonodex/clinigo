@@ -20,9 +20,10 @@
   "core_capabilities": [
     "Agenda recorrente minuto a minuto (40, 45, 50 ou 120 min) com co-terapia nativa e reserva de salas sensoriais",
     "Workspaces clínicos para 7 especialidades (Psicologia, ABA/ESDM, Fonoaudiologia, Terapia Ocupacional, Psicopedagogia, Psicomotricidade e Fisioterapia)",
-    "Modo Tatame DTT/NET 1-toque, avaliação Modelo Denver ESDM (4 níveis) e curvas automáticas de domínio (>=80% x 3)",
+    "Modo Tatame Offline-First em IndexedDB (zero PII local) com cronômetro monotônico de duração, linhas de mudança de fase (LB/INT/MAN/GEN), ficha rápida ABC (15s) e curvas automáticas (>=80% x 3)",
+    "Catálogo Nativo de 7 Protocolos Clínicos (406 marcos autorais + importação CSV): Denver ESDM (80), Operantes Verbais ABA (90), Autonomia/AVDs e Prontidão Escolar (96), Desenvolvimento Infantil 0–6 anos (90), Fonoaudiologia, Psicologia e Psicopedagogia",
+    "CliniGo IA com Escudo LGPD: Estruturador de Evolução Anti-Glosa, Gerador Assistido de PEI para revisão do supervisor, Tradutor Empático, Redator de Laudos em 3 Tons e Carta Técnica ANS",
     "CliniGo Família 2.0: boletim semanal sem app via link temporário LGPD com retorno da família e da escola",
-    "CliniGo IA com Escudo LGPD: Estruturador de Evolução Anti-Glosa, Tradutor Empático, Redator de Laudos em 3 Tons e Carta Técnica ANS",
     "Sigilo clínico RBAC + RLS no servidor em conformidade com LGPD, CRP, CRFa e CREFITO",
     "Pré-cadastro online e assinatura eletrônica de termos com validade jurídica (Lei 14.063/2020, IP, timestamp e hash SHA-256)",
     "Check-in por biometria facial multi-superfície (sala, webcam, totem ou celular) vinculado às guias TISS",

@@ -65,21 +65,32 @@ export default async function SessionPlanFormPage({ params }: PageProps) {
         birth_date: patientRaw.date_of_birth
     }
 
-    // 3. Busca sessão
-    const { data: sessao, error: sError } = await serviceClient
-        .from('planos_sessao')
-        .select(`
-            *,
-            users:profissional_id (
-                id,
-                full_name,
-                email
-            )
-        `)
-        .eq('id', sessaoId)
-        .eq('clinica_id', guard.clinicId)
-        .eq('paciente_id', patientId)
-        .single()
+    // 3. Busca sessão atual e histórico recente (para sugestões não-bloqueantes de promoção de fase)
+    const [{ data: sessao, error: sError }, { data: recentSessions }] = await Promise.all([
+        serviceClient
+            .from('planos_sessao')
+            .select(`
+                *,
+                users:profissional_id (
+                    id,
+                    full_name,
+                    email
+                )
+            `)
+            .eq('id', sessaoId)
+            .eq('clinica_id', guard.clinicId)
+            .eq('paciente_id', patientId)
+            .single(),
+        serviceClient
+            .from('planos_sessao')
+            .select('id, data_sessao, registro_desempenho, grafico_indicadores, created_at')
+            .eq('clinica_id', guard.clinicId)
+            .eq('paciente_id', patientId)
+            .eq('especialidade', especialidade)
+            .neq('id', sessaoId)
+            .order('data_sessao', { ascending: false })
+            .limit(12),
+    ])
 
     if (sError || !sessao) {
         notFound()
@@ -91,7 +102,10 @@ export default async function SessionPlanFormPage({ params }: PageProps) {
             especialidade={especialidade}
             template={template}
             clinicName={clinicRaw?.name || 'CliniGo'}
+            clinicId={guard.clinicId}
+            userId={guard.userId}
             initialSessao={sessao}
+            previousSessions={recentSessions || []}
         />
     )
 }

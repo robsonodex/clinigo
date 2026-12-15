@@ -52,17 +52,18 @@
 
 ### Pilar 1 — Núcleo Clínico Multidisciplinar, PEI, ABA & Psicomotricidade
 
-#### 1.0 CliniGo IA com Escudo LGPD Nativo (Estruturador de Evolução, Boletim Família, Laudos em 3 Tons e Advogado Anti-Glosa TISS)
+#### 1.0 CliniGo IA com Escudo LGPD Nativo (Estruturador de Evolução, Gerador Assistido de PEI, Boletim Família, Laudos em 3 Tons e Advogado Anti-Glosa TISS)
 - **Status:** Em Produção (Arquitetura Híbrida Custo Zero com Escudo LGPD + Fallback Determinístico Local)
-- **Perfis:** Profissionais de Saúde (`DOCTOR`) e Administração (`CLINIC_ADMIN`) para fluxos clínicos; Administração e Financeiro (`FINANCIAL`) exclusivamente para o Advogado Anti-Glosa TISS
+- **Perfis:** Profissionais de Saúde (`DOCTOR`) e Administração (`CLINIC_ADMIN`) para fluxos clínicos (bloqueio HTTP `403` para `RECEPTIONIST`, `FINANCIAL` e `READONLY` no Gerador de PEI); Administração e Financeiro (`FINANCIAL`) exclusivamente para o Advogado Anti-Glosa TISS
 - **O que faz:**
   - **Escudo LGPD Automático:** anonimiza obrigatoriamente nome completo, primeiro nome, CPF, telefone, e-mail, endereço e carteirinha no servidor antes de qualquer processamento de IA e reidrata apenas tokens seguros localmente, com cache SHA-256, cota diária por clínica, cascata multi-provedor gratuita (`Groq` → `OpenRouter` → `Cloudflare Workers AI`) e fallback determinístico local (zero erros 500).
   - **Estruturador Instantâneo de Evolução + Check Anti-Glosa:** transforma tópicos rápidos da sessão em evolução estruturada (`Terapia / ABA`, `Padrão SOAP`, `Psicologia CRP` ou `Eixos CIF`) com verificação automática dos 4 critérios anti-glosa, integrado diretamente ao Prontuário Eletrônico e aos Planos de Sessão.
+  - **Gerador Assistido de PEI (`POST /api/patients/[id]/assessments/[assessmentId]/generate-pei` e `commit-pei`):** a partir de qualquer avaliação concluída nos **7 protocolos nativos (406 marcos + CSV)**, calcula a idade em meses via `patients.date_of_birth`, prioriza até 12 marcos (`+/-` Em Emergência primeiro, depois `-` Não Adquirido equilibrados por domínio), envia zero PII, valida com Zod (com fallback determinístico local zero-500), abre modal editorial (`PeiAiReviewModal`) para revisão/edição inline pelo supervisor, grava de forma idempotente em `therapeutic_plan_goals` (criando ou aproveitando `therapeutic_plans` ativo) e registra auditoria em `audit_logs` (`severity: 'info'`).
   - **Tradutor Empático CliniGo Família:** gera em 1 clique o boletim acolhedor para pais (ou síntese técnica para escola/médico) e sugestão de atividade prática para casa a partir das sessões recentes dos últimos 21 dias.
   - **Redator Multidisciplinar de Laudos em 3 Tons:** compila frequência real, biometria facial, curvas PEI/ABA e evoluções assinadas em pareceres adaptados para **Convênio / Auditoria**, **Neuropediatra / Médico** ou **Escola / Família**.
   - **Advogado Anti-Glosa TISS (Carta Técnica ANS):** redige em 1 clique a contestação formal de glosa dentro do modal do Dossiê Probatório citando exclusivamente as provas reais presentes na conta, pronta para edição, cópia ou incorporação no PDF.
-- **Valor competitivo:** Entrega IA prática e visível exatamente nos maiores gargalos diários de clínicas terapêuticas (evolução, comunicação familiar, laudos e recuperação de glosas) com blindagem LGPD real e validação humana obrigatória.
-- **Acesso:** `/dashboard/prontuarios/[id]`, Planos de Sessão, `CliniGo Família`, `Relatório de Renovação` na Ficha do Paciente e `Dossiê PDF` em `/dashboard/tiss/glosas`
+- **Valor competitivo:** Entrega IA prática e visível exatamente nos maiores gargalos diários de clínicas terapêuticas (avaliação → PEI, evolução, comunicação familiar, laudos e recuperação de glosas) com blindagem LGPD real e validação humana obrigatória.
+- **Acesso:** `/dashboard/pacientes/[id]` (aba `Avaliações e Protocolos` → **Gerar Sugestão de PEI**), `/dashboard/prontuarios/[id]`, Planos de Sessão, `CliniGo Família`, `Relatório de Renovação` e `Dossiê PDF` em `/dashboard/tiss/glosas`
 
 #### 1.1 Prontuário Eletrônico Estruturado e Multi-Modelo
 - **Status:** Em Produção (Configurável por Clínica)
@@ -85,40 +86,47 @@
 - **Valor competitivo:** Entrega biblioteca clínica pronta para operação imediata em clínicas multidisciplinares, eliminando planilhas paralelas.
 - **Acesso:** `/dashboard/pacientes/[id]/planos-sessao/[especialidade]`
 
-#### 1.4 Modo Tatame — Coleta Rápida DTT / NET em 1 Toque
+#### 1.4 Modo Tatame Offline-First (`IndexedDB`), Cronômetro Monotônico, Fases (`LB`/`INT`/`MAN`/`GEN`) e Ficha Rápida ABC (15s)
 - **Status:** Em Produção
-- **Perfis:** Terapeutas / Aplicadores ABA
-- **O que faz:** Interface tátil otimizada para tablet e celular (`QuickDttCollector`) que permite registrar tentativas em tempo real durante a sessão com 1 toque (Independente, Ajuda Verbal, Gestual, Física Parcial, Física Total, Erro), cálculo instantâneo de percentual de acerto e **contador dedicado de comportamentos interferentes**.
-- **Valor competitivo:** Permite coleta ao vivo no tapete/sala de atendimento sem distrair o terapeuta nem depender de papel para digitação posterior.
-- **Acesso:** Integrado ao formulário de Planos de Sessão (`/dashboard/pacientes/[id]/planos-sessao/[especialidade]`)
+- **Perfis:** Terapeutas / Aplicadores ABA e Corpo Clínico
+- **O que faz:** Interface tátil otimizada para tablet e celular (`QuickDttCollector`, `TargetDurationTimer` e `lib/session-plans/offline-tatame-store.ts`) que grava instantaneamente (< 10 ms) em cofre local **IndexedDB** isolado por chave multi-tenant (`clinicId:userId:patientId:especialidade:sessaoId`, com **zero PII** de paciente salvo localmente e limpeza automática de registros sincronizados no `signOut`), sincronização automática idempotente por `client_revision_id` (sem duplicar tentativas nem sobrescrever sessões assinadas — HTTP `409`), **cronômetro monotônico de duração por alvo** imune a bloqueio de tela (`accumulatedMs + (Date.now() - runningSinceMs)`) com meta de duração e múltiplas tomadas, **seletor de fase clínica por objetivo** (`BASELINE`/`LB`, `INTERVENTION`/`INT`, `MAINTENANCE`/`MAN`, `GENERALIZATION`/`GEN`, herdado em **Clonar Última Sessão**) e **Ficha Rápida de Registro Comportamental ABC (15s)** por chips táteis (Antecedente, Comportamento, Intensidade `Leve`/`Moderada`/`Alta`, duração opcional, Consequência/Manejo e Hipótese Funcional).
+- **Valor competitivo:** Garante continuidade clínica mesmo sem Wi-Fi na sala de terapia, substitui cronômetros soltos e fichas ABC em papel e alimenta automaticamente gráficos e supervisão.
+- **Acesso:** Integrado ao formulário de Planos de Sessão (`/dashboard/pacientes/[id]/planos-sessao/[especialidade]/sessao/[sessaoId]`)
 
-#### 1.5 Curvas de Aprendizagem PEI/ABA, Prompt Fading e Regra Automática de Domínio
+#### 1.5 Curvas de Aprendizagem PEI/ABA, Linhas de Mudança de Fase, Distribuição ABC e Regra Automática de Domínio
 - **Status:** Em Produção
 - **Perfis:** Terapeutas, Supervisores, Coordenadores
-- **O que faz:** Gera gráficos longitudinais (Recharts) de evolução por objetivo, acompanha redução de suporte (**Prompt Fading**), calcula automaticamente o critério de **domínio/aquisição** (`>= 80%` de acerto por 3 sessões consecutivas), sinaliza metas em aquisição, estagnação ou regressão, exibe a faixa de **Correlação Casa × Clínica** e exporta o painel em PDF white-label.
-- **Valor competitivo:** Automatiza a análise quantitativa que antes exigia horas de Excel dos supervisores clínicos.
+- **O que faz:** Gera gráficos longitudinais (Recharts) de evolução por objetivo com **linhas verticais tracejadas de mudança de fase (`ReferenceLine` — `LB`, `INT`, `MAN`, `GEN`)**, sugestão não bloqueante de promoção de fase (`>= 80% × 3` sessões consecutivas de `INTERVENTION` → `MAINTENANCE` → `GENERALIZATION`), redução de suporte (**Prompt Fading**), melhor/média duração cronometrada, **Distribuição Analítica ABC por Antecedente e Hipótese Funcional**, faixa de **Correlação Casa × Clínica** e exportação em PDF white-label.
+- **Valor competitivo:** Automatiza a análise comportamental quantitativa (curvas, fases e análise funcional ABC) que antes exigia horas de planilhas manuais.
 - **Acesso:** Painel de Análise dentro dos Planos de Sessão (`SessionPlansAnalyticsPanel`)
 
-#### 1.5-A Mesa de Supervisão Clínica ABA/PEI (Semáforo, Promoção e Calibração de Equipe)
+#### 1.5-A Mesa de Supervisão Clínica ABA/PEI (Semáforo, Promoção, Calibração e Alertas ABC 30d)
 - **Status:** Em Produção
 - **Perfis:** Supervisores, Coordenadores, Administradores, Profissionais
-- **O que faz:** Consolida todas as sessões estruturadas da clínica em 30/60/90 dias identificando automaticamente **metas prontas para promoção** (`>= 80% × 3`), **semáforo de estagnação/regressão/alta dependência de dica**, **detector de descalibração entre aplicadores** (`>= 25 p.p.` de divergência no mesmo objetivo do mesmo paciente), comparativo de períodos/Prompt Fading e **rascunho técnico assistido** para revisão e decisão exclusiva do supervisor.
+- **O que faz:** Consolida todas as sessões estruturadas da clínica em 30/60/90 dias identificando automaticamente **metas prontas para promoção** (`>= 80% × 3`), **semáforo de estagnação/regressão/alta dependência de dica**, **detector de descalibração entre aplicadores** (`>= 25 p.p.`), **aba dedicada `ABC Intensidade Alta`** sinalizando pacientes com episódios comportamentais graves nos últimos 30 dias, comparativo de períodos/Prompt Fading e **rascunho técnico assistido** para revisão e decisão exclusiva do supervisor.
 - **Valor competitivo:** Resolve a auditoria clínica de alto volume em clínicas ABA multidisciplinares sem abrir dezenas de prontuários um a um.
 - **Acesso:** `/dashboard/terapia/supervisao` (`SupervisionRadarPanel`)
 
-#### 1.5-B Integração Multidisciplinar Automática (Últimos 7 Dias de Outras Especialidades)
+#### 1.5-B Integração Multidisciplinar Automática (Últimos 7 Dias de Outras Especialidades + Resumo ABC)
 - **Status:** Em Produção
 - **Perfis:** Profissionais de Saúde, Coordenadores
-- **O que faz:** Exibe no topo do painel e da folha de sessão um resumo contextual dos registros feitos nos últimos 7 dias por **outras especialidades** para o mesmo paciente (incluindo comportamentos interferentes e condutas recentes), sem exigir troca de aba ou abertura manual de outros prontuários.
+- **O que faz:** Exibe no topo do painel e da folha de sessão um resumo contextual dos registros feitos nos últimos 7 dias por **outras especialidades** para o mesmo paciente — incluindo comportamentos interferentes, contagem/destaque de **episódios ABC de alta intensidade** e condutas recentes — sem exigir troca de aba ou abertura manual de outros prontuários.
 - **Valor competitivo:** Transforma o cuidado multidisciplinar em troca clínica viva no momento do atendimento.
 - **Acesso:** Integrado em `SessionPlanFormClient` e `SpecialtyDashboardClient`
 
-#### 1.5-C Clonagem da Estrutura da Última Sessão em 1 Clique
+#### 1.5-C Clonagem da Estrutura da Última Sessão em 1 Clique (com Herança de Fase e Meta de Duração)
 - **Status:** Em Produção
 - **Perfis:** Profissionais de Saúde
-- **O que faz:** Botão **Clonar Última Sessão** importa automaticamente objetivos selecionados, critérios, nível de suporte, estratégias e etapas da última sessão do paciente naquela especialidade, mantendo a coleta de desempenho limpa para o atendimento do dia.
-- **Valor competitivo:** Economiza de 5 a 8 minutos por sessão em terapias contínuas.
-- **Acesso:** Barra superior de qualquer Plano de Sessão (`/dashboard/pacientes/[id]/planos-sessao/[especialidade]/[sessaoId]`)
+- **O que faz:** Botão **Clonar Última Sessão** importa automaticamente objetivos selecionados, critérios, **fase clínica atual (`LB`/`INT`/`MAN`/`GEN`)**, **meta de duração alvo do cronômetro**, nível de suporte, estratégias e etapas da última sessão do paciente naquela especialidade, mantendo a coleta de desempenho limpa para o atendimento do dia.
+- **Valor competitivo:** Economiza de 5 a 8 minutos por sessão mantendo continuidade exata das fases clínicas.
+- **Acesso:** Barra superior de qualquer Plano de Sessão (`/dashboard/pacientes/[id]/planos-sessao/[especialidade]/sessao/[sessaoId]`)
+
+#### 1.5-D Catálogo Nativo Expandido de Avaliações Clínicas (7 Protocolos · 406 Marcos Autorais + CSV)
+- **Status:** Em Produção
+- **Perfis:** Profissionais de Saúde (`DOCTOR`) e Administradores (`CLINIC_ADMIN`) — bloqueado por RBAC/RLS para Recepção, Financeiro e Somente Leitura
+- **O que faz:** Reúne **7 protocolos nativos autorais em português** totalizando **406 marcos clínicos** (além de importação livre via CSV): **Modelo Denver ESDM** (4 níveis · 80 marcos), **Matriz Funcional de Comunicação Verbal e Operantes Comportamentais ABA** (3 níveis · 10 domínios · 90 marcos), **Inventário de Autonomia Funcional, AVDs e Prontidão Escolar** (4 eixos · 12 domínios · 96 marcos), **Escala Integrada de Desenvolvimento Infantil 0 a 6 Anos** (6 faixas · 5 áreas · 90 marcos), **Fonoaudiologia**, **Psicologia** e **Psicopedagogia**, com pontuação `+`/`+/-`/`-`/`N/A`, gráficos Radar e Barras comparativos, clonagem de ciclo, PDF white-label, alertas de reavaliação 90/180 dias no `ClinicOperationalRadar` e integração direta ao **Gerador Assistido de PEI (CliniGo IA)**.
+- **Valor competitivo:** Cobertura avaliativa completa para clínicas multidisciplinares e de neurodesenvolvimento sem textos protegidos por copyright nem dependência de planilhas externas.
+- **Acesso:** Ficha do Paciente (`/dashboard/pacientes/[id]`) → aba `Avaliações e Protocolos`
 
 #### 1.6 Módulo Completo de Psicomotricidade (Capa, Objetivos, Sessões e Gráfico)
 - **Status:** Em Produção (Configurável por Clínica)
@@ -472,11 +480,11 @@
 - **Valor competitivo:** Evita perder demanda reprimida quando surge horário livre na agenda.
 - **Acesso:** `/dashboard/terapia/fila-espera`
 
-#### 8.3 Gestão de Encaminhamentos e Supervisão Clínica
+#### 8.3 Gestão de Encaminhamentos e Supervisão Clínica (com Alertas ABC 30d)
 - **Status:** Em Produção
 - **Perfis:** Coordenadores, Administradores, Profissionais
-- **O que faz:** Controla encaminhamentos internos/externos (taxa de conversão e principais médicos/parceiros referenciadores) e registra horas de supervisão clínica por profissional.
-- **Valor competitivo:** Estrutura a rede de indicação (neuropediatras/escolas) e o cumprimento de horas obrigatórias de supervisão ABA/clínica.
+- **O que faz:** Controla encaminhamentos internos/externos (taxa de conversão e principais médicos/parceiros referenciadores), registra horas de supervisão clínica e consolida na Mesa de Supervisão alertas de estagnação, metas prontas para promoção de fase (`LB`/`INT`/`MAN`/`GEN`), calibração entre aplicadores (`>= 25 p.p.`) e **episódios ABC de intensidade alta nos últimos 30 dias**.
+- **Valor competitivo:** Estrutura a rede de indicação (neuropediatras/escolas) e a governança técnica de supervisão ABA/multidisciplinar.
 - **Acesso:** `/dashboard/terapia/encaminhamentos`, `/dashboard/terapia/supervisao`
 
 #### 8.4 Painéis Analíticos de Terapia (10 Visões Especializadas)
@@ -554,18 +562,18 @@
 - **Valor competitivo:** Menor superfície de ataque, economia superior a 60% em CPU de borda e navegação administrativa mais enxuta.
 - **Acesso:** `/[clinic_slug]/agendar` (rota legada `/dashboard/configuracoes/pagina-publica` redireciona automaticamente para `/dashboard/configuracoes`)
 
-#### 11.2 Páginas Institucionais, SEO/GEO Técnico e Indexação Bing/Google
+#### 11.2 Páginas Institucionais, SEO/GEO Técnico e Indexação Bing/Google (42 URLs · Paridade IndexNow 1:1)
 - **Status:** Em Produção
 - **Perfis:** Público externo e mecanismos de busca/IA
-- **O que faz:** Conjunto de páginas comerciais e técnicas indexáveis (`/`, `/solucoes`, `/solucoes/[slug]`, `/comparativo`, `/planos`, `/trial`, `/blog`, `/blog/[slug]`, `/sobre`, `/site`, `/contato`, `/help`, `/termos`) com `sitemap.xml` limpo (27 URLs), `robots.txt` otimizado para preservar *Crawl Capacity* bloqueando rotas de autenticação/tokens, isolamento `noindex` e metadados próprios em fluxos privados (`(auth)`, `(patient)`, `/clinica`, `/medico`, `/buscar`), roteiros/FAQs editoriais com Schema JSON-LD e notificação ativa via protocolo **IndexNow** (`scripts/ping-indexnow.mjs`).
-- **Valor competitivo:** Maximiza descoberta orgânica em buscadores tradicionais e motores generativos (Google, Bing, ChatGPT Search e Copilot) sem desperdício de cota de rastreamento nem páginas de baixa densidade indexadas.
-- **Acesso:** `/sitemap.xml`, `/robots.txt`, `/solucoes`, `/blog`, `/comparativo`, `/trial`, `/contato`
+- **O que faz:** Conjunto completo de **42 URLs públicas indexáveis** (`/`, `/solucoes` + 11 páginas de especialidades, `/comparativo` + 4 comparativos diretos, `/ferramentas` + 3 ferramentas gratuitas, `/planos`, `/trial`, `/blog` + 12 guias Answer-First, `/sobre`, `/site`, `/contato`, `/help`, `/termos`) sincronizado com **Modo Tatame Offline-First (`IndexedDB`)**, cronômetro monotônico, fases (`LB`/`INT`/`MAN`/`GEN`), ficha ABC, **7 protocolos nativos (406 marcos + CSV)** e **Gerador Assistido de PEI via CliniGo IA**; `llms.txt`, `llms-full.txt`, `ai-summary.json`, `robots.txt` otimizado, Schema JSON-LD e paridade 1:1 no script **IndexNow** (`scripts/ping-indexnow.mjs`) + respostas atualizadas no **Bot Clin**.
+- **Valor competitivo:** Maximiza descoberta orgânica em buscadores tradicionais e motores generativos (Google, Bing, ChatGPT Search e Copilot) sem desperdício de cota de rastreamento.
+- **Acesso:** `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/llms-full.txt`, `/.well-known/ai-summary.json`, `/solucoes`, `/comparativo`, `/ferramentas`, `/blog`, `/planos`, `/trial`
 
 #### 11.3 Landing Page Comercial de Alta Conversão (`clinigo.app`)
 - **Status:** Em Produção
 - **Perfis:** Visitantes, gestores e clínicas prospectando o sistema
-- **O que faz:** Apresenta o posicionamento editorial do CliniGo com Hero interativo preservado (recorrência, WhatsApp e Modo Sigilo RBAC), 4 abas de dores reais com fotografia editorial, vitrine interativa da **CliniGo IA com Escudo LGPD** (4 fluxos + seletor de 3 tons de laudo), Raio-X por especialidade, visão do ecossistema por cargo (Gestora, Coordenação, Terapeuta e Recepção), faixa compacta de Governança/LGPD, simulador operacional, planos comerciais oficiais e barra fixa de contratação (`StickyCtaBar`) responsiva para desktop e mobile.
-- **Valor competitivo:** Comunica todo o ecossistema clínico e de IA em jornada enxuta (~9 a 10 telas), com CTA permanente e provas visuais sem sobrecarregar a rolagem.
+- **O que faz:** Apresenta o posicionamento editorial do CliniGo com Hero interativo preservado (`HeroStageSection` intacto), 4 abas de dores reais com fotografia editorial, vitrine interativa da **CliniGo IA com Escudo LGPD** (**5 fluxos**, incluindo **Gerador Assistido de PEI**, + seletor de 3 tons de laudo), Raio-X por especialidade com Modo Tatame Offline/Cronômetro/Fases/ABC, visão do ecossistema por cargo, faixa de Governança/LGPD, simulador operacional, 3 planos comerciais oficiais e `StickyCtaBar`.
+- **Valor competitivo:** Comunica todo o ecossistema clínico e de IA em jornada enxuta, com CTA permanente e provas técnicas reais.
 - **Acesso:** `/` (`https://clinigo.app`)
 
 #### 11.4 Cadastro de Teste Grátis Assistido (`/trial`) e Proteção Anti-Abandono de Senha
@@ -635,7 +643,7 @@
 #### 13.5 Guia de Ajuda Integrado & CliniGo Academy Contextual por Perfil
 - **Status:** Em Produção
 - **Perfis:** Todos os perfis (100% filtrado por RBAC, plano, permissões customizadas e módulos ativos da clínica)
-- **O que faz:** Central de treinamento nativo (`/dashboard/help` e ícones `?` em cada item do menu lateral) combinando **CliniGo Academy** (Mapa Vivo de 8 estações, 3 trilhas práticas por cargo com 23 lições filtradas por perfil e Simulador Glosa Zero) + **Manual Completo Passo a Passo** (71 guias com busca por intenção, caminhos de clique, dicas e FAQs cobrindo 100% dos recursos do sistema — incluindo `CliniGo IA com Escudo LGPD`, `Advogado Anti-Glosa TISS (IA)`, `Meu Dia Clínico`, `Clonar Sessão`, `Modo Tatame`, `Curvas ABA`, `Biblioteca Psicomotricidade`, `Mesa de Supervisão`, `Raio-X de Operadoras`, `Score do Lote`, `Dossiê PDF 1-Clique`, `CliniGo Família 2.0`, `Relatório de Renovação`, `Central de Módulos Clínicos`, `Radar Operacional` e `Busca Global Ctrl+K`).
+- **O que faz:** Central de treinamento nativo (`/dashboard/help` e ícones `?` em cada item do menu lateral) combinando **CliniGo Academy** (Mapa Vivo de 8 estações, 3 trilhas práticas por cargo com 24 lições filtradas por perfil — incluindo `Modo Tatame Offline, Cronômetro, Fases e Ficha ABC`, `7 Protocolos Nativos (406 Marcos) e Gerador de PEI IA` e `Alertas ABC 30d na Supervisão` — e Simulador Glosa Zero) + **Manual Completo Passo a Passo** (guias com busca por intenção, caminhos de clique, dicas e FAQs cobrindo 100% dos recursos do sistema sob RBAC estrito).
 - **Valor competitivo:** Substitui treinamento presencial caro e acelera autonomia de novos colaboradores sem expor guias de áreas restritas.
 - **Acesso:** `/dashboard/help` e ícones `?` na barra lateral
 
@@ -698,6 +706,7 @@
 
 | Data | Módulo / Pilar | O que foi adicionado ou aprimorado |
 |---|---|---|
+| **15/12/2026** | Pilares 1, 8, 11 e 13 (Modo Tatame Offline + Cronômetro + Fases + ABC, 3 Novos Protocolos + Gerador de PEI IA, 42 URLs Públicas/SEO/GEO, Ajuda e IndexNow) | **Entrega Integral de Inteligência Clínica ABA/Multidisciplinar, Resiliência Offline e Atualização das 42 Páginas Públicas:** lançado cofre offline-first em **IndexedDB** (`lib/session-plans/offline-tatame-store.ts`, chave multi-tenant sem PII, idempotência por `client_revision_id`, bloqueio `409` em sessões assinadas e limpeza no `signOut`), **Cronômetro Monotônico de Duração** por alvo (`TargetDurationTimer`), **Fases Clínicas** (`LB`/`INT`/`MAN`/`GEN`) com herança na clonagem, sugestões de promoção e linhas verticais tracejadas (`ReferenceLine`) nos gráficos/PDF/Relatório de Renovação, e **Ficha Rápida ABC (15s)** com distribuição analítica, alerta 30d na Mesa de Supervisão e resumo no card multidisciplinar 7d; adicionados **3 novos protocolos nativos autorais (276 novos marcos — total de 7 protocolos / 406 marcos)** (`aba-comunicacao-operantes`, `autonomia-avds-prontidao`, `desenvolvimento-infantil-0-6`) + **Gerador Assistido de PEI via CliniGo IA** (Escudo LGPD, `patients.date_of_birth`, fallback zero-500, modal editorial `PeiAiReviewModal`, commit idempotente em `therapeutic_plan_goals` e auditoria `severity: 'info'`); atualizadas todas as **42 URLs públicas**, `llms.txt`, `llms-full.txt`, `ai-summary.json`, `robots.txt`, Bot Clin, Guia Integrado e Academy com paridade 1:1 e disparo **IndexNow**. |
 | **15/12/2026** | Portal Público, SEO Técnico e GEO (Aquisição Orgânica e IA Generativa) | **Reestruturação Completa de SEO e GEO (Fases 1 e 2) em Produção:** configurados redirects canônicos `301` no Traefik da Hetzner (`http://` e `www.` → `https://clinigo.app`), liberada leitura de `noindex` no `robots.txt` para páginas privadas, atualizados `llms.txt`, `llms-full.txt`, `ai-summary.json` e metadados/JSON-LD da home e soluções; publicadas 3 novas soluções (`/solucoes/psicopedagogia`, `/solucoes/consultorio-psicologia`, `/solucoes/modelo-denver-esdm`), 4 páginas comparativas (`/comparativo/*`), hub e 3 ferramentas gratuitas interativas (`/ferramentas/calculadora-glosas-e-faltas`, `/ferramentas/calculadora-repasse-terapeutas`, `/ferramentas/modelos-prontuario-terapia`) e 12 guias Answer-First no `/blog`, ampliando o `sitemap.xml` para 42 URLs com envio imediato ao IndexNow (`HTTP 200`). |
 | **15/12/2026** | Pilar 11 (Teste Grátis 7 Dias) e Pilar 13 (Bloqueio Automático na Virada do Dia) | **Correção Definitiva da Persistência do Bloqueio Automático de Teste Expirado (`TRIAL_EXPIRED`):** expandidas as constraints `clinics_approval_status_check` (`'expired'`) e `clinics_block_type_check` (`'TRIAL_EXPIRED'`) em `public.clinics` no PostgreSQL da Hetzner para que o job `pg_cron` `clinigo-expire-trials` (`00:05 BRT`) persista `is_active = false`, encerre `active_sessions` e redirecione automaticamente na virada do 7º dia para `/conta-bloqueada?type=trial_expired` (contratação autônoma com PIX/Boleto Banco Inter e reativação automática). |
 | **15/12/2026** | Pilar 6 (Faturamento TISS — `/dashboard/tiss`) e Navegação Global | **Abertura Instantânea em Guias e Lotes e Retorno Visual Imediato no Menu Lateral:** adicionados estados instantâneos de carregamento (`loading.tsx` dedicado para TISS e rotas da clínica) e spinner imediato no item clicado do menu lateral; modais pesados (`Nova Guia`, `Validação`, `Impressão`, `Cancelamento` e `Histórico`) convertidos para carregamento sob demanda (reduzindo o bundle inicial de `1.356 KB` para `1.186,6 KB`) e consulta de `/api/tiss/guides` adiada até a abertura da aba `Guias TISS`; cabeçalho de Faturamento TISS e campos de data (`De`/`Até`) realinhados sem corte; e cache de perfil/clínica no `middleware.ts` estendido para `120s`. |
