@@ -76,9 +76,24 @@ describe('CliniGO Design System — Regressão Módulo 0 e Módulo 1', () => {
         expect(src).toContain('modulesSaveTimerRef')
     })
 
-    test('Middleware ignora prefetches RSC no log [ACESSO]', () => {
+    test('Middleware ignora prefetches RSC no log [ACESSO], sanitiza headers internos e libera check-in por capture_token', () => {
         const src = readProjectFile('middleware.ts')
         expect(src).toContain('next-router-prefetch')
         expect(src).toContain('!isPrefetchRequest')
+        expect(src).toContain('INTERNAL_AUTH_HEADERS')
+        expect(src).toContain('createSanitizedHeaders')
+        expect(src).toContain('/^\\/api\\/checkin\\/[A-Za-z0-9_-]{8,}\\/(confirm|escalate|signature)$/')
+    })
+
+    test('Relatórios não repassa MouseEvent como AbortSignal em onClick', () => {
+        const src = readProjectFile('app/dashboard/(clinic)/relatorios/page.tsx')
+        expect(src).not.toContain('onClick={fetchData}')
+        expect(src).toContain('onClick={() => fetchData()}')
+    })
+
+    test('Agendamentos do Paciente permite cancelar SCHEDULED e alinha ações em largura consistente', () => {
+        const src = readProjectFile('app/dashboard/(clinic)/pacientes/[id]/page.tsx')
+        expect(src).toContain("['SCHEDULED', 'CONFIRMED', 'PENDING_PAYMENT']")
+        expect(src).toContain('sm:w-[124px]')
     })
 })
