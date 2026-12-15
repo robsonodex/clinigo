@@ -5033,3 +5033,33 @@ aw_user_meta_data; e para perfis médicos/terapeutas DOCTOR, é gerado/reativado
   - **Cabeçalho em linha única no desktop**: subtítulo condensado para `"Fila do dia, check-in e controle de atendimentos"` (eliminando quebra órfã `"de TV"`), espaçamento superior compactado (`pt-2 space-y-3.5`) e os 4 botões de ação alinhados em linha única horizontal (`Exibir Funções`, `Atualizar`, `Configurações` e CTA primário `+ Sem Agendamento` à direita), preservando `min-h-[44px]` e quebra fluida no mobile/PWA.
   - **Barra de indicadores e Kanban elevados**: adicionado `whitespace-nowrap` e `min-w-0` nos 5 indicadores (`Aguardando`, `Em Atendimento`, `Atendidos`, `Ausentes`, `Aniversários`) impedindo a quebra de `"Em Atendimento"` em duas linhas e trazendo o Kanban de 3 colunas mais para cima da dobra.
 - **Como reverter**: `git revert 0cead047` (ponto anterior `ad0d6feb`; tag de rollback local na Hetzner `ghcr.io/robsonodex/clinigo:rollback-pre-0cead047`).
+
+
+---
+
+### CliniGO Design System Editorial e Auditoria Forense Integral de Segurança, Multi-Tenancy e Finanças (15/12/2026)
+
+- **Escopo**: Global (`161` arquivos alterados em `app/`, `components/`, `lib/`, `middleware.ts` e `__tests__/design-system/`). Nenhuma alteração destrutiva de banco de dados ou esquema SQL.
+- **Reestruturação Visual (CliniGO Design System — `76` telas/componentes, `ANTI_AI_HITS = 0`)**:
+  - **Tokens e componentes globais**: padronização de bordas (`rounded-md`/`rounded-lg`), tipografia editorial (`font-semibold`, `tabular-nums`), remoção de gradientes, `font-extrabold`/`font-black`, ícones decorativos e negrito excessivo em `globals.css`, `button.tsx`, `input.tsx`, `select.tsx`, `textarea.tsx`, `premium-card.tsx`, `premium-button.tsx`, `badge-premium.tsx`, `empty-state.tsx`.
+  - **Módulos clínicos e operacionais**:
+    - **Dashboard (`/dashboard`)**: removidas seções redundantes de Ações Rápidas para clínica e terapeuta; posicionado Aniversariantes de forma limpa e preservado Radar Operacional.
+    - **Recepção (`/dashboard/recepcao`)**: reorganização completa dos cards de fila com hierarquia compacta (status, tempo de espera, categoria Particular/Convênio e ações de atendimento sem sobreposição).
+    - **Horários (`/dashboard/horarios`)**: reestruturada a grade semanal para layout empilhado em duas linhas por dia (cabeçalho + turnos em largura total), eliminando compressão vertical e corte horizontal.
+    - **Terapeutas (`/dashboard/medicos` e `/dashboard/medicos/[id]` + `PatientRatesTab`)**: tabela sem rolagem horizontal forçada, iniciais corretas no avatar (removendo prefixos `Dr.`/`Dra.`), abas neutras quando inativas, remoção do jargão `Overrides de Repasse`, troca de cards gigantes por faixa compacta de métricas e datas em formato brasileiro (`DD/MM/AAAA`).
+    - **Pacientes (`/dashboard/pacientes` e `/dashboard/pacientes/[id]`)**: removidos contadores numéricos das abas, alinhadas verticalmente as colunas da aba Agenda (`Agendamentos do Paciente`) com liberação de cancelamento para agendamentos `SCHEDULED`, `CONFIRMED` e `PENDING_PAYMENT`, além de padronização tipográfica e de badges.
+    - **Prontuários, Planos de Sessão e Documentos**: eliminados títulos duplicados/quebrados nos Planos de Sessão, removido delay de carregamento do botão Plano de Sessão, corrigido o posicionamento do dropdown em Upload de Documentos com zoom 100%, e adicionada exibição conjunta da logo CliniGO e logo da clínica no Boletim CliniGo Família (`FamilyPortalPublicView.tsx`).
+    - **Chat Interno (`/dashboard/chat`)**: layout redesenhado com alinhamento exato do botão de anexo (clipe) e microfone, barra de conversa limpa e contraste editorial.
+    - **Financeiro, TISS, Estoque e Relatórios**: padronização de Notas e Demonstrativos, Regras e Repasses, Histórico de Repasses, Produção, Análise de Glosas (`loss-analysis`), Estoque e Relatórios (corrigido `onClick={() => fetchData()}` para não passar `MouseEvent` como `AbortSignal`).
+- **Auditoria Forense Integral (Ondas 1, 2 e 3)**:
+  - **Middleware e Controle de Acesso (`middleware.ts`, `lib/middlewares/auth.ts`, `lib/auth/tiss-role-guard.ts`)**: sanitização obrigatória dos cabeçalhos internos (`x-user-id`, `x-user-role`, `x-clinic-id`, etc.) contra spoofing externo; bloqueio de rotas de debug/probe em produção com `404`; resolução de `role`/`clinic_id` exclusivamente via `public.users` (nunca via `user_metadata`); mascaramento de e-mails nos logs de acesso (LGPD); preservação explícita da rota de check-in via `capture_token` efêmero (`POST /api/checkin/[token]/(confirm|escalate|signature)`).
+  - **Isolamento Multi-Tenant e RBAC**: reforço de autenticação e filtro por `clinic_id` em rotas de agendamentos, documentos (`/api/documents/*`), chat (`/api/chat/*`), pacientes (`/api/patients/*`), prontuários (`/api/medical-records`), portal família, pré-cadastro público, terminais/PIN, super-admin e TISS.
+  - **Integridade Financeira**: padronização de aritmética exata em centavos (`lib/tiss/money.ts`), validação de valores/limites em receitas, pagamentos, cancelamentos, DRE, folha/repasses, pacotes de sessões e idempotência de webhooks (Mercado Pago e Banco Inter).
+  - **Concorrência e Estabilidade**: tratamento de cancelamento via `AbortController`, guarda contra memory leaks e suíte de regressão em `__tests__/design-system/clinigo-design-system-module1.test.ts`.
+- **Evidências de Validação**:
+  - `npx jest __tests__/design-system/ __tests__/ui/doctors-list-actions.test.ts __tests__/ui/patients-list-actions.test.ts __tests__/session-plans/learning-curve.test.ts` → `4/4 suites, 20/20 tests passed`.
+  - `npx jest` completo → `107/122 suites, 1.389/1.412 tests passed` (`0` regressões frente à linha de base `105/122`).
+  - Varredura estática Anti-IA em `76` arquivos de UI → `ANTI_AI_HITS = 0`.
+  - `npm run build` → `BUILD_EXIT = 0`.
+  - `node scripts/deploy-guard.mjs pre` → `[PRE-DEPLOY] Aprovado. Nenhum risco detectado.`
+- **Como reverter**: `git revert 9d94b083` (ponto anterior estável `afdac731`).
