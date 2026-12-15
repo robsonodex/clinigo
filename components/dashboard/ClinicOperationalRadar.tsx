@@ -51,7 +51,7 @@ export function ClinicOperationalRadar() {
         : []
 
     return (
-        <Card className="border-border bg-card shadow-xs">
+        <Card className="border-border bg-card shadow-sm">
             <CardHeader className="pb-3 border-b border-border/60">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
@@ -80,11 +80,11 @@ export function ClinicOperationalRadar() {
 
             <CardContent className="pt-4 space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {/* 1. Evoluções para assinar (30 dias) */}
+                    {/* 1. Evoluções para assinar */}
                     <div className="rounded-lg border border-border bg-[#FAFAF8] p-4 flex flex-col justify-between gap-3">
                         <div>
                             <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                                <span>Evoluções para Assinar (30d)</span>
+                                <span>Evoluções para Assinar</span>
                                 <FileSignature className="w-4 h-4 text-[#155E4B]" />
                             </div>
                             <p className="mt-1.5 text-2xl font-bold text-foreground tabular-nums">

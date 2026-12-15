@@ -20,6 +20,7 @@ import { api, type Appointment } from '@/lib/api-client'
 import { formatDate, formatCurrency } from '@/lib/utils'
 import {
     Calendar,
+    CalendarClock,
     Users,
     DollarSign,
     TrendingUp,
@@ -553,8 +554,21 @@ export default function DashboardPage() {
                     </div>
                 )}
 
-                {/* Lado Direito: Badge de Cargo */}
-                <div className="flex items-center justify-end shrink-0 min-w-[120px]">
+                {/* Lado Direito: Acesso Meu Dia Clínico + Badge de Cargo */}
+                <div className="flex flex-wrap items-center justify-start lg:justify-end gap-2.5 shrink-0">
+                    {(isClinicAdmin || isDoctor || (isSuperAdmin && isImpersonating)) && (
+                        <Button
+                            asChild
+                            size="sm"
+                            className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-lg bg-[#155E4B] hover:bg-[#0F4C3A] text-white text-xs font-semibold gap-2 shadow-sm"
+                        >
+                            <Link prefetch={false} href="/dashboard/meu-dia">
+                                <CalendarClock className="w-4 h-4 shrink-0" />
+                                <span>Meu Dia Clínico</span>
+                                <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                            </Link>
+                        </Button>
+                    )}
                     <Badge variant="outline" className="px-3 py-1.5 bg-muted/50 border-border text-foreground text-xs font-medium gap-1.5">
                         {((isSuperAdmin && !isImpersonating) || role === 'SUPER_ADMIN') && <Shield className="w-3.5 h-3.5 text-primary" />}
                         {role === 'CLINIC_ADMIN' && <Building2 className="w-3.5 h-3.5 text-primary" />}

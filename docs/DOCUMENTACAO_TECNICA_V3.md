@@ -10,6 +10,24 @@
 
 ## Módulos
 
+### [15/12/2026] - Refinamento do Radar Operacional, Acesso Direto ao Meu Dia Clínico no Dashboard e Redesign Editorial do `/dashboard/meu-dia`
+- **Data**: 15/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), afetando `/dashboard`, `/dashboard/meu-dia` e `GET /api/doctor/my-day`. Zero alteração de esquema SQL no PostgreSQL, zero alteração em `middleware.ts`, `next.config.js` ou políticas RLS.
+- **Arquivos criados**:
+  - `__tests__/ui/dashboard-and-my-day-editorial.test.ts` (suíte Jest validando remoção de `(30d)` no Radar Operacional, botão RBAC-protegido `/dashboard/meu-dia` em `/dashboard`, estrutura editorial/turnos/navegação de datas/barra de fechamento clínico/filtros/links `?tab=plans` de `TherapistClinicalDayPanel.tsx`, ausência de padrões proibidos e isolamento multi-tenant + metadados de profissional em `GET /api/doctor/my-day`).
+- **Arquivos modificados**:
+  - `components/dashboard/ClinicOperationalRadar.tsx`: removido o sufixo `(30d)` do título `Evoluções para Assinar` e substituído `shadow-xs` por `shadow-sm` (Tailwind v3).
+  - `app/dashboard/page.tsx`: adicionado botão editorial `Meu Dia Clínico` (`/dashboard/meu-dia`) no cabeçalho de boas-vindas com trava RBAC `(isClinicAdmin || isDoctor || (isSuperAdmin && isImpersonating))`, garantindo ausência de links `403` para recepção, financeiro ou leitura.
+  - `app/api/doctor/my-day/route.ts`: adicionado suporte a `impersonation_clinic_id` exclusivo para `SUPER_ADMIN` mantendo isolamento `.eq('clinic_id', clinicId)` estrito, filtro `.not('patient_id', 'is', null)` excluindo eventos internos sem paciente, inclusão de atendimentos em co-terapia (`co_doctor_id`) para profissionais vinculados e hidratação de `doctorName`, `doctorSpecialty`, `therapyModality`, `isClinicWideView` e `todayIso` (100% aditivo e retrocompatível).
+  - `app/dashboard/(clinic)/meu-dia/page.tsx`: removida barra flutuante `← Voltar ao Painel` e adotado container amplo (`max-w-[1400px]`) no padrão das demais telas editoriais.
+  - `components/dashboard/TherapistClinicalDayPanel.tsx`: redesign completo no Padrão Editorial CliniGo preservando modo compacto (`/dashboard`) e tela cheia (`/dashboard/meu-dia`) com breadcrumb `Painel › Meu Dia Clínico`, ícone oficial `w-10 h-10 bg-primary/10`, stepper de datas (`?date=YYYY-MM-DD`, `<` / `Hoje` / `>`), 4 cards executivos interativos + barra de progresso `Fechamento clínico (%)`, barra de busca + filtro dinâmico por profissional (nome completo), controle segmentado neutro (`Todas`, `Pendentes`, `Assinadas`), agrupamento cronológico por turnos (`Manhã`, `Tarde`, `Noite`), idade automática do paciente, destaque primário focado (sem parede repetitiva de botões verdes), link `Planos / Tatame` corrigido para `?tab=plans`, botão `Ficha` com ícone único e alvos táteis `min-h-[44px]` no mobile.
+  - `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`.
+- **Validação pré-deploy**: `npx jest __tests__/ui/dashboard-and-my-day-editorial.test.ts` (`6/6`), `npx eslint` (`0` erros nos 6 arquivos), `npm run build` (`Exit code 0`, `515/515` rotas) e `node scripts/deploy-guard.mjs pre` (`Aprovado`).
+- **Como reverter (Rollback)**:
+  - `git revert <commit>` (ponto anterior em produção: `52e37e1c`) e redeploy da tag de rollback na Hetzner (`ghcr.io/robsonodex/clinigo:rollback-pre-<sha>`).
+
+---
+
 ### [15/12/2026] - Redesign Editorial da Agenda (Proposta A), 3 Modos de Visualização (Cards, Paralelo e Timeline por Terapeuta), Cache Semanal Dia/Semana, Otimização de Séries Recorrentes e Padronização Visual de Modais e Teleconsulta
 - **Data**: 15/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), afetando `/dashboard/agenda`, `/dashboard/minha-agenda` e `/dashboard/teleconsulta`. Zero alteração de esquema SQL no banco PostgreSQL e zero alteração em `middleware.ts`, `next.config.js` ou regras de autenticação/RLS.
