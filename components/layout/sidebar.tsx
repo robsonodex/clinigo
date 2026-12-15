@@ -61,6 +61,7 @@ import {
     FileSignature,
     ClipboardPen,
     CheckSquare,
+    Loader2,
 } from 'lucide-react'
 import { useClinic } from '@/lib/hooks/use-clinic'
 import { useSidebarTheme } from '@/lib/hooks/use-app-theme'
@@ -584,6 +585,8 @@ function NavItemComponent({
     isMobile = false,
     isDark = false,
     onHoverItem,
+    pendingHref,
+    onNavigateStart,
 }: {
     item: NavItem
     isActive: boolean
@@ -592,6 +595,8 @@ function NavItemComponent({
     isMobile?: boolean
     isDark?: boolean
     onHoverItem?: (tooltip: HoveredNavTooltip | null) => void
+    pendingHref?: string | null
+    onNavigateStart?: (href: string) => void
 }) {
     const pathname = usePathname()
     const router = useRouter()
@@ -753,15 +758,22 @@ function NavItemComponent({
                                             onFocus={() => prefetchOnIntent(child.href)}
                                             onTouchStart={() => prefetchOnIntent(child.href)}
                                             onMouseLeave={() => onHoverItem?.(null)}
-                                            onClick={() => onHoverItem?.(null)}
+                                            onClick={() => {
+                                                onHoverItem?.(null)
+                                                if (child.href !== pathname) onNavigateStart?.(child.href)
+                                            }}
                                             className="flex items-center gap-2 flex-1 min-w-0 px-2 py-1.5 text-[13px] font-medium"
                                         >
-                                            <child.icon className={cn(
-                                                'w-3.5 h-3.5 transition-colors shrink-0',
-                                                isDark
-                                                    ? isChildActive ? 'text-[#2FA687]' : 'text-[#89A29A] group-hover:text-[#F2F5F3]'
-                                                    : isChildActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
-                                            )} />
+                                            {pendingHref === child.href ? (
+                                                <Loader2 className={cn('w-3.5 h-3.5 shrink-0 animate-spin', isDark ? 'text-[#2FA687]' : 'text-primary')} />
+                                            ) : (
+                                                <child.icon className={cn(
+                                                    'w-3.5 h-3.5 transition-colors shrink-0',
+                                                    isDark
+                                                        ? isChildActive ? 'text-[#2FA687]' : 'text-[#89A29A] group-hover:text-[#F2F5F3]'
+                                                        : isChildActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
+                                                )} />
+                                            )}
                                             <span className="truncate">{child.title}</span>
                                         </Link>
                                         <Link
@@ -855,17 +867,24 @@ function NavItemComponent({
                 onFocus={() => { if (!isLocked) prefetchOnIntent(item.href) }}
                 onTouchStart={() => { if (!isLocked) prefetchOnIntent(item.href) }}
                 onMouseLeave={() => onHoverItem?.(null)}
-                onClick={() => onHoverItem?.(null)}
+                onClick={() => {
+                    onHoverItem?.(null)
+                    if (!isLocked && item.href !== pathname) onNavigateStart?.(item.href)
+                }}
                 className="flex items-center gap-2.5 flex-1 min-w-0 px-2.5 py-2 text-sm font-medium"
             >
-                <item.icon className={cn(
-                    'w-4 h-4 transition-colors shrink-0',
-                    isActive
-                        ? isDark ? 'text-[#2FA687]' : 'text-primary'
-                        : isDark
-                            ? item.title === 'Checklist Inicial' ? 'text-[#2FA687]' : 'text-[#89A29A] group-hover:text-[#F2F5F3]'
-                            : item.title === 'Checklist Inicial' ? 'text-primary' : 'text-[#5A6C66] group-hover:text-foreground'
-                )} />
+                {pendingHref === item.href ? (
+                    <Loader2 className={cn('w-4 h-4 shrink-0 animate-spin', isDark ? 'text-[#2FA687]' : 'text-primary')} />
+                ) : (
+                    <item.icon className={cn(
+                        'w-4 h-4 transition-colors shrink-0',
+                        isActive
+                            ? isDark ? 'text-[#2FA687]' : 'text-primary'
+                            : isDark
+                                ? item.title === 'Checklist Inicial' ? 'text-[#2FA687]' : 'text-[#89A29A] group-hover:text-[#F2F5F3]'
+                                : item.title === 'Checklist Inicial' ? 'text-primary' : 'text-[#5A6C66] group-hover:text-foreground'
+                    )} />
+                )}
                 <span className="truncate">{item.title}</span>
             </Link>
             {!isLocked && (
@@ -1037,13 +1056,24 @@ export function Sidebar({ isMobile = false }: { isMobile?: boolean }) {
     // State for collapsible sections + pure-React hover tooltip (zero Radix composeRefs loop in React 19)
     const [openSections, setOpenSections] = useState<Record<string, boolean>>({})
     const [hoveredItem, setHoveredItem] = useState<HoveredNavTooltip | null>(null)
+    const [pendingHref, setPendingHref] = useState<string | null>(null)
     const handleHoverItem = useCallback((next: HoveredNavTooltip | null) => {
         setHoveredItem(next)
+    }, [])
+    const handleNavigateStart = useCallback((href: string) => {
+        setPendingHref(href)
     }, [])
 
     useEffect(() => {
         setHoveredItem(null)
+        setPendingHref(null)
     }, [pathname])
+
+    useEffect(() => {
+        if (!pendingHref) return
+        const timer = setTimeout(() => setPendingHref(null), 8000)
+        return () => clearTimeout(timer)
+    }, [pendingHref])
 
     // Auto-expand active section on navigation + load from localStorage
     useEffect(() => {
@@ -1221,6 +1251,8 @@ export function Sidebar({ isMobile = false }: { isMobile?: boolean }) {
                                                 isMobile={isMobile}
                                                 isDark={isDark}
                                                 onHoverItem={handleHoverItem}
+                                                pendingHref={pendingHref}
+                                                onNavigateStart={handleNavigateStart}
                                             />
                                         )
                                     })}
@@ -1282,6 +1314,8 @@ export function Sidebar({ isMobile = false }: { isMobile?: boolean }) {
                                                         isMobile={isMobile}
                                                         isDark={isDark}
                                                         onHoverItem={handleHoverItem}
+                                                        pendingHref={pendingHref}
+                                                        onNavigateStart={handleNavigateStart}
                                                     />
                                                 )
                                             })}

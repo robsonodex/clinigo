@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import dynamic from 'next/dynamic'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -36,16 +37,32 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { NewGuideDialog } from './new-guide-dialog'
-import { GuideValidationPanel } from '@/components/tiss/guide-validation-panel'
-import { CancelGuideDialog } from '@/components/tiss/cancel-guide-dialog'
-import { GuidePrintModal } from '@/components/tiss/guide-print-modal'
 import { useFaturamentoPremium } from '@/lib/tiss/use-faturamento-premium'
 import { StatusFilterTabs, type StatusFilterOption } from '@/components/tiss/status-filter-tabs'
-import { HistoryDrawer } from '@/components/tiss/HistoryDrawer'
 import { AccountElaborationTab } from '@/components/tiss/account-elaboration-tab'
 import { TissPresetHelpButton } from '@/components/tiss/tiss-contextual-help'
 import { TissRevenueRadarCard } from '@/components/tiss/TissRevenueRadarCard'
+
+const NewGuideDialog = dynamic(
+    () => import('./new-guide-dialog').then((m) => m.NewGuideDialog),
+    { ssr: false }
+)
+const GuideValidationPanel = dynamic(
+    () => import('@/components/tiss/guide-validation-panel').then((m) => m.GuideValidationPanel),
+    { ssr: false }
+)
+const CancelGuideDialog = dynamic(
+    () => import('@/components/tiss/cancel-guide-dialog').then((m) => m.CancelGuideDialog),
+    { ssr: false }
+)
+const GuidePrintModal = dynamic(
+    () => import('@/components/tiss/guide-print-modal').then((m) => m.GuidePrintModal),
+    { ssr: false }
+)
+const HistoryDrawer = dynamic(
+    () => import('@/components/tiss/HistoryDrawer').then((m) => m.HistoryDrawer),
+    { ssr: false }
+)
 
 interface TissGuia {
     id: string
@@ -102,10 +119,12 @@ function LegacyTissPage() {
     const [periodMonth, setPeriodMonth] = useState('')
     const [sectionView, setSectionView] = useState<'elaboracao' | 'guias'>('elaboracao')
     const [tab, setTab] = useState('all')
-    const [isLoading, setIsLoading] = useState(true)
+    const [isLoading, setIsLoading] = useState(false)
+    const [guiasLoaded, setGuiasLoaded] = useState(false)
     const [guias, setGuias] = useState<TissGuia[]>([])
+    const [mountNewGuide, setMountNewGuide] = useState(false)
 
-    const fetchGuias = async () => {
+    const fetchGuias = useCallback(async () => {
         setIsLoading(true)
         try {
             const response = await fetch('/api/tiss/guides?limit=100')
@@ -120,12 +139,15 @@ function LegacyTissPage() {
             setGuias([])
         } finally {
             setIsLoading(false)
+            setGuiasLoaded(true)
         }
-    }
+    }, [])
 
     useEffect(() => {
-        fetchGuias()
-    }, [])
+        if (sectionView === 'guias' && !guiasLoaded) {
+            fetchGuias()
+        }
+    }, [sectionView, guiasLoaded, fetchGuias])
 
     const getStatusBadge = (status: TissGuia['status']) => {
         switch (status) {
@@ -201,7 +223,18 @@ function LegacyTissPage() {
                         <span>Importar XML</span>
                     </Button>
                     <TissPresetHelpButton topicKey="tiss-elaboracao-contas" triggerLabel="Ajuda TISS" />
-                    <NewGuideDialog onSuccess={fetchGuias} overridePremium={false} />
+                    {mountNewGuide ? (
+                        <NewGuideDialog onSuccess={fetchGuias} overridePremium={false} defaultOpen={true} />
+                    ) : (
+                        <Button
+                            type="button"
+                            onClick={() => setMountNewGuide(true)}
+                            className="h-9 min-h-[36px] px-3.5 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap"
+                        >
+                            <Plus className="w-3.5 h-3.5 shrink-0" />
+                            <span>Nova Guia</span>
+                        </Button>
+                    )}
                 </div>
             </div>
 
@@ -220,7 +253,7 @@ function LegacyTissPage() {
                     onClick={() => setSectionView('guias')}
                     className="h-9 min-h-[36px] px-3.5 text-xs font-medium rounded-md shadow-none"
                 >
-                    Guias TISS ({guias.length})
+                    {guiasLoaded ? `Guias TISS (${guias.length})` : 'Guias TISS'}
                 </Button>
             </div>
 
@@ -466,8 +499,10 @@ function PremiumTissPage() {
     const [periodMonth, setPeriodMonth] = useState('')
     const [sectionView, setSectionView] = useState<'elaboracao' | 'guias'>('elaboracao')
     const [tab, setTab] = useState('all')
-    const [isLoading, setIsLoading] = useState(true)
+    const [isLoading, setIsLoading] = useState(false)
+    const [guiasLoaded, setGuiasLoaded] = useState(false)
     const [guias, setGuias] = useState<TissGuia[]>([])
+    const [mountNewGuide, setMountNewGuide] = useState(false)
 
     // Estados para modais de ações G3, G4, G6
     const [validationGuide, setValidationGuide] = useState<TissGuia | null>(null)
@@ -486,7 +521,7 @@ function PremiumTissPage() {
         { value: 'paga', label: 'Pagas', count: guias.filter((g) => g.status === 'paga').length },
     ]
 
-    const fetchGuias = async () => {
+    const fetchGuias = useCallback(async () => {
         setIsLoading(true)
         try {
             const response = await fetch('/api/tiss/guides?limit=100')
@@ -501,12 +536,15 @@ function PremiumTissPage() {
             setGuias([])
         } finally {
             setIsLoading(false)
+            setGuiasLoaded(true)
         }
-    }
+    }, [])
 
     useEffect(() => {
-        fetchGuias()
-    }, [])
+        if (sectionView === 'guias' && !guiasLoaded) {
+            fetchGuias()
+        }
+    }, [sectionView, guiasLoaded, fetchGuias])
 
     const handleDuplicate = async (guiaId: string) => {
         setIsDuplicatingId(guiaId)
@@ -560,55 +598,69 @@ function PremiumTissPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
-                <div className="min-w-0">
-                    <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
-                        <Receipt className="w-6 h-6 shrink-0" />
-                        <span>Faturamento TISS</span>
-                        <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 border-emerald-300 font-mono text-xs">
-                            PREMIUM
-                        </Badge>
-                    </h1>
-                    <p className="text-muted-foreground text-xs mt-0.5">
-                        Gestão integral de faturamento conforme padrão ANS com prevenção ativa de glosas
-                    </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                    <Button asChild variant="outline" className="h-9 min-h-[36px] px-3 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap">
-                        <Link href="/dashboard/tiss/batches" prefetch={false}>
-                            <FileText className="w-3.5 h-3.5 shrink-0" />
-                            <span>Remessas / Lotes</span>
-                        </Link>
-                    </Button>
-                    <Button asChild variant="outline" className="h-9 min-h-[36px] px-3 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100">
-                        <Link href="/dashboard/tiss/glosas" prefetch={false}>
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>Glosas</span>
-                        </Link>
-                    </Button>
-                    <Button asChild variant="outline" className="h-9 min-h-[36px] px-3 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap">
-                        <Link href="/dashboard/tiss/reports/loss-analysis" prefetch={false}>
-                            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
-                            <span>BI de Perdas</span>
-                        </Link>
-                    </Button>
-                    <Button asChild variant="outline" className="h-9 min-h-[36px] px-3 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap">
-                        <Link href="/dashboard/tiss/migration" prefetch={false}>
-                            <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
-                            <span>Migração</span>
-                        </Link>
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="h-9 min-h-[36px] px-3 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap"
-                        onClick={() => setIsImportModalOpen(true)}
-                    >
-                        <Upload className="w-3.5 h-3.5 shrink-0" />
-                        <span>Importar XML</span>
-                    </Button>
-                    <TissPresetHelpButton topicKey="tiss-elaboracao-contas" triggerLabel="Ajuda TISS" />
-                    <NewGuideDialog onSuccess={fetchGuias} overridePremium={true} />
+            <div className="flex flex-col gap-3 pb-3 border-b border-border">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                                Faturamento TISS
+                            </h1>
+                            <Badge variant="secondary" className="bg-emerald-50 text-emerald-800 border-emerald-200 font-medium text-[11px]">
+                                Premium
+                            </Badge>
+                        </div>
+                        <p className="text-muted-foreground text-xs mt-0.5">
+                            Gestão integral de faturamento conforme padrão ANS com prevenção ativa de glosas
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <Button asChild variant="outline" className="h-9 px-2.5 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap">
+                            <Link href="/dashboard/tiss/batches" prefetch={false}>
+                                <FileText className="w-3.5 h-3.5 shrink-0" />
+                                <span>Lotes</span>
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline" className="h-9 px-2.5 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100">
+                            <Link href="/dashboard/tiss/glosas" prefetch={false}>
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>Glosas</span>
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline" className="h-9 px-2.5 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap">
+                            <Link href="/dashboard/tiss/reports/loss-analysis" prefetch={false}>
+                                <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+                                <span>BI de Perdas</span>
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline" className="h-9 px-2.5 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap">
+                            <Link href="/dashboard/tiss/migration" prefetch={false}>
+                                <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+                                <span>Migração</span>
+                            </Link>
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-9 px-2.5 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap"
+                            onClick={() => setIsImportModalOpen(true)}
+                        >
+                            <Upload className="w-3.5 h-3.5 shrink-0" />
+                            <span>Importar XML</span>
+                        </Button>
+                        <TissPresetHelpButton topicKey="tiss-elaboracao-contas" triggerLabel="Ajuda" />
+                        {mountNewGuide ? (
+                            <NewGuideDialog onSuccess={fetchGuias} overridePremium={true} defaultOpen={true} />
+                        ) : (
+                            <Button
+                                type="button"
+                                onClick={() => setMountNewGuide(true)}
+                                className="h-9 px-3.5 gap-1.5 text-xs font-medium rounded-md shadow-none shrink-0 whitespace-nowrap"
+                            >
+                                <Plus className="w-3.5 h-3.5 shrink-0" />
+                                <span>Nova Guia</span>
+                            </Button>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -630,7 +682,7 @@ function PremiumTissPage() {
                     onClick={() => setSectionView('guias')}
                     className="h-9 min-h-[36px] px-3.5 text-xs font-medium rounded-md shadow-none"
                 >
-                    Guias TISS ({guias.length})
+                    {guiasLoaded ? `Guias TISS (${guias.length})` : 'Guias TISS'}
                 </Button>
             </div>
 
@@ -872,13 +924,15 @@ function PremiumTissPage() {
             )}
 
             {/* Gaveta de Histórico e Auditoria F2 */}
-            <HistoryDrawer
-                open={Boolean(historyGuideId)}
-                onOpenChange={(open) => !open && setHistoryGuideId(null)}
-                entityType="tiss_guide"
-                entityId={historyGuideId || ''}
-                title="Histórico da Guia TISS"
-            />
+            {historyGuideId && (
+                <HistoryDrawer
+                    open={Boolean(historyGuideId)}
+                    onOpenChange={(open) => !open && setHistoryGuideId(null)}
+                    entityType="tiss_guide"
+                    entityId={historyGuideId}
+                    title="Histórico da Guia TISS"
+                />
+            )}
                 </>
             )}
 

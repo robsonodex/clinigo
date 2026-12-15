@@ -917,7 +917,7 @@ export async function middleware(request: NextRequest) {
                     clinic_id: profile.clinic_id,
                     is_coordinator: Boolean(profile.is_coordinator),
                     full_name: profile.full_name || null,
-                    expiresAt: now + 60_000, // 60s TTL
+                    expiresAt: now + 120_000, // 120s TTL
                 })
             }
         }
@@ -967,7 +967,7 @@ export async function middleware(request: NextRequest) {
                     clinic = clinicRes.data
                     _clinicStatusCache.set(userClinicId, {
                         data: clinic,
-                        expiresAt: now + 60_000, // 60s TTL
+                        expiresAt: now + 120_000, // 120s TTL
                     })
                 }
             }
@@ -1305,9 +1305,10 @@ export async function middleware(request: NextRequest) {
         finalResponse.headers.set('x-debug-mw-matched', 'true')
         finalResponse.headers.set('x-debug-mw-ts', Date.now().toString())
 
-        // Log de atividade limpo em 1 linha (Dozzle) apenas para navegações reais (ignora prefetches automáticos de <Link>)
+        // Log de atividade limpo em 1 linha (Dozzle) apenas para navegações reais (ignora prefetches automáticos de <Link>/Next 16)
         const isPrefetchRequest =
-            request.headers.get('next-router-prefetch') === '1' ||
+            request.headers.get('next-router-prefetch') !== null ||
+            request.headers.get('next-router-segment-prefetch') !== null ||
             request.headers.get('purpose') === 'prefetch' ||
             request.headers.get('sec-purpose') === 'prefetch'
 

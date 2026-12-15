@@ -464,8 +464,8 @@ export function AccountElaborationTab({ onUpdated }: { onUpdated?: () => void })
 
                 <CardContent className="space-y-4">
                     {/* Barra de Filtros e Pesquisa */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-                        <div className="lg:col-span-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3">
+                        <div className="sm:col-span-2 xl:col-span-3 min-w-0">
                             <Label className="text-xs text-muted-foreground mb-1 block">
                                 Pesquisa Atendimento / Paciente
                             </Label>
@@ -475,15 +475,15 @@ export function AccountElaborationTab({ onUpdated }: { onUpdated?: () => void })
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     placeholder="Paciente, nº conta/guia, senha ou TUSS..."
-                                    className="h-10 min-h-[40px] pl-9 text-xs"
+                                    className="h-9 pl-9 text-xs rounded-md"
                                 />
                             </div>
                         </div>
 
-                        <div>
+                        <div className="xl:col-span-2 min-w-0">
                             <Label className="text-xs text-muted-foreground mb-1 block">Status</Label>
                             <Select value={stageFilter} onValueChange={setStageFilter}>
-                                <SelectTrigger className="min-h-[44px] text-xs">
+                                <SelectTrigger className="h-9 text-xs rounded-md">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -496,10 +496,10 @@ export function AccountElaborationTab({ onUpdated }: { onUpdated?: () => void })
                             </Select>
                         </div>
 
-                        <div>
+                        <div className="xl:col-span-2 min-w-0">
                             <Label className="text-xs text-muted-foreground mb-1 block">Convênio</Label>
                             <Select value={insuranceFilter} onValueChange={setInsuranceFilter}>
-                                <SelectTrigger className="min-h-[44px] text-xs">
+                                <SelectTrigger className="h-9 text-xs rounded-md">
                                     <SelectValue placeholder="Todos" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -513,10 +513,10 @@ export function AccountElaborationTab({ onUpdated }: { onUpdated?: () => void })
                             </Select>
                         </div>
 
-                        <div>
+                        <div className="xl:col-span-2 min-w-0">
                             <Label className="text-xs text-muted-foreground mb-1 block">Profissional</Label>
                             <Select value={doctorFilter} onValueChange={setDoctorFilter}>
-                                <SelectTrigger className="min-h-[44px] text-xs">
+                                <SelectTrigger className="h-9 text-xs rounded-md">
                                     <SelectValue placeholder="Todos" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -530,23 +530,23 @@ export function AccountElaborationTab({ onUpdated }: { onUpdated?: () => void })
                             </Select>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-1.5">
-                            <div>
+                        <div className="sm:col-span-2 xl:col-span-3 grid grid-cols-2 gap-2 min-w-0">
+                            <div className="min-w-0">
                                 <Label className="text-xs text-muted-foreground mb-1 block">De</Label>
                                 <Input
                                     type="date"
                                     value={startDate}
                                     onChange={(e) => setStartDate(e.target.value)}
-                                    className="min-h-[44px] text-xs px-2"
+                                    className="h-9 text-xs px-2 rounded-md w-full min-w-0"
                                 />
                             </div>
-                            <div>
+                            <div className="min-w-0">
                                 <Label className="text-xs text-muted-foreground mb-1 block">Até</Label>
                                 <Input
                                     type="date"
                                     value={endDate}
                                     onChange={(e) => setEndDate(e.target.value)}
-                                    className="min-h-[44px] text-xs px-2"
+                                    className="h-9 text-xs px-2 rounded-md w-full min-w-0"
                                 />
                             </div>
                         </div>

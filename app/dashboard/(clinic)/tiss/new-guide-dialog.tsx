@@ -53,6 +53,7 @@ import { useFaturamentoPremium } from '@/lib/tiss/use-faturamento-premium';
 export interface NewGuideDialogProps {
     onSuccess: () => void;
     overridePremium?: boolean;
+    defaultOpen?: boolean;
 }
 
 // =============================================================================
@@ -69,8 +70,8 @@ const legacyGuideSchema = z.object({
 
 type LegacyGuideFormValues = z.infer<typeof legacyGuideSchema>;
 
-function LegacyNewGuideDialog({ onSuccess }: { onSuccess: () => void }) {
-    const [open, setOpen] = useState(false);
+function LegacyNewGuideDialog({ onSuccess, defaultOpen = false }: { onSuccess: () => void; defaultOpen?: boolean }) {
+    const [open, setOpen] = useState(defaultOpen);
     const [isLoading, setIsLoading] = useState(false);
 
     const form = useForm<LegacyGuideFormValues>({
@@ -228,8 +229,8 @@ interface InsuranceItem {
     };
 }
 
-function PremiumNewGuideDialog({ onSuccess }: { onSuccess: () => void }) {
-    const [open, setOpen] = useState(false);
+function PremiumNewGuideDialog({ onSuccess, defaultOpen = false }: { onSuccess: () => void; defaultOpen?: boolean }) {
+    const [open, setOpen] = useState(defaultOpen);
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [isLoading, setIsLoading] = useState(false);
     const [isCheckingEligibility, setIsCheckingEligibility] = useState(false);
@@ -844,8 +845,8 @@ export function NewGuideDialog(props: NewGuideDialogProps) {
     const effectivePremium = props.overridePremium !== undefined ? props.overridePremium : isPremium;
 
     if (!effectivePremium) {
-        return <LegacyNewGuideDialog onSuccess={props.onSuccess} />;
+        return <LegacyNewGuideDialog onSuccess={props.onSuccess} defaultOpen={props.defaultOpen} />;
     }
 
-    return <PremiumNewGuideDialog onSuccess={props.onSuccess} />;
+    return <PremiumNewGuideDialog onSuccess={props.onSuccess} defaultOpen={props.defaultOpen} />;
 }
