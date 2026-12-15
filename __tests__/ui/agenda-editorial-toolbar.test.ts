@@ -60,6 +60,10 @@ describe('Agenda CliniGo — Proposta A Editorial, Zero Redundância e Dia/Seman
         expect(agendaSrc).toContain('setBatchCleaningOpen(true)')
         expect(agendaSrc).toContain('disabled={isDoctor && !isCoordinator}')
         expect(agendaSrc).toContain('Filtros ativos:')
+        // Filtro de profissionais exibe nome completo em linha própria sem esmagar com especialidade shrink-0
+        expect(agendaSrc).toContain('w-[350px]')
+        expect(agendaSrc).toContain('text-xs font-semibold leading-snug break-words')
+        expect(agendaSrc).not.toContain('({doctor.specialty || \'Geral\'})')
     })
 
     test('oferece os 3 modos de visualização da grade (Cards, Paralelo e Timeline por Terapeuta) com persistência por usuário', () => {

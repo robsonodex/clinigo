@@ -1061,8 +1061,9 @@ export default function AgendaPage() {
                                     <Button
                                         type="button"
                                         variant="ghost"
+                                        title={selectedTherapistLabel}
                                         className={cn(
-                                            'h-8 px-2.5 text-xs font-medium rounded-lg gap-1.5 border transition-colors max-w-[230px]',
+                                            'h-8 px-2.5 text-xs font-medium rounded-lg gap-1.5 border transition-colors max-w-[260px]',
                                             selectedDoctorIds.length > 0
                                                 ? 'bg-[#E6F2EE] border-[#B6D9CE] text-[#155E4B] hover:bg-[#D9ECE5] dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300'
                                                 : 'border-transparent text-[#3A4F48] hover:bg-[#F2F5F3] hover:text-[#0F1F1B] dark:text-slate-300 dark:hover:bg-slate-800'
@@ -1079,7 +1080,7 @@ export default function AgendaPage() {
                                         )}
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="w-[300px] max-h-[380px] overflow-y-auto p-1.5 space-y-1">
+                                <DropdownMenuContent align="start" className="w-[350px] max-w-[calc(100vw-2rem)] max-h-[420px] overflow-y-auto p-1.5 space-y-1">
                                     <div className="flex items-center justify-between px-2 py-1.5 border-b mb-1">
                                         <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Filtrar profissionais</span>
                                         <div className="flex items-center gap-1.5">
@@ -1134,28 +1135,32 @@ export default function AgendaPage() {
                                                     ))
                                                 }}
                                                 className={cn(
-                                                    'w-full flex items-center justify-between p-2 rounded-md text-left text-xs font-medium transition-colors',
+                                                    'w-full flex items-start justify-between gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors',
                                                     isSelected
-                                                        ? 'bg-[#E6F2EE] dark:bg-emerald-950/50 text-[#0F3D31] dark:text-emerald-200 font-semibold'
+                                                        ? 'bg-[#E6F2EE] dark:bg-emerald-950/50 text-[#0F3D31] dark:text-emerald-200'
                                                         : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
                                                 )}
                                             >
-                                                <div className="flex items-center gap-2 truncate mr-2">
+                                                <div className="flex items-start gap-2.5 min-w-0 flex-1">
                                                     <span
                                                         className={cn(
-                                                            'w-2 h-2 rounded-full shrink-0',
+                                                            'w-2 h-2 rounded-full shrink-0 mt-1.5',
                                                             avail?.isBusy ? 'bg-rose-500' : 'bg-[#155E4B]'
                                                         )}
                                                         title={avail?.isBusy ? 'Em atendimento' : 'Livre agora'}
                                                     />
-                                                    <span className="truncate">{doctor.user?.full_name || 'Profissional'}</span>
-                                                    <span className="text-[11px] text-muted-foreground font-normal shrink-0">
-                                                        ({doctor.specialty || 'Geral'})
-                                                    </span>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="text-xs font-semibold leading-snug break-words text-[#0F1F1B] dark:text-slate-100">
+                                                            {doctor.user?.full_name || 'Profissional'}
+                                                        </div>
+                                                        <div className="text-[11px] text-muted-foreground font-normal leading-tight mt-0.5 break-words">
+                                                            {doctor.specialty || 'Geral'} · {avail?.isBusy ? 'Em atendimento' : 'Livre agora'}
+                                                        </div>
+                                                    </div>
                                                 </div>
                                                 <div
                                                     className={cn(
-                                                        'w-4 h-4 rounded flex items-center justify-center border shrink-0',
+                                                        'w-4 h-4 rounded flex items-center justify-center border shrink-0 mt-0.5',
                                                         isSelected ? 'bg-[#155E4B] border-[#155E4B] text-white' : 'border-slate-300 dark:border-slate-600'
                                                     )}
                                                 >
@@ -1363,14 +1368,21 @@ export default function AgendaPage() {
                                                                 ))
                                                             }}
                                                             className={cn(
-                                                                'w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs border transition-colors',
+                                                                'w-full flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg text-left border transition-colors',
                                                                 isSelected
-                                                                    ? 'bg-[#E6F2EE] border-[#B6D9CE] text-[#0F3D31] font-semibold'
+                                                                    ? 'bg-[#E6F2EE] border-[#B6D9CE] text-[#0F3D31]'
                                                                     : 'bg-white dark:bg-slate-900 border-[#E3EAE6] dark:border-slate-800 text-slate-700 dark:text-slate-300'
                                                             )}
                                                         >
-                                                            <span className="truncate">{doctor.user?.full_name || 'Profissional'}</span>
-                                                            {isSelected && <Check className="h-3.5 w-3.5 text-[#155E4B] shrink-0" />}
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="text-xs font-semibold leading-snug break-words">
+                                                                    {doctor.user?.full_name || 'Profissional'}
+                                                                </div>
+                                                                <div className="text-[11px] text-muted-foreground leading-tight mt-0.5 break-words">
+                                                                    {doctor.specialty || 'Geral'}
+                                                                </div>
+                                                            </div>
+                                                            {isSelected && <Check className="h-3.5 w-3.5 text-[#155E4B] shrink-0 mt-0.5" />}
                                                         </button>
                                                     )
                                                 })}
