@@ -1,8 +1,15 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { createClient } from '@/lib/supabase/server'
-import { NextRequest, NextResponse } from 'next/server'
+import { resolveClinicId } from '@/lib/utils/resolve-clinic-id'
+import { NextResponse } from 'next/server'
 
-// GET: Financial summary and reports
+function getEffectivePaidDate(entry: { payment_date?: string | null; paid_at?: string | null; due_date?: string | null }): string {
+    if (entry.payment_date) return String(entry.payment_date).slice(0, 10)
+    if (entry.paid_at) return String(entry.paid_at).slice(0, 10)
+    return String(entry.due_date || '').slice(0, 10)
+}
+
+// GET: Financial summary and reports (somente colunas reais de public.financial_entries)
 export const GET = withAxiom(async (request: AxiomRequest) => {
     try {
         const supabase = await createClient()
@@ -14,11 +21,19 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
 
         const { data: userData } = await supabase
             .from('users')
-            .select('clinic_id')
+            .select('clinic_id, role')
             .eq('id', user.id)
             .single()
 
-        const clinicId = (userData as any)?.clinic_id
+        const role = String((userData as any)?.role || '').toUpperCase()
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL'].includes(role)) {
+            return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
+        }
+
+        const { clinicId } = await resolveClinicId({
+            profileClinicId: (userData as any)?.clinic_id,
+            profileRole: role,
+        })
         if (!clinicId) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 400 })
         }
@@ -27,20 +42,19 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         const reportType = searchParams.get('type') || 'summary'
         const startDate = searchParams.get('start_date') || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0]
         const endDate = searchParams.get('end_date') || new Date().toISOString().split('T')[0]
-        const accountId = searchParams.get('account_id')
 
         switch (reportType) {
             case 'summary':
                 return await getFinancialSummary(supabase, clinicId, startDate, endDate)
 
             case 'cash_flow':
-                return await getCashFlow(supabase, clinicId, startDate, endDate, accountId)
+                return await getCashFlow(supabase, clinicId, startDate, endDate)
 
             case 'expenses_by_category':
-                return await getExpensesByCategory(supabase, clinicId, startDate, endDate)
+                return await getByCategory(supabase, clinicId, startDate, endDate, 'EXPENSE')
 
             case 'income_by_category':
-                return await getIncomeByCategory(supabase, clinicId, startDate, endDate)
+                return await getByCategory(supabase, clinicId, startDate, endDate, 'INCOME')
 
             case 'dre':
                 return await getDRE(supabase, clinicId, startDate, endDate)
@@ -56,24 +70,19 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
 })
 
 async function getFinancialSummary(supabase: any, clinicId: string, startDate: string, endDate: string) {
-    // Try database function first
-    const { data, error } = await supabase.rpc('get_financial_summary', {
-        p_clinic_id: clinicId,
-        p_start_date: startDate,
-        p_end_date: endDate
-    })
-
-    if (!error && data?.[0]) {
-        return NextResponse.json({ summary: data[0] })
-    }
-
-    // Fallback to manual calculation
-    const { data: entries } = await supabase
+    const todayIso = new Date().toISOString().split('T')[0]
+    const { data: entries, error } = await supabase
         .from('financial_entries')
-        .select('entry_type, status, amount')
+        .select('entry_type, status, amount, due_date')
         .eq('clinic_id', clinicId)
+        .neq('status', 'CANCELLED')
         .gte('due_date', startDate)
         .lte('due_date', endDate)
+
+    if (error) {
+        console.error('Financial summary query error:', error)
+        return NextResponse.json({ error: 'Erro ao calcular resumo financeiro' }, { status: 500 })
+    }
 
     const summary = {
         total_income: 0,
@@ -93,11 +102,14 @@ async function getFinancialSummary(supabase: any, clinicId: string, startDate: s
             if (isIncome) summary.total_income += entryAmount
             else summary.total_expense += entryAmount
         } else if (entry.status === 'PENDING') {
-            if (isIncome) summary.pending_income += entryAmount
-            else summary.pending_expense += entryAmount
-        } else if (entry.status === 'OVERDUE') {
-            if (isIncome) summary.overdue_income += entryAmount
-            else summary.overdue_expense += entryAmount
+            const isOverdue = Boolean(entry.due_date) && String(entry.due_date).slice(0, 10) < todayIso
+            if (isOverdue) {
+                if (isIncome) summary.overdue_income += entryAmount
+                else summary.overdue_expense += entryAmount
+            } else {
+                if (isIncome) summary.pending_income += entryAmount
+                else summary.pending_expense += entryAmount
+            }
         }
     }
 
@@ -106,40 +118,28 @@ async function getFinancialSummary(supabase: any, clinicId: string, startDate: s
     return NextResponse.json({ summary })
 }
 
-async function getCashFlow(supabase: any, clinicId: string, startDate: string, endDate: string, accountId: string | null) {
-    // Try database function
-    const { data, error } = await supabase.rpc('get_cash_flow', {
-        p_clinic_id: clinicId,
-        p_start_date: startDate,
-        p_end_date: endDate,
-        p_account_id: accountId
-    })
-
-    if (!error && data) {
-        return NextResponse.json({ cashFlow: data })
-    }
-
-    // Fallback
-    let query = supabase
+async function getCashFlow(supabase: any, clinicId: string, startDate: string, endDate: string) {
+    const { data: entries, error } = await supabase
         .from('financial_entries')
-        .select('entry_type, status, amount_paid, paid_date')
+        .select('entry_type, status, amount, payment_date, paid_at, due_date')
         .eq('clinic_id', clinicId)
         .eq('status', 'PAID')
-        .gte('paid_date', startDate)
-        .lte('paid_date', endDate)
-        .order('paid_date')
+        .order('due_date', { ascending: true })
+        .limit(5000)
 
-    if (accountId) query = query.eq('account_id', accountId)
-
-    const { data: entries } = await query
+    if (error) {
+        console.error('Cash flow query error:', error)
+        return NextResponse.json({ error: 'Erro ao calcular fluxo financeiro' }, { status: 500 })
+    }
 
     const grouped: Record<string, { income: number; expense: number }> = {}
 
     for (const entry of entries || []) {
-        const day = entry.paid_date
+        const day = getEffectivePaidDate(entry)
+        if (!day || day < startDate || day > endDate) continue
         if (!grouped[day]) grouped[day] = { income: 0, expense: 0 }
 
-        const paidVal = Number(entry.amount_paid) || 0
+        const paidVal = Number(entry.amount) || 0
         if (entry.entry_type === 'INCOME') {
             grouped[day].income += paidVal
         } else {
@@ -164,108 +164,82 @@ async function getCashFlow(supabase: any, clinicId: string, startDate: string, e
     return NextResponse.json({ cashFlow })
 }
 
-async function getExpensesByCategory(supabase: any, clinicId: string, startDate: string, endDate: string) {
-    const { data, error } = await supabase.rpc('get_expenses_by_category', {
-        p_clinic_id: clinicId,
-        p_start_date: startDate,
-        p_end_date: endDate
-    })
-
-    if (!error && data) {
-        return NextResponse.json({ categories: data })
-    }
-
-    // Fallback
-    const { data: entries } = await supabase
+async function getByCategory(
+    supabase: any,
+    clinicId: string,
+    startDate: string,
+    endDate: string,
+    entryType: 'INCOME' | 'EXPENSE'
+) {
+    const { data: entries, error } = await supabase
         .from('financial_entries')
         .select(`
-      amount_paid,
+      amount,
+      payment_date,
+      paid_at,
+      due_date,
       category:financial_categories(id, name, color)
     `)
         .eq('clinic_id', clinicId)
-        .eq('entry_type', 'EXPENSE')
+        .eq('entry_type', entryType)
         .eq('status', 'PAID')
-        .gte('paid_date', startDate)
-        .lte('paid_date', endDate)
+        .limit(5000)
+
+    if (error) {
+        console.error('Category breakdown query error:', error)
+        return NextResponse.json({ error: 'Erro ao agrupar por categoria' }, { status: 500 })
+    }
 
     const grouped: Record<string, { name: string; color: string; amount: number }> = {}
     let total = 0
 
     for (const entry of entries || []) {
+        const day = getEffectivePaidDate(entry)
+        if (!day || day < startDate || day > endDate) continue
+
         const cat = entry.category || { id: 'other', name: 'Sem categoria', color: '#6B7280' }
         const key = cat.id || 'other'
 
         if (!grouped[key]) {
             grouped[key] = { name: cat.name, color: cat.color, amount: 0 }
         }
-        const paidVal = Number(entry.amount_paid) || 0
+        const paidVal = Number(entry.amount) || 0
         grouped[key].amount += paidVal
         total += paidVal
     }
 
-    const categories = Object.entries(grouped).map(([id, data]) => ({
-        category_id: id,
-        category_name: data.name,
-        category_color: data.color,
-        total_amount: data.amount,
-        percentage: total > 0 ? ((data.amount / total) * 100).toFixed(2) : 0
-    })).sort((a, b) => b.total_amount - a.total_amount)
-
-    return NextResponse.json({ categories })
-}
-
-async function getIncomeByCategory(supabase: any, clinicId: string, startDate: string, endDate: string) {
-    const { data: entries } = await supabase
-        .from('financial_entries')
-        .select(`
-      amount_paid,
-      category:financial_categories(id, name, color)
-    `)
-        .eq('clinic_id', clinicId)
-        .eq('entry_type', 'INCOME')
-        .eq('status', 'PAID')
-        .gte('paid_date', startDate)
-        .lte('paid_date', endDate)
-
-    const grouped: Record<string, { name: string; color: string; amount: number }> = {}
-    let total = 0
-
-    for (const entry of entries || []) {
-        const cat = entry.category || { id: 'other', name: 'Sem categoria', color: '#6B7280' }
-        const key = cat.id || 'other'
-
-        if (!grouped[key]) {
-            grouped[key] = { name: cat.name, color: cat.color, amount: 0 }
-        }
-        const paidVal = Number(entry.amount_paid) || 0
-        grouped[key].amount += paidVal
-        total += paidVal
-    }
-
-    const categories = Object.entries(grouped).map(([id, data]) => ({
-        category_id: id,
-        category_name: data.name,
-        category_color: data.color,
-        total_amount: data.amount,
-        percentage: total > 0 ? ((data.amount / total) * 100).toFixed(2) : 0
-    })).sort((a, b) => b.total_amount - a.total_amount)
+    const categories = Object.entries(grouped)
+        .map(([id, data]) => ({
+            category_id: id,
+            category_name: data.name,
+            category_color: data.color,
+            total_amount: data.amount,
+            percentage: total > 0 ? ((data.amount / total) * 100).toFixed(2) : 0
+        }))
+        .sort((a, b) => b.total_amount - a.total_amount)
 
     return NextResponse.json({ categories })
 }
 
 async function getDRE(supabase: any, clinicId: string, startDate: string, endDate: string) {
-    // Get income and expenses grouped by category
-    const { data: entries } = await supabase
+    const { data: entries, error } = await supabase
         .from('financial_entries')
         .select(`
       entry_type,
-      amount_paid,
+      amount,
+      payment_date,
+      paid_at,
+      due_date,
       category:financial_categories(id, name)
     `)
         .eq('clinic_id', clinicId)
         .eq('status', 'PAID')
-        .gte('paid_date', startDate)
-        .lte('paid_date', endDate)
+        .limit(5000)
+
+    if (error) {
+        console.error('Summary DRE query error:', error)
+        return NextResponse.json({ error: 'Erro ao calcular DRE' }, { status: 500 })
+    }
 
     const income: Record<string, number> = {}
     const expenses: Record<string, number> = {}
@@ -273,14 +247,18 @@ async function getDRE(supabase: any, clinicId: string, startDate: string, endDat
     let totalExpenses = 0
 
     for (const entry of entries || []) {
+        const day = getEffectivePaidDate(entry)
+        if (!day || day < startDate || day > endDate) continue
+
         const catName = entry.category?.name || 'Outros'
+        const val = Number(entry.amount) || 0
 
         if (entry.entry_type === 'INCOME') {
-            income[catName] = (income[catName] || 0) + entry.amount_paid
-            totalIncome += entry.amount_paid
+            income[catName] = (income[catName] || 0) + val
+            totalIncome += val
         } else {
-            expenses[catName] = (expenses[catName] || 0) + entry.amount_paid
-            totalExpenses += entry.amount_paid
+            expenses[catName] = (expenses[catName] || 0) + val
+            totalExpenses += val
         }
     }
 
@@ -296,4 +274,3 @@ async function getDRE(supabase: any, clinicId: string, startDate: string, endDat
         }
     })
 }
-

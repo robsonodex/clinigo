@@ -108,30 +108,28 @@ export const DELETE = withAxiom(async (request: AxiomRequest) => {
 
         // STEP 2.5: Pré-deletar registros filhos em ordem para evitar statement timeout (57014) no Postgres
         const childTables = [
-            'tasks',
             'task_projects',
             'scheduled_billings',
-            'crm_deals',
             'crm_pipelines',
             'campaigns',
-            'contracts',
-            'patient_intakes',
             'prescriptions',
-            'exams',
             'medical_records',
-            'treatment_plans',
             'schedules',
             'appointments',
-            'financial_transactions',
             'clinic_bulletins',
-            'clinic_services',
             'patients',
             'doctors',
             'audit_logs',
-            'system_logs',
             'notifications',
             'users'
         ]
+
+        // system_logs usa target_clinic_id (FK ON DELETE SET NULL): desvincula preservando a trilha do Super Admin
+        try {
+            await serviceSupabase.from('system_logs').update({ target_clinic_id: null }).eq('target_clinic_id', clinicId)
+        } catch {
+            // Não-bloqueante
+        }
 
         for (const table of childTables) {
             try {

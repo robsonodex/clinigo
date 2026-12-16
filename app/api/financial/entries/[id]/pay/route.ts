@@ -1,8 +1,9 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { createClient } from '@/lib/supabase/server'
-import { NextRequest, NextResponse } from 'next/server'
+import { resolveClinicId } from '@/lib/utils/resolve-clinic-id'
+import { NextResponse } from 'next/server'
 
-// POST: Register payment for an entry
+// POST: Register payment (liquidação) for a financial entry using real columns of public.financial_entries
 export const POST = withAxiom(async (request: AxiomRequest, { params }: { params: Promise<{ id: string }> }) => {
     try {
         const supabase = await createClient()
@@ -19,13 +20,22 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
             .eq('id', user.id)
             .single()
 
-        const userRole = (profile as any)?.role
-        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')) {
+        const userRole = String((profile as any)?.role || '').toUpperCase()
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole)) {
             return NextResponse.json({ error: 'Acesso negado para registrar pagamentos' }, { status: 403 })
         }
 
+        const { clinicId: resolvedClinicId } = await resolveClinicId({
+            profileClinicId: (profile as any)?.clinic_id,
+            profileRole: userRole,
+        })
+
+        if (userRole !== 'SUPER_ADMIN' && !resolvedClinicId) {
+            return NextResponse.json({ error: 'Clínica não identificada' }, { status: 403 })
+        }
+
         const body = await request.json()
-        const { amount, payment_method, account_id, notes, paid_at } = body
+        const { amount, payment_method, paid_at, payment_date } = body
 
         const numericAmount = Number(amount)
         if (!Number.isFinite(numericAmount) || numericAmount <= 0 || !payment_method) {
@@ -34,17 +44,13 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
             }, { status: 400 })
         }
 
-        // Check entry exists, belongs to user's clinic, and get details
         let entryQuery = supabase
             .from('financial_entries')
-            .select('id, clinic_id, amount, amount_paid, discount, interest, status')
+            .select('id, clinic_id, amount, status, due_date, payment_date, paid_at')
             .eq('id', entryId)
 
-        if (userRole !== 'SUPER_ADMIN') {
-            if (!(profile as any)?.clinic_id) {
-                return NextResponse.json({ error: 'Clínica não identificada' }, { status: 403 })
-            }
-            entryQuery = entryQuery.eq('clinic_id', (profile as any).clinic_id)
+        if (resolvedClinicId) {
+            entryQuery = entryQuery.eq('clinic_id', resolvedClinicId)
         }
 
         const { data: entry, error: entryError } = await entryQuery.single()
@@ -61,40 +67,48 @@ export const POST = withAxiom(async (request: AxiomRequest, { params }: { params
             return NextResponse.json({ error: 'Lançamento cancelado' }, { status: 400 })
         }
 
-        // Create payment
-        const { data: payment, error: paymentError } = await supabase
-            .from('financial_entry_payments')
-            .insert({
-                entry_id: entryId,
-                amount,
-                payment_method,
-                account_id,
-                notes,
-                paid_at: paid_at || new Date().toISOString(),
-                created_by: user.id
+        const nowIso = new Date().toISOString()
+        const paidAtIso = paid_at ? String(paid_at) : nowIso
+        const paymentDateStr = payment_date
+            ? String(payment_date).slice(0, 10)
+            : paidAtIso.slice(0, 10)
+
+        const { data: updatedEntry, error: updateError } = await supabase
+            .from('financial_entries')
+            .update({
+                status: 'PAID',
+                amount: numericAmount,
+                payment_method: String(payment_method),
+                payment_date: paymentDateStr,
+                paid_at: paidAtIso,
+                updated_at: nowIso,
             })
-            .select()
+            .eq('id', entryId)
+            .eq('clinic_id', (entry as any).clinic_id)
+            .select(`
+        *,
+        category:financial_categories(id, name, color)
+      `)
             .single()
 
-        if (paymentError) {
-            console.error('Create payment error:', paymentError)
+        if (updateError || !updatedEntry) {
+            console.error('Update payment error:', updateError)
             return NextResponse.json({ error: 'Erro ao registrar pagamento' }, { status: 500 })
         }
 
-        // Get updated entry
-        const { data: updatedEntry } = await supabase
-            .from('financial_entries')
-            .select(`
-        *,
-        category:financial_categories(id, name, color),
-        payments:financial_entry_payments(*)
-      `)
-            .eq('id', entryId)
-            .single()
+        const normalizedEntry = {
+            ...updatedEntry,
+            paid_date: updatedEntry.payment_date || (updatedEntry.paid_at ? String(updatedEntry.paid_at).slice(0, 10) : null),
+        }
 
         return NextResponse.json({
-            payment,
-            entry: updatedEntry
+            payment: {
+                entry_id: entryId,
+                amount: numericAmount,
+                payment_method: String(payment_method),
+                paid_at: paidAtIso,
+            },
+            entry: normalizedEntry,
         })
     } catch (error) {
         request.log.error('financial/entries/[id]/pay', { error: error instanceof Error ? error.message : String(error) })

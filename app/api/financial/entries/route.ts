@@ -1,6 +1,15 @@
 import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { createClient } from '@/lib/supabase/server'
-import { NextRequest, NextResponse } from 'next/server'
+import { resolveClinicId } from '@/lib/utils/resolve-clinic-id'
+import { NextResponse } from 'next/server'
+
+function normalizeEntryResponse(entry: any) {
+    if (!entry) return entry
+    return {
+        ...entry,
+        paid_date: entry.payment_date || (entry.paid_at ? String(entry.paid_at).slice(0, 10) : null),
+    }
+}
 
 // GET: List financial entries with filters
 export const GET = withAxiom(async (request: AxiomRequest) => {
@@ -18,14 +27,18 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single()
 
-        const userRole = (userData as any)?.role
-        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')) {
+        const userRole = String((userData as any)?.role || '').toUpperCase()
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole)) {
             return NextResponse.json({ error: 'Acesso negado ao módulo financeiro' }, { status: 403 })
         }
 
+        const { clinicId: resolvedClinicId } = await resolveClinicId({
+            profileClinicId: (userData as any)?.clinic_id,
+            profileRole: userRole,
+        })
         const clinicId = userRole === 'SUPER_ADMIN'
-            ? (request.headers.get('x-clinic-id') || (userData as any)?.clinic_id)
-            : (userData as any)?.clinic_id
+            ? (request.headers.get('x-clinic-id') || resolvedClinicId)
+            : resolvedClinicId
         if (!clinicId) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 400 })
         }
@@ -36,10 +49,9 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         const categoryId = searchParams.get('category_id')
         const startDate = searchParams.get('start_date')
         const endDate = searchParams.get('end_date')
-        const patientId = searchParams.get('patient_id')
-        const doctorId = searchParams.get('doctor_id')
-        const page = parseInt(searchParams.get('page') || '1')
-        const limit = parseInt(searchParams.get('limit') || '20')
+        const appointmentId = searchParams.get('appointment_id')
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
+        const limit = Math.min(1000, Math.max(1, parseInt(searchParams.get('limit') || '20', 10) || 20))
         const offset = (page - 1) * limit
 
         let query = supabase
@@ -52,13 +64,12 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .order('due_date', { ascending: false })
             .range(offset, offset + limit - 1)
 
-        if (type) query = query.eq('entry_type', type)
-        if (status) query = query.eq('status', status)
+        if (type === 'INCOME' || type === 'EXPENSE') query = query.eq('entry_type', type)
+        if (status && ['PAID', 'PENDING', 'CANCELLED'].includes(status)) query = query.eq('status', status)
         if (categoryId) query = query.eq('category_id', categoryId)
         if (startDate) query = query.gte('due_date', startDate)
         if (endDate) query = query.lte('due_date', endDate)
-        if (patientId) query = query.eq('patient_id', patientId)
-        if (doctorId) query = query.eq('doctor_id', doctorId)
+        if (appointmentId) query = query.eq('appointment_id', appointmentId)
 
         const { data: entries, error, count } = await query
 
@@ -68,7 +79,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         }
 
         return NextResponse.json({
-            entries,
+            entries: (entries || []).map(normalizeEntryResponse),
             total: count || 0,
             page,
             limit,
@@ -97,14 +108,18 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             .eq('id', user.id)
             .single()
 
-        const userRole = (userData as any)?.role
-        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole || '')) {
+        const userRole = String((userData as any)?.role || '').toUpperCase()
+        if (!['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'].includes(userRole)) {
             return NextResponse.json({ error: 'Acesso negado ao módulo financeiro' }, { status: 403 })
         }
 
+        const { clinicId: resolvedClinicId } = await resolveClinicId({
+            profileClinicId: (userData as any)?.clinic_id,
+            profileRole: userRole,
+        })
         const clinicId = userRole === 'SUPER_ADMIN'
-            ? (request.headers.get('x-clinic-id') || (userData as any)?.clinic_id)
-            : (userData as any)?.clinic_id
+            ? (request.headers.get('x-clinic-id') || resolvedClinicId)
+            : resolvedClinicId
         if (!clinicId) {
             return NextResponse.json({ error: 'Clínica não encontrada' }, { status: 400 })
         }
@@ -114,55 +129,41 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             entry_type,
             category_id,
             description,
-            notes,
             amount,
             discount = 0,
             due_date,
-            competence_date,
             payment_method,
-            account_id,
-            patient_id,
             appointment_id,
-            doctor_id,
             recurrence = 'NONE',
             recurrence_end_date,
-            document_number,
-            tags = []
         } = body
 
         // Validate required fields & positive amount
-        if (!entry_type || !description || amount === undefined || amount === null || !due_date) {
+        if (!entry_type || !['INCOME', 'EXPENSE'].includes(entry_type) || !description || amount === undefined || amount === null || !due_date) {
             return NextResponse.json({ error: 'Campos obrigatórios ausentes' }, { status: 400 })
         }
-        if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+        const numericAmount = Number(amount)
+        if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
             return NextResponse.json({ error: 'O valor do lançamento deve ser maior que zero' }, { status: 400 })
         }
         if (Number(discount) < 0) {
             return NextResponse.json({ error: 'O desconto não pode ser negativo' }, { status: 400 })
         }
 
-        // Create entry
+        // Create entry using strictly real columns of public.financial_entries
         const { data: entry, error } = await supabase
             .from('financial_entries')
             .insert({
                 clinic_id: clinicId,
                 entry_type,
-                category_id,
-                description,
-                notes,
-                amount,
-                discount,
+                type: entry_type,
+                category_id: category_id || null,
+                description: String(description).trim(),
+                amount: numericAmount,
                 due_date,
-                competence_date: competence_date || due_date,
-                payment_method,
-                account_id,
-                patient_id,
-                appointment_id,
-                doctor_id,
-                recurrence,
-                recurrence_end_date,
-                document_number,
-                tags,
+                payment_method: payment_method || null,
+                appointment_id: appointment_id || null,
+                status: 'PENDING',
                 created_by: user.id
             })
             .select(`
@@ -181,7 +182,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             await generateRecurringEntries(supabase, entry, recurrence, new Date(recurrence_end_date))
         }
 
-        return NextResponse.json({ entry })
+        return NextResponse.json({ entry: normalizeEntryResponse(entry) })
     } catch (error) {
         request.log.error('financial/entries', { error: error instanceof Error ? error.message : String(error) })
         console.error('Financial create error:', error)
@@ -189,7 +190,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
     }
 })
 
-// Helper: Generate recurring entries
+// Helper: Generate recurring entries using real columns of public.financial_entries
 async function generateRecurringEntries(
     supabase: any,
     parentEntry: any,
@@ -216,18 +217,15 @@ async function generateRecurringEntries(
         entries.push({
             clinic_id: parentEntry.clinic_id,
             entry_type: parentEntry.entry_type,
-            category_id: parentEntry.category_id,
+            type: parentEntry.entry_type,
+            category_id: parentEntry.category_id || null,
             description: parentEntry.description,
-            notes: parentEntry.notes,
             amount: parentEntry.amount,
-            discount: parentEntry.discount,
             due_date: currentDate.toISOString().split('T')[0],
-            competence_date: currentDate.toISOString().split('T')[0],
-            account_id: parentEntry.account_id,
-            patient_id: parentEntry.patient_id,
-            doctor_id: parentEntry.doctor_id,
-            recurrence: 'NONE',
-            recurrence_parent_id: parentEntry.id,
+            payment_method: parentEntry.payment_method || null,
+            status: 'PENDING',
+            reference_type: 'RECURRENCE',
+            reference_id: parentEntry.id,
             created_by: parentEntry.created_by
         })
 
@@ -241,4 +239,3 @@ async function generateRecurringEntries(
         await supabase.from('financial_entries').insert(entries)
     }
 }
-

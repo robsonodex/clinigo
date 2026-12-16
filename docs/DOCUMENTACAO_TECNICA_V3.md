@@ -10,6 +10,24 @@
 
 ## Módulos
 
+### [16/12/2026] - Correção `42703` em `system_logs` (`target_clinic_id`), Saneamento de Exclusão de Clínicas e Paridade de Esquema nas 4 APIs Financeiras (`entries`, `entries/[id]`, `pay`, `summary`)
+- **Data**: 16/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), somente código — zero alteração de esquema SQL, zero alteração de RLS e zero alteração em `middleware.ts` ou `next.config.js`.
+- **Arquivos criados**:
+  - `__tests__/security/system-logs-and-financial-schema-parity.test.ts`: suíte Jest validando desvinculação por `target_clinic_id` em `system_logs`, remoção das 8 tabelas fantasmas, padronização de `audit_logs` (`entity_type`, `entity_id`, `severity`) e uso exclusivo de colunas reais nas 4 rotas financeiras.
+- **Arquivos modificados**:
+  - `app/api/super-admin/clinics/delete/route.ts` e `app/api/super-admin/clinics/[id]/route.ts`: removidos `'system_logs'` e as 8 tabelas inexistentes (`tasks`, `contracts`, `patient_intakes`, `exams`, `treatment_plans`, `financial_transactions`, `clinic_services`, `crm_deals`) do loop `childTables`; adicionada desvinculação `.from('system_logs').update({ target_clinic_id: null }).eq('target_clinic_id', clinicId)` (preservando logs históricos do Super Admin); e corrigidos os 8 inserts em `audit_logs` de `clinics/[id]/route.ts` (`resource_type`/`resource_id` → `entity_type: 'clinics'`, `entity_id: clinicId`, `severity` válido).
+  - `app/api/financial/entries/route.ts`: removidas 11 colunas inexistentes do `POST`/`GET`/recorrência (`notes`, `discount`, `competence_date`, `account_id`, `patient_id`, `doctor_id`, `recurrence`, `recurrence_end_date`, `document_number`, `tags`, `recurrence_parent_id`), gravando `type`, `entry_type`, `reference_type: 'RECURRENCE'`, `reference_id`, usando `resolveClinicId` e devolvendo `paid_date` normalizado a partir de `payment_date`/`paid_at`.
+  - `app/api/financial/entries/[id]/route.ts`: `PATCH` higienizado para gravar exclusivamente colunas reais (`payment_date`, `paid_at`, `type`, `entry_type`, `cancelled_at`, `cancelled_by`), eliminando `paid_date`, `amount_paid`, `discount`, `competence_date`, `notes`, `supplier`, `document_number`; `DELETE` corrigido removendo a tabela inexistente `financial_entry_payments` e cancelando lançamentos `PAID` de forma auditável; `getAuthorizedClinic` alinhado a `resolveClinicId`.
+  - `app/api/financial/entries/[id]/pay/route.ts`: removidas colunas fantasmas (`amount_paid`, `discount`, `interest`) e a tabela inexistente `financial_entry_payments`, liquidando diretamente em `public.financial_entries` (`status = 'PAID'`, `payment_date`, `paid_at`, `payment_method`) com resposta retrocompatível `{ payment, entry }`.
+  - `app/api/financial/summary/route.ts`: adicionada trava RBAC (`SUPER_ADMIN`, `CLINIC_ADMIN`, `FINANCIAL`) + `resolveClinicId`; removidas as 3 chamadas a RPCs inexistentes (`get_financial_summary`, `get_cash_flow`, `get_expenses_by_category`) e colunas fantasmas (`amount_paid`, `paid_date`, `account_id`), calculando vencidos (`PENDING` com `due_date < hoje`) e relatórios de caixa/categoria/DRE sobre colunas reais.
+  - `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`.
+- **Evidência ao vivo no PostgREST**: `19/19` consultas (`system_logs_target_clinic_id`, `audit_logs_cols`, 3 consultas `financial_entries` e todas as 14 tabelas filhas reais) retornaram `HTTP 200 OK`.
+- **Como reverter (Rollback)**:
+  - `git revert <commit>` (ponto anterior em produção: `9486c5be`) + redeploy da tag `ghcr.io/robsonodex/clinigo:rollback-pre-<sha>` na Hetzner.
+
+---
+
 ### [16/12/2026] - Cancelamento Auditado de Assinatura/Teste Grátis (`clinics` + `POST /api/billing/cancel-subscription`) e Correção de Erros `42703` nas APIs Financeiras
 - **Data**: 16/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), afetando `/dashboard/configuracoes/assinatura`, `POST /api/billing/cancel-subscription` e as 4 APIs financeiras (`executive`, `dre`, `revenue-mix`, `production-summary`). Migração SQL 100% aditiva em `public.clinics` (colunas nullable + reload do schema cache PostgREST); nenhuma tabela financeira foi alterada no banco.

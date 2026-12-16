@@ -168,8 +168,9 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
                 await serviceSupabase.from('audit_logs').insert({
                     user_id: user.id,
                     action: 'BILLING_BANNER_UPDATED',
-                    resource_type: 'CLINIC',
-                    resource_id: clinicId,
+                    entity_type: 'clinics',
+                    entity_id: clinicId,
+                    severity: 'info',
                     metadata: {
                         clinic_name: (currentClinic as any).name,
                         billing_banner: nextBannerConfig,
@@ -254,8 +255,9 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
             await serviceSupabase.from('audit_logs').insert({
                 user_id: user.id,
                 action: 'SEAT_NEGOTIATION_UPDATED',
-                resource_type: 'CLINIC',
-                resource_id: clinicId,
+                entity_type: 'clinics',
+                entity_id: clinicId,
+                severity: 'info',
                 details: JSON.stringify({
                     clinic_name: (currentClinic as any).name,
                     updates: updateData,
@@ -323,8 +325,9 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
             await serviceSupabase.from('audit_logs').insert({
                 user_id: user.id,
                 action: 'TRIAL_MANUALLY_ACTIVATED',
-                resource_type: 'CLINIC',
-                resource_id: clinicId,
+                entity_type: 'clinics',
+                entity_id: clinicId,
+                severity: 'info',
                 metadata: {
                     clinic_name: (clinic as any).name,
                     previous_status: (clinic as any).approval_status,
@@ -424,8 +427,9 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
             await serviceSupabase.from('audit_logs').insert({
                 user_id: user.id,
                 action: 'CLINIC_BLOCKED',
-                resource_type: 'CLINIC',
-                resource_id: clinicId,
+                entity_type: 'clinics',
+                entity_id: clinicId,
+                severity: 'warning',
                 metadata: {
                     clinic_name: (clinic as any).name,
                     reason,
@@ -475,8 +479,9 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
             await serviceSupabase.from('audit_logs').insert({
                 user_id: user.id,
                 action: 'SUBSCRIPTION_DUE_DATE_UPDATED',
-                resource_type: 'CLINIC',
-                resource_id: clinicId,
+                entity_type: 'clinics',
+                entity_id: clinicId,
+                severity: 'info',
                 metadata: {
                     clinic_name: (clinic as any).name,
                     new_due_date: due_date,
@@ -578,8 +583,9 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
             await serviceSupabase.from('audit_logs').insert({
                 user_id: user.id,
                 action: 'MANUAL_PAYMENT_CONFIRMATION',
-                resource_type: 'CLINIC',
-                resource_id: clinicId,
+                entity_type: 'clinics',
+                entity_id: clinicId,
+                severity: 'info',
                 metadata: {
                     clinic_name: (clinic as any).name,
                     new_due_date: newDueDateStr,
@@ -679,8 +685,9 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
             await serviceSupabase.from('audit_logs').insert({
                 user_id: user.id,
                 action: 'CLINIC_UNBLOCKED',
-                resource_type: 'CLINIC',
-                resource_id: clinicId,
+                entity_type: 'clinics',
+                entity_id: clinicId,
+                severity: 'info',
                 metadata: {
                     clinic_name: (clinic as any).name,
                     unblocked_at: new Date().toISOString(),
@@ -864,30 +871,28 @@ export const DELETE = withAxiom(async (request: AxiomRequest, { params }: RouteP
 
         // STEP 2.5: Pré-deletar registros filhos em ordem para evitar statement timeout (57014) no Postgres
         const childTables = [
-            'tasks',
             'task_projects',
             'scheduled_billings',
-            'crm_deals',
             'crm_pipelines',
             'campaigns',
-            'contracts',
-            'patient_intakes',
             'prescriptions',
-            'exams',
             'medical_records',
-            'treatment_plans',
             'schedules',
             'appointments',
-            'financial_transactions',
             'clinic_bulletins',
-            'clinic_services',
             'patients',
             'doctors',
             'audit_logs',
-            'system_logs',
             'notifications',
             'users'
         ]
+
+        // system_logs usa target_clinic_id (FK ON DELETE SET NULL): desvincula preservando a trilha do Super Admin
+        try {
+            await serviceSupabase.from('system_logs').update({ target_clinic_id: null }).eq('target_clinic_id', clinicId)
+        } catch {
+            // Não-bloqueante
+        }
 
         for (const table of childTables) {
             try {
@@ -916,8 +921,9 @@ export const DELETE = withAxiom(async (request: AxiomRequest, { params }: RouteP
         await serviceSupabase.from('audit_logs').insert({
             user_id: user.id,
             action: 'CLINIC_DELETED',
-            resource_type: 'CLINIC',
-            resource_id: clinicId,
+            entity_type: 'clinics',
+            entity_id: clinicId,
+            severity: 'critical',
             metadata: {
                 clinic_name: clinicData.name,
                 deleted_at: new Date().toISOString(),
