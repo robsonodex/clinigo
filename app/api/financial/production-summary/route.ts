@@ -122,7 +122,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
                 session_format,
                 no_show,
                 payment_type,
-                health_insurance_id,
+                health_insurance_plan_id,
                 patient_id,
                 patient:patients (
                     id,

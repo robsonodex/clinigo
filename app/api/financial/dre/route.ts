@@ -113,6 +113,16 @@ interface PeriodComputation {
     avgTicket: number
 }
 
+function getEntryPaidDate(e: any): string {
+    if (e.payment_date) return String(e.payment_date).slice(0, 10)
+    if (e.paid_at) return String(e.paid_at).slice(0, 10)
+    return String(e.due_date || '').slice(0, 10)
+}
+
+function getEntryDateRef(e: any, regime: 'cash' | 'accrual'): string {
+    return regime === 'cash' ? getEntryPaidDate(e) : String(e.due_date || '').slice(0, 10)
+}
+
 function computeDreForPeriod(params: {
     month: string
     startDate: string
@@ -131,8 +141,7 @@ function computeDreForPeriod(params: {
     const periodEntries = entries.filter((e) => {
         if (e.status === 'CANCELLED') return false
         if (regime === 'cash' && e.status !== 'PAID') return false
-        const dateRef = regime === 'cash' ? (e.paid_date || e.due_date || '') : (e.competence_date || e.due_date || '')
-        const d = String(dateRef).slice(0, 10)
+        const d = getEntryDateRef(e, regime)
         return d >= startDate && d <= endDate
     })
 
@@ -161,15 +170,18 @@ function computeDreForPeriod(params: {
     const incomeEntries = periodEntries.filter((e) => e.entry_type === 'INCOME')
     for (const e of incomeEntries) {
         const amount = Number(e.amount) || 0
-        const discount = Number(e.discount) || 0
-        deductionDiscountsRefunds += discount
 
         const cat = getCategoryLabel(e)
         const text = `${cat} ${e.description || ''}`
+        const linkedAppt = Array.isArray(e.appointment) ? e.appointment[0] : e.appointment
+        const isInsuranceEntry =
+            Boolean(linkedAppt?.health_insurance_plan_id) ||
+            linkedAppt?.payment_type === 'CONVENIO' ||
+            matchesAny(text, INSURANCE_KEYWORDS)
 
         if (matchesAny(text, FINANCIAL_KEYWORDS) || text.toLowerCase().includes('rendimento')) {
             financialRevenue += amount
-        } else if (Boolean(e.health_insurance_id) || matchesAny(text, INSURANCE_KEYWORDS)) {
+        } else if (isInsuranceEntry) {
             grossInsurance += amount
         } else if (text.toLowerCase().includes('outras receitas') || text.toLowerCase().includes('subloca')) {
             grossOther += amount
@@ -250,7 +262,7 @@ function computeDreForPeriod(params: {
             operationalByCategory[cat].count += 1
             operationalByCategory[cat].items.push({
                 id: e.id,
-                date: String(e.paid_date || e.due_date || '').slice(0, 10),
+                date: getEntryPaidDate(e),
                 description: e.description || cat,
                 amount,
                 status: e.status,
@@ -354,9 +366,10 @@ async function handleDreRequest(request: AxiomRequest, month: string, regime: 'c
         supabase
             .from('financial_entries')
             .select(`
-                id, entry_type, amount, discount, status, due_date, paid_date, competence_date,
-                description, payment_method, health_insurance_id, category_id,
-                category_ref:financial_categories(id, name)
+                id, entry_type, amount, status, due_date, payment_date, paid_at,
+                description, payment_method, category_id,
+                category_ref:financial_categories(id, name),
+                appointment:appointments(health_insurance_plan_id, payment_type)
             `)
             .eq('clinic_id', clinicId)
             .neq('status', 'CANCELLED')
@@ -628,7 +641,7 @@ async function handleDreRequest(request: AxiomRequest, month: string, regime: 'c
     for (const e of allEntries) {
         if (e.status === 'CANCELLED') continue
         if (regime === 'cash' && e.status !== 'PAID') continue
-        const d = String(regime === 'cash' ? (e.paid_date || e.due_date || '') : (e.competence_date || e.due_date || '')).slice(0, 10)
+        const d = getEntryDateRef(e, regime)
         if (!dailyMap[d]) continue
         if (e.entry_type === 'INCOME') dailyMap[d].revenue += Number(e.amount) || 0
         else if (e.entry_type === 'EXPENSE') dailyMap[d].expenses += Number(e.amount) || 0
@@ -729,13 +742,13 @@ async function handleDreRequest(request: AxiomRequest, month: string, regime: 'c
         .filter((e) => {
             if (e.status === 'CANCELLED') return false
             if (regime === 'cash' && e.status !== 'PAID') return false
-            const d = String(regime === 'cash' ? (e.paid_date || e.due_date || '') : (e.competence_date || e.due_date || '')).slice(0, 10)
+            const d = getEntryDateRef(e, regime)
             return d >= startDate && d <= endDate
         })
         .slice(0, 500)
         .map((e) => ({
             id: e.id,
-            date: String(e.paid_date || e.due_date || '').slice(0, 10),
+            date: getEntryPaidDate(e),
             due_date: String(e.due_date || '').slice(0, 10),
             entry_type: e.entry_type,
             category: getCategoryLabel(e),

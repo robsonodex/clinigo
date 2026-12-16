@@ -10,6 +10,28 @@
 
 ## Módulos
 
+### [16/12/2026] - Cancelamento Auditado de Assinatura/Teste Grátis (`clinics` + `POST /api/billing/cancel-subscription`) e Correção de Erros `42703` nas APIs Financeiras
+- **Data**: 16/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), afetando `/dashboard/configuracoes/assinatura`, `POST /api/billing/cancel-subscription` e as 4 APIs financeiras (`executive`, `dre`, `revenue-mix`, `production-summary`). Migração SQL 100% aditiva em `public.clinics` (colunas nullable + reload do schema cache PostgREST); nenhuma tabela financeira foi alterada no banco.
+- **Migração SQL aplicada na Hetzner**:
+  - `supabase/migrations/20261216143000_add_clinic_subscription_cancellation_columns.sql`: adicionadas `subscription_status TEXT`, `cancelled_at TIMESTAMPTZ` e `cancellation_reason TEXT` + constraint `clinics_subscription_status_check` + índice parcial `idx_clinics_subscription_status` + `NOTIFY pgrst, 'reload schema'`.
+- **Arquivos criados**:
+  - `app/api/billing/cancel-subscription/route.ts`: endpoint server-side autenticado com trava RBAC (`CLINIC_ADMIN` e `SUPER_ADMIN`), resolução de clínica via `resolveClinicId`, validação Zod (`reason` até 500 caracteres), idempotência (`already_cancelled: true`), preservação do acesso até `trial_ends_at` ou fim do ciclo vigente sem novas cobranças e registro obrigatório em `audit_logs` (`action: 'SUBSCRIPTION_CANCELLED'`, `severity: 'info'`).
+  - `__tests__/billing/cancel-subscription-and-financial-42703.test.ts`: suíte Jest validando migração aditiva/rollback, segurança RBAC + auditoria da API de cancelamento, substituição do update direto no navegador e eliminação de colunas inexistentes (`42703`) + ambiguidade FK (`PGRST201`) nas 4 rotas financeiras.
+- **Arquivos modificados**:
+  - `app/dashboard/(clinic)/configuracoes/assinatura/page.tsx`: substituído o `.from('clinics').update(...)` direto do navegador por `POST /api/billing/cancel-subscription`, adicionado campo opcional de motivo, distinção clara de mensagens para período de teste vs ciclo pago e sanitização de erros técnicos em inglês.
+  - `app/api/financial/dashboard/executive/route.ts`: removida a coluna inexistente `financial_entries.health_insurance_id`, usando o relacionamento real `appointment:appointments(health_insurance_plan_id, payment_type)`.
+  - `app/api/financial/dre/route.ts`: removidas as colunas inexistentes `health_insurance_id`, `discount`, `paid_date` e `competence_date` de `financial_entries`, passando a usar `payment_date`, `paid_at`, `due_date` e `appointment:appointments(health_insurance_plan_id, payment_type)`.
+  - `app/api/financial/revenue-mix/route.ts`: corrigidos `entry_type = 'INCOME'` (em vez de `type = 'receivable'`), colunas reais de `financial_entries` e `appointments` (`health_insurance_plan_id`, `plan:health_insurance_plans(health_insurance_id)` e `doctor:doctors!appointments_doctor_id_fkey(consultation_price)` evitando `PGRST201`) sem dupla contagem de agendamentos já faturados.
+  - `app/api/financial/production-summary/route.ts`: corrigido `health_insurance_id` para `health_insurance_plan_id` na consulta de `appointments`.
+  - `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`.
+- **Evidência ao vivo no PostgREST**: todas as 6 consultas (`clinics_cancel_cols`, `executive_entries`, `dre_entries`, `revenue_mix_entries`, `revenue_mix_appts`, `production_appts`) retornaram `HTTP 200 OK`.
+- **Como reverter (Rollback)**:
+  - Código: `git revert <commit>` (ponto anterior em produção: `f71468f1`) + redeploy da imagem `ghcr.io/robsonodex/clinigo:rollback-pre-<sha>` na Hetzner.
+  - Banco (somente se explicitamente solicitado): executar o bloco `ROLLBACK SCRIPT (DOWN)` no rodapé de `supabase/migrations/20261216143000_add_clinic_subscription_cancellation_columns.sql`.
+
+---
+
 ### [15/12/2026] - Refinamento do Radar Operacional, Acesso Direto ao Meu Dia Clínico no Dashboard e Redesign Editorial do `/dashboard/meu-dia`
 - **Data**: 15/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), afetando `/dashboard`, `/dashboard/meu-dia` e `GET /api/doctor/my-day`. Zero alteração de esquema SQL no PostgreSQL, zero alteração em `middleware.ts`, `next.config.js` ou políticas RLS.

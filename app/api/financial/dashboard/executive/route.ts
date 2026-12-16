@@ -32,7 +32,9 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         // 1. Receita do período (PAID INCOME)
         const { data: incomeData } = await supabase
             .from('financial_entries')
-            .select('amount, health_insurance_id, description, category:financial_categories(name)')
+            .select(
+                'amount, description, category:financial_categories(name), appointment:appointments(health_insurance_plan_id, payment_type)'
+            )
             .eq('clinic_id', clinicId)
             .eq('entry_type', 'INCOME')
             .eq('status', 'PAID')
@@ -49,8 +51,12 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             totalIncome += val
             const catName = ((item.category as any)?.name || '').toLowerCase()
             const desc = (item.description || '').toLowerCase()
+            const linkedAppt = Array.isArray((item as any).appointment)
+                ? (item as any).appointment[0]
+                : (item as any).appointment
             const isIns =
-                Boolean(item.health_insurance_id) ||
+                Boolean(linkedAppt?.health_insurance_plan_id) ||
+                linkedAppt?.payment_type === 'CONVENIO' ||
                 catName.includes('convênio') ||
                 catName.includes('convenio') ||
                 catName.includes('tiss') ||

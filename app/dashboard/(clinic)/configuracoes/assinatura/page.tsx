@@ -121,6 +121,7 @@ export default function AssinaturaPage() {
     const [clinic, setClinic] = useState<any>(null)
     const [currentPlan, setCurrentPlan] = useState<PlanType>('PROFESSIONAL')
     const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+    const [cancelReason, setCancelReason] = useState('')
     const [processingCancel, setProcessingCancel] = useState(false)
     const [generatingPayment, setGeneratingPayment] = useState(false)
 
@@ -456,23 +457,48 @@ export default function AssinaturaPage() {
         if (!clinic?.id) return
         setProcessingCancel(true)
         try {
-            const supabase = createClient()
+            const res = await fetch('/api/billing/cancel-subscription', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    reason: cancelReason.trim() || undefined,
+                }),
+            })
 
-            const { error } = await (supabase
-                .from('clinics') as any)
-                .update({
-                    subscription_status: 'cancelled',
-                    cancelled_at: new Date().toISOString(),
-                })
-                .eq('id', clinic.id)
+            const json = await res.json().catch(() => null)
+            if (!res.ok || !json?.success) {
+                throw new Error(
+                    json?.error ||
+                        'Não foi possível cancelar a assinatura no momento. Tente novamente em instantes.'
+                )
+            }
 
-            if (error) throw error
-
-            toast.success('Assinatura cancelada. O acesso continua ativo até o fim do ciclo pago.')
+            setClinic((prev: any) =>
+                prev
+                    ? {
+                          ...prev,
+                          subscription_status: 'cancelled',
+                          cancelled_at: json.data?.cancelled_at || new Date().toISOString(),
+                          cancellation_reason: cancelReason.trim() || null,
+                      }
+                    : prev
+            )
+            toast.success(
+                json.message ||
+                    'Assinatura cancelada. O acesso continua ativo até o fim do ciclo vigente.'
+            )
+            setCancelReason('')
             setCancelDialogOpen(false)
             loadData()
         } catch (error: any) {
-            toast.error(error?.message || 'Erro ao cancelar assinatura.')
+            const rawMsg = typeof error?.message === 'string' ? error.message : ''
+            const isTechnical =
+                /schema cache|PGRST|column|does not exist|fetch failed|Unexpected token/i.test(rawMsg)
+            toast.error(
+                !rawMsg || isTechnical
+                    ? 'Não foi possível cancelar a assinatura no momento. Tente novamente em instantes.'
+                    : rawMsg
+            )
         } finally {
             setProcessingCancel(false)
         }
@@ -922,12 +948,18 @@ export default function AssinaturaPage() {
                         </div>
 
                         {clinic?.subscription_status === 'cancelled' && (
-                            <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-3">
-                                <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
-                                <div>
-                                    <p className="font-medium text-amber-950">Assinatura cancelada</p>
+                            <div className="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-3">
+                                <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                                <div className="space-y-0.5">
+                                    <p className="font-medium text-amber-950">
+                                        {clinic?.approval_status === 'trial'
+                                            ? 'Período de teste cancelado'
+                                            : 'Assinatura cancelada'}
+                                    </p>
                                     <p className="text-sm text-amber-900">
-                                        Seu acesso permanece liberado até o encerramento do ciclo contratual vigente.
+                                        {clinic?.approval_status === 'trial'
+                                            ? `Nenhuma cobrança será gerada. Seu acesso permanece liberado até o encerramento do teste${clinic?.trial_ends_at ? ` (${formatDateBr(clinic.trial_ends_at)})` : ''}.`
+                                            : `Seu acesso permanece liberado até o encerramento do ciclo contratual vigente${clinic?.subscription_ends_at || clinic?.subscription_due_date ? ` (${formatDateBr(clinic.subscription_ends_at || clinic.subscription_due_date)})` : ''}, sem novas cobranças.`}
                                     </p>
                                 </div>
                             </div>
@@ -940,14 +972,24 @@ export default function AssinaturaPage() {
                     <Card className="border-border shadow-sm">
                         <CardHeader className="pb-3">
                             <CardTitle className="text-base font-semibold text-foreground">
-                                Cancelamento de Assinatura
+                                {clinic?.approval_status === 'trial'
+                                    ? 'Cancelamento do Período de Teste'
+                                    : 'Cancelamento de Assinatura'}
                             </CardTitle>
                             <CardDescription>
-                                Caso deseje suspender a renovação do serviço ao final do ciclo contratual.
+                                {clinic?.approval_status === 'trial'
+                                    ? 'O teste gratuito não realiza cobrança automática. Você pode registrar o cancelamento abaixo a qualquer momento.'
+                                    : 'Caso deseje suspender a renovação do serviço ao final do ciclo contratual.'}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+                            <AlertDialog
+                                open={cancelDialogOpen}
+                                onOpenChange={(open) => {
+                                    setCancelDialogOpen(open)
+                                    if (!open) setCancelReason('')
+                                }}
+                            >
                                 <AlertDialogTrigger asChild>
                                     <Button
                                         type="button"
@@ -955,20 +997,51 @@ export default function AssinaturaPage() {
                                         className="text-destructive border-destructive/30 hover:bg-destructive/10 min-h-[44px]"
                                     >
                                         <X className="w-4 h-4 mr-2" />
-                                        Cancelar Assinatura
+                                        {clinic?.approval_status === 'trial'
+                                            ? 'Cancelar Período de Teste'
+                                            : 'Cancelar Assinatura'}
                                     </Button>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent className="max-w-md w-[95vw]">
                                     <AlertDialogHeader>
                                         <AlertDialogTitle>Confirmação de Cancelamento</AlertDialogTitle>
                                         <AlertDialogDescription asChild>
-                                            <div className="space-y-2 text-sm text-muted-foreground">
-                                                <p>Ao cancelar a assinatura da clínica:</p>
+                                            <div className="space-y-3 text-sm text-muted-foreground">
+                                                <p>
+                                                    {clinic?.approval_status === 'trial'
+                                                        ? 'Ao cancelar o período de teste gratuito da clínica:'
+                                                        : 'Ao cancelar a assinatura da clínica:'}
+                                                </p>
                                                 <ul className="list-disc ml-4 space-y-1">
-                                                    <li>O acesso permanece liberado até o término do ciclo atual.</li>
+                                                    {clinic?.approval_status === 'trial' ? (
+                                                        <li>
+                                                            Nenhuma cobrança será gerada e o acesso permanece liberado até o fim do período de avaliação.
+                                                        </li>
+                                                    ) : (
+                                                        <li>
+                                                            O acesso permanece liberado até o término do ciclo atual, sem novas cobranças.
+                                                        </li>
+                                                    )}
                                                     <li>Os dados e prontuários permanecem protegidos conforme a LGPD.</li>
                                                     <li>Você pode reativar a assinatura a qualquer momento.</li>
                                                 </ul>
+                                                <div className="space-y-1.5 pt-1 text-left">
+                                                    <Label
+                                                        htmlFor="cancel-subscription-reason"
+                                                        className="text-xs font-medium text-foreground"
+                                                    >
+                                                        Motivo do cancelamento (opcional)
+                                                    </Label>
+                                                    <textarea
+                                                        id="cancel-subscription-reason"
+                                                        rows={3}
+                                                        maxLength={500}
+                                                        value={cancelReason}
+                                                        onChange={(e) => setCancelReason(e.target.value)}
+                                                        placeholder="Se quiser, conte brevemente o motivo..."
+                                                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    />
+                                                </div>
                                             </div>
                                         </AlertDialogDescription>
                                     </AlertDialogHeader>
