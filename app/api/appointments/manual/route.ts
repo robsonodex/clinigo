@@ -77,6 +77,28 @@ function buildTimeVariants(rawTime: string): string[] {
     return Array.from(new Set([shortTime, fullTime]))
 }
 
+function logManualRejection(
+    status: 400 | 409,
+    code: string,
+    meta: {
+        clinicId?: string | null
+        doctorId?: string | null
+        appointmentDate?: string | null
+        appointmentTime?: string | null
+        modality?: string
+    } = {}
+) {
+    const parts = [
+        `code=${code}`,
+        meta.modality ? `mode=${meta.modality}` : null,
+        meta.clinicId ? `clinic=${meta.clinicId}` : null,
+        meta.doctorId ? `doctor=${meta.doctorId}` : null,
+        meta.appointmentDate ? `date=${meta.appointmentDate}` : null,
+        meta.appointmentTime ? `time=${String(meta.appointmentTime).slice(0, 5)}` : null,
+    ].filter(Boolean)
+    console.warn(`WARN [APPOINTMENTS_MANUAL] ${status} | ${parts.join(' | ')}`)
+}
+
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
         const supabase = await createClient()
@@ -94,7 +116,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         // Get user profile to check permissions
         const { data: profile } = await supabase
             .from('users')
-            .select('id, role, clinic_id, is_coordinator')
+            .select('id, role, clinic_id, is_coordinator, email')
             .eq('id', user.id)
             .single()
 
@@ -115,6 +137,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         }
 
         const body: ManualAppointmentRequest = await request.json()
+        const modality = body.is_student
+            ? 'student'
+            : body.is_supervision
+                ? 'supervision'
+                : body.is_block
+                    ? 'block'
+                    : 'patient'
 
         // Extrai lista de profissionais (suporta tanto doctor_ids[] quanto doctor_id singular)
         const requestedDoctorIds: string[] = (
@@ -127,6 +156,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         // Validate required fields
         if (!primaryDoctorId || !body.appointment_date || !body.appointment_time) {
+            logManualRejection(400, 'MISSING_REQUIRED_FIELDS', {
+                clinicId: profile.clinic_id,
+                doctorId: primaryDoctorId,
+                appointmentDate: body.appointment_date,
+                appointmentTime: body.appointment_time,
+                modality,
+            })
             return NextResponse.json(
                 { error: 'Médico/Terapeuta, data e hora são obrigatórios' },
                 { status: 400 }
@@ -135,6 +171,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         // Validação de exclusividade entre modalidades
         if (body.is_student && body.is_supervision) {
+            logManualRejection(400, 'INVALID_MODALITY', {
+                clinicId: profile.clinic_id,
+                doctorId: primaryDoctorId,
+                appointmentDate: body.appointment_date,
+                appointmentTime: body.appointment_time,
+                modality,
+            })
             return NextResponse.json(
                 { error: 'Agendamento não pode ser simultaneamente Supervisão e Aluna/Mentoria' },
                 { status: 400 }
@@ -142,6 +185,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         }
 
         if (body.is_student && !body.student_id) {
+            logManualRejection(400, 'MISSING_STUDENT', {
+                clinicId: profile.clinic_id,
+                doctorId: primaryDoctorId,
+                appointmentDate: body.appointment_date,
+                appointmentTime: body.appointment_time,
+                modality,
+            })
             return NextResponse.json(
                 { error: 'Selecione ou cadastre uma aluna para este agendamento' },
                 { status: 400 }
@@ -150,6 +200,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         // Bloqueios internos, supervisão técnica e mentoria de alunas não precisam de paciente
         if (!body.is_block && !body.is_supervision && !body.is_student && !body.patient_id && !body.quick_registration) {
+            logManualRejection(400, 'MISSING_PATIENT', {
+                clinicId: profile.clinic_id,
+                doctorId: primaryDoctorId,
+                appointmentDate: body.appointment_date,
+                appointmentTime: body.appointment_time,
+                modality,
+            })
             return NextResponse.json(
                 { error: 'Paciente ou dados para cadastro são obrigatórios' },
                 { status: 400 }
@@ -256,6 +313,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const { full_name, phone, date_of_birth, cpf, email } = body.quick_registration
 
                 if (!full_name || !phone) {
+                    logManualRejection(400, 'MISSING_QUICK_REGISTRATION_FIELDS', {
+                        clinicId,
+                        doctorId: primaryDoctorId,
+                        appointmentDate: body.appointment_date,
+                        appointmentTime: body.appointment_time,
+                        modality,
+                    })
                     return NextResponse.json(
                         { error: 'Nome e telefone são obrigatórios para cadastro rápido' },
                         { status: 400 }
@@ -344,6 +408,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             }
 
             if (patient.clinic_id !== clinicId) {
+                logManualRejection(400, 'PATIENT_CLINIC_MISMATCH', {
+                    clinicId,
+                    doctorId: primaryDoctorId,
+                    appointmentDate: body.appointment_date,
+                    appointmentTime: body.appointment_time,
+                    modality,
+                })
                 console.error(`Mismatch: Patient ${patient.id} (Clinic ${patient.clinic_id}) vs Request Clinic ${clinicId}`)
                 return NextResponse.json(
                     {
@@ -397,6 +468,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             const requestDateTime = new Date(`${body.appointment_date}T${body.appointment_time}`)
 
             if (lock.doctor_id !== body.doctor_id || lockDateTime.getTime() !== requestDateTime.getTime()) {
+                logManualRejection(400, 'LOCK_MISMATCH', {
+                    clinicId,
+                    doctorId: primaryDoctorId,
+                    appointmentDate: body.appointment_date,
+                    appointmentTime: body.appointment_time,
+                    modality,
+                })
                 return NextResponse.json(
                     { error: 'Lock não corresponde aos dados do agendamento', code: 'LOCK_MISMATCH' },
                     { status: 400 }
@@ -419,6 +497,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             )
 
             if (!scheduleCheck.valid) {
+                logManualRejection(400, 'OUTSIDE_SCHEDULE', {
+                    clinicId,
+                    doctorId: primaryDoctorId,
+                    appointmentDate: body.appointment_date,
+                    appointmentTime: body.appointment_time,
+                    modality,
+                })
                 return NextResponse.json(
                     {
                         error: scheduleCheck.message,
@@ -472,6 +557,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             const blockConflicts = (existingSlots || []).filter((slot: any) => slot.appointment_type === 'BLOCK')
 
             if (activeConflicts.length > 0) {
+                logManualRejection(409, 'CONFLICT_APPOINTMENT', {
+                    clinicId,
+                    doctorId: primaryDoctorId,
+                    appointmentDate: body.appointment_date,
+                    appointmentTime: body.appointment_time,
+                    modality,
+                })
                 return NextResponse.json(
                     {
                         error: 'Horário já ocupado na agenda',
@@ -484,6 +576,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             }
 
             if (blockConflicts.length > 0 && !body.overrides?.ignore_schedule_constraints) {
+                logManualRejection(409, 'CONFLICT_BLOCK', {
+                    clinicId,
+                    doctorId: primaryDoctorId,
+                    appointmentDate: body.appointment_date,
+                    appointmentTime: body.appointment_time,
+                    modality,
+                })
                 return NextResponse.json(
                     {
                         error: 'Horário reservado por bloqueio interno',
@@ -508,6 +607,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 const activeCoConflicts = (coSlots || []).filter((slot: any) => slot.appointment_type !== 'BLOCK')
 
                 if (activeCoConflicts.length > 0) {
+                    logManualRejection(409, 'CONFLICT_CO_DOCTOR', {
+                        clinicId,
+                        doctorId: primaryDoctorId,
+                        appointmentDate: body.appointment_date,
+                        appointmentTime: body.appointment_time,
+                        modality,
+                    })
                     return NextResponse.json(
                         {
                             error: 'Conflito de horário do co-terapeuta',
@@ -700,8 +806,18 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         }
 
         if (appointmentError) {
-            console.error('Error creating appointment:', JSON.stringify(appointmentError, null, 2))
             const isUniqueViolation = appointmentError.code === '23505'
+            if (isUniqueViolation) {
+                logManualRejection(409, 'CONFLICT_UNIQUE_23505', {
+                    clinicId,
+                    doctorId: primaryDoctorId,
+                    appointmentDate,
+                    appointmentTime,
+                    modality,
+                })
+            } else {
+                console.error('Error creating appointment:', JSON.stringify(appointmentError, null, 2))
+            }
             return NextResponse.json(
                 {
                     error: isUniqueViolation 
@@ -1000,7 +1116,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                         </div>
                     `,
                 })
-                console.log('[NOTIFICATION] Email sent to:', patient.email)
+                console.info('[NOTIFICATION] E-mail de confirmacao enviado | appointmentId=' + appointmentId)
             } catch (emailError) {
         request.log.error('appointments/manual', { error: emailError instanceof Error ? emailError.message : String(emailError) })
                 console.error('[NOTIFICATION] Email send failed:', emailError)
@@ -1054,14 +1170,14 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
                 if (sectorToSend) {
                     await sendWhatsAppMessage(clinicId, patient.phone, message, 'appointment_confirmation', sectorToSend)
-                    console.log('[NOTIFICATION] WhatsApp sent to:', patient.phone, 'via channel', sectorToSend)
+                    console.info('[NOTIFICATION] WhatsApp enviado | appointmentId=' + appointmentId + ' | channel=' + sectorToSend)
                 } else {
-                    console.log('[NOTIFICATION] WhatsApp não enviado para:', patient.phone, '- terapeuta não conectado e sem fallback.')
+                    console.info('[NOTIFICATION] WhatsApp nao enviado (terapeuta desconectado sem fallback) | appointmentId=' + appointmentId)
                 }
             } catch (whatsappError: any) {
         request.log.error('appointments/manual', { error: whatsappError instanceof Error ? whatsappError.message : String(whatsappError) })
                 if (whatsappError.message?.includes('não conectado')) {
-                    console.log('[NOTIFICATION] WhatsApp não conectado para esta clínica - notificação ignorada')
+                    console.info('[NOTIFICATION] WhatsApp nao conectado para esta clinica | appointmentId=' + appointmentId)
                 } else {
                     console.error('[NOTIFICATION] WhatsApp send failed:', whatsappError)
                 }

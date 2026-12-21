@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useToast } from '@/components/ui/use-toast'
@@ -13,9 +13,8 @@ import {
     CheckCircle2,
     Loader2,
     TrendingUp,
-    Zap
+    RefreshCw
 } from 'lucide-react'
-import confetti from 'canvas-confetti'
 
 interface SlotLockIndicatorProps {
     lockId: string | null
@@ -45,7 +44,7 @@ export function SlotLockIndicator({
                     onExpire()
                     toast({
                         variant: 'destructive',
-                        title: '⏰ Tempo expirado',
+                        title: 'Tempo expirado',
                         description: 'O horário foi liberado. Selecione novamente se ainda estiver disponível.'
                     })
                     return 0
@@ -63,27 +62,27 @@ export function SlotLockIndicator({
     const isUrgent = secondsLeft <= 10
 
     return (
-        <Card className={`border-2 ${isUrgent ? 'border-amber-500 animate-pulse' : 'border-green-500'}`}>
+        <Card className={`border ${isUrgent ? 'border-amber-500 dark:border-amber-600' : 'border-emerald-600 dark:border-emerald-700'}`}>
             <CardContent className="pt-6">
                 <div className="space-y-4">
                     {/* Status Header */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                            <Lock className={`w-5 h-5 ${isUrgent ? 'text-amber-600' : 'text-green-600'}`} />
-                            <h4 className="font-semibold">
-                                {isUrgent ? '⚠️ Últimos segundos!' : '✅ Horário Reservado'}
+                            <Lock className={`w-5 h-5 ${isUrgent ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`} />
+                            <h4 className="font-semibold text-sm">
+                                {isUrgent ? 'Últimos segundos de reserva' : 'Horário reservado'}
                             </h4>
                         </div>
-                        <Badge variant={isUrgent ? 'destructive' : 'success'}>
+                        <Badge variant={isUrgent ? 'destructive' : 'success'} className="tabular-nums">
                             <Clock className="w-3 h-3 mr-1" />
                             {secondsLeft}s
                         </Badge>
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
                         <div
-                            className={`h-full transition-all duration-1000 ${isUrgent ? 'bg-amber-500' : 'bg-green-500'
+                            className={`h-full transition-all duration-1000 ${isUrgent ? 'bg-amber-600' : 'bg-emerald-600'
                                 }`}
                             style={{ width: `${percentageLeft}%` }}
                         />
@@ -93,7 +92,7 @@ export function SlotLockIndicator({
                     <Button
                         onClick={onConfirm}
                         disabled={isConfirming}
-                        className="w-full"
+                        className="w-full min-h-[44px] rounded-md"
                         size="lg"
                     >
                         {isConfirming ? (
@@ -104,13 +103,13 @@ export function SlotLockIndicator({
                         ) : (
                             <>
                                 <CheckCircle2 className="w-4 h-4 mr-2" />
-                                Confirmar Agendamento
+                                Confirmar agendamento
                             </>
                         )}
                     </Button>
 
-                    <p className="text-xs text-muted-foreground text-center">
-                        Este horário está reservado para você por {secondsLeft} segundos
+                    <p className="text-xs text-muted-foreground text-center tabular-nums">
+                        Este horário permanece reservado por {secondsLeft} segundos.
                     </p>
                 </div>
             </CardContent>
@@ -141,19 +140,19 @@ export function PlanLimitWarning({
         <Alert variant={isAtLimit ? 'destructive' : 'default'} className="mb-4">
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>
-                {isAtLimit ? '🚫 Limite do Plano Atingido' : '⚠️ Próximo do Limite'}
+                {isAtLimit ? 'Limite do plano atingido' : 'Próximo do limite mensal'}
             </AlertTitle>
             <AlertDescription>
-                <p className="mb-3">
+                <p className="mb-3 tabular-nums">
                     {isAtLimit
-                        ? `Você atingiu o limite de ${limit} agendamentos/mês do plano ${planType}.`
-                        : `Você usou ${currentUsage} de ${limit} agendamentos este mês (${percentageUsed.toFixed(0)}%).`}
+                        ? `Você atingiu o limite de ${limit} agendamentos por mês do plano ${planType}.`
+                        : `Você utilizou ${currentUsage} de ${limit} agendamentos neste mês (${percentageUsed.toFixed(0)}%).`}
                 </p>
 
                 {/* Usage Bar */}
-                <div className="h-2 bg-gray-200 rounded-full overflow-hidden mb-3">
+                <div className="h-2 bg-muted rounded-full overflow-hidden mb-3">
                     <div
-                        className={`h-full ${isAtLimit ? 'bg-red-500' : 'bg-amber-500'}`}
+                        className={`h-full ${isAtLimit ? 'bg-destructive' : 'bg-amber-600'}`}
                         style={{ width: `${Math.min(percentageUsed, 100)}%` }}
                     />
                 </div>
@@ -162,10 +161,10 @@ export function PlanLimitWarning({
                     onClick={onUpgrade}
                     variant={isAtLimit ? 'destructive' : 'outline'}
                     size="sm"
-                    className="w-full"
+                    className="w-full min-h-[44px] sm:min-h-[36px] rounded-md"
                 >
                     <TrendingUp className="w-4 h-4 mr-2" />
-                    {isAtLimit ? 'Fazer Upgrade Agora' : 'Ver Planos Maiores'}
+                    {isAtLimit ? 'Atualizar plano' : 'Ver planos disponíveis'}
                 </Button>
             </AlertDescription>
         </Alert>
@@ -210,12 +209,9 @@ export function BookingForm({
         planUsage: null
     })
 
-    // Auto-check availability on mount
-    useEffect(() => {
-        handleCheckAvailability()
-    }, [])
+    const hasInitialCheckedRef = useRef(false)
 
-    const handleCheckAvailability = async () => {
+    const handleCheckAvailability = useCallback(async () => {
         setState(prev => ({ ...prev, status: 'checking' }))
 
         try {
@@ -233,7 +229,6 @@ export function BookingForm({
             const data = await response.json()
 
             if (response.status === 402) {
-                // Plan limit reached
                 setState({
                     status: 'error',
                     lockId: null,
@@ -259,13 +254,12 @@ export function BookingForm({
 
                 toast({
                     variant: 'destructive',
-                    title: 'Horário Indisponível',
+                    title: 'Horário indisponível',
                     description: data.message
                 })
                 return
             }
 
-            // Success - slot locked
             setState({
                 status: 'locked',
                 lockId: data.lock_id,
@@ -275,11 +269,11 @@ export function BookingForm({
             })
 
             toast({
-                title: '✅ Horário Reservado!',
+                title: 'Horário reservado',
                 description: `Você tem ${data.expires_in_seconds} segundos para confirmar.`
             })
 
-        } catch (error) {
+        } catch {
             setState({
                 status: 'error',
                 lockId: null,
@@ -294,64 +288,72 @@ export function BookingForm({
                 description: 'Não foi possível verificar a disponibilidade. Tente novamente.'
             })
         }
-    }
+    }, [doctorId, selectedDateTime, patientId, duration, toast])
+
+    useEffect(() => {
+        if (hasInitialCheckedRef.current) return
+        hasInitialCheckedRef.current = true
+        handleCheckAvailability()
+    }, [handleCheckAvailability])
 
     const handleConfirm = async () => {
-        if (!state.lockId) return
+        if (!state.lockId || state.status === 'confirming') return
 
         setState(prev => ({ ...prev, status: 'confirming' }))
 
         try {
+            const [rawDate, rawTimePart] = selectedDateTime.split('T')
+            const appointmentDate = rawDate || ''
+            let appointmentTime = ''
+            if (rawTimePart && /^\d{2}:\d{2}/.test(rawTimePart)) {
+                appointmentTime = rawTimePart.slice(0, 5)
+            } else {
+                const parsedDate = new Date(selectedDateTime)
+                if (!Number.isNaN(parsedDate.getTime())) {
+                    appointmentTime = `${String(parsedDate.getHours()).padStart(2, '0')}:${String(parsedDate.getMinutes()).padStart(2, '0')}`
+                }
+            }
+
             const response = await fetch('/api/appointments/manual', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     patient_id: patientId,
                     doctor_id: doctorId,
-                    date: selectedDateTime.split('T')[0],
-                    time: new Date(selectedDateTime).toLocaleTimeString('pt-BR', {
-                        hour: '2-digit',
-                        minute: '2-digit'
-                    }),
-                    duration,
-                    lock_id: state.lockId, // Enviar lock_id para confirmação
+                    appointment_date: appointmentDate,
+                    appointment_time: appointmentTime,
+                    duration_minutes: duration,
+                    lock_id: state.lockId,
                     type: 'presencial',
-                    status: 'CONFIRMED'
                 })
             })
 
             if (!response.ok) {
-                throw new Error('Falha ao criar agendamento')
+                const errorBody = await response.json().catch(() => ({}))
+                throw new Error(errorBody.message || errorBody.error || 'Falha ao criar agendamento')
             }
 
             const data = await response.json()
 
-            // Success!
             setState(prev => ({ ...prev, status: 'success' }))
 
-            // Confetti celebration
-            confetti({
-                particleCount: 100,
-                spread: 70,
-                origin: { y: 0.6 }
-            })
-
             toast({
-                title: '🎉 Agendamento Confirmado!',
-                description: 'O paciente foi notificado via WhatsApp.'
+                title: 'Agendamento confirmado',
+                description: 'O registro foi concluído com sucesso.'
             })
 
             setTimeout(() => {
                 onSuccess(data.appointment.id)
             }, 1500)
 
-        } catch (error) {
-            setState(prev => ({ ...prev, status: 'error', errorMessage: 'Erro ao confirmar agendamento' }))
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Erro ao confirmar agendamento'
+            setState(prev => ({ ...prev, status: 'error', errorMessage }))
 
             toast({
                 variant: 'destructive',
-                title: 'Erro',
-                description: 'Não foi possível confirmar o agendamento. Tente novamente.'
+                title: 'Não foi possível confirmar',
+                description: errorMessage
             })
         }
     }
@@ -383,7 +385,7 @@ export function BookingForm({
         )
     }
 
-    if (state.status === 'error' && state.planUsage?.current >= state.planUsage?.limit) {
+    if (state.status === 'error' && state.planUsage && state.planUsage.current >= state.planUsage.limit) {
         return (
             <div className="space-y-4">
                 <PlanLimitWarning
@@ -392,7 +394,7 @@ export function BookingForm({
                     planType={state.planUsage.planType}
                     onUpgrade={handleUpgrade}
                 />
-                <Button onClick={onCancel} variant="outline" className="w-full">
+                <Button onClick={onCancel} variant="outline" className="w-full min-h-[44px] rounded-md">
                     Voltar
                 </Button>
             </div>
@@ -403,15 +405,15 @@ export function BookingForm({
         return (
             <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Horário Indisponível</AlertTitle>
+                <AlertTitle>Horário indisponível</AlertTitle>
                 <AlertDescription>
                     <p className="mb-3">{state.errorMessage}</p>
-                    <div className="flex gap-2">
-                        <Button onClick={handleCheckAvailability} variant="outline" size="sm">
-                            <Zap className="w-4 h-4 mr-2" />
-                            Tentar Novamente
+                    <div className="flex flex-wrap gap-2">
+                        <Button onClick={handleCheckAvailability} variant="outline" size="sm" className="min-h-[44px] sm:min-h-[36px] rounded-md">
+                            <RefreshCw className="w-4 h-4 mr-2" />
+                            Tentar novamente
                         </Button>
-                        <Button onClick={onCancel} variant="ghost" size="sm">
+                        <Button onClick={onCancel} variant="ghost" size="sm" className="min-h-[44px] sm:min-h-[36px] rounded-md">
                             Cancelar
                         </Button>
                     </div>
@@ -420,7 +422,7 @@ export function BookingForm({
         )
     }
 
-    if (state.status === 'locked') {
+    if (state.status === 'locked' || state.status === 'confirming') {
         return (
             <div className="space-y-4">
                 {state.planUsage && (
@@ -440,7 +442,7 @@ export function BookingForm({
                     isConfirming={state.status === 'confirming'}
                 />
 
-                <Button onClick={onCancel} variant="ghost" className="w-full">
+                <Button onClick={onCancel} variant="ghost" className="w-full min-h-[44px] rounded-md" disabled={state.status === 'confirming'}>
                     Cancelar
                 </Button>
             </div>
@@ -449,11 +451,11 @@ export function BookingForm({
 
     if (state.status === 'success') {
         return (
-            <Card className="border-2 border-green-500">
+            <Card className="border border-emerald-600 dark:border-emerald-700">
                 <CardContent className="pt-6">
                     <div className="flex flex-col items-center justify-center py-8">
-                        <CheckCircle2 className="w-16 h-16 text-green-600 mb-4" />
-                        <h3 className="text-xl font-semibold mb-2">Agendamento Confirmado!</h3>
+                        <CheckCircle2 className="w-12 h-12 text-emerald-700 dark:text-emerald-400 mb-4" />
+                        <h3 className="text-lg font-semibold mb-2">Agendamento confirmado</h3>
                         <p className="text-sm text-muted-foreground">Redirecionando...</p>
                     </div>
                 </CardContent>

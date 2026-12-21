@@ -228,6 +228,7 @@ export function ManualAppointmentModal({
     const [selectedPatient, setSelectedPatient] = useState<PatientSearchResult | null>(null)
     const [quickRegistration, setQuickRegistration] = useState<any>(null)
     const [showScheduleWarning, setShowScheduleWarning] = useState(false)
+    const [scheduleWarningMessage, setScheduleWarningMessage] = useState<string | null>(null)
     const [showSuccessModal, setShowSuccessModal] = useState(false)
     const [createdAppointment, setCreatedAppointment] = useState<any>(null)
     const [patientNoShowCount, setPatientNoShowCount] = useState(0)
@@ -276,6 +277,7 @@ export function ManualAppointmentModal({
     const [recurringAvailableCount, setRecurringAvailableCount] = useState<number>(0)
     const [manualConflict, setManualConflict] = useState<{ message: string; type?: string } | null>(null)
     const submitLockRef = useRef(false)
+    const conflictAlertRef = useRef<HTMLDivElement>(null)
 
     const isRecurring = watch('is_recurring')
     const recurrenceFrequency = watch('recurrence_frequency')
@@ -500,14 +502,26 @@ export function ManualAppointmentModal({
     // Limpa alertas de conflito ao alterar profissional, data ou horário
     useEffect(() => {
         setManualConflict(null)
+        setShowScheduleWarning(false)
+        setScheduleWarningMessage(null)
         setRecurringConflicts([])
         setRecurringAvailableCount(0)
     }, [selectedDoctorId, appointmentDate, appointmentTime])
+
+    const manualConflictType = manualConflict?.type
+    const manualConflictMessage = manualConflict?.message
+    useEffect(() => {
+        if (manualConflictMessage && conflictAlertRef.current) {
+            conflictAlertRef.current.scrollIntoView({ block: 'nearest' })
+        }
+    }, [manualConflictType, manualConflictMessage])
 
     // Create/Update appointment mutation
     const { mutate: saveAppointment, isPending } = useMutation({
         mutationFn: async (data: ManualAppointmentFormData & { _skipConflicts?: boolean }) => {
             setManualConflict(null)
+            setShowScheduleWarning(false)
+            setScheduleWarningMessage(null)
             if (!data._skipConflicts) {
                 setRecurringConflicts([])
                 setRecurringAvailableCount(0)
@@ -681,6 +695,13 @@ export function ManualAppointmentModal({
                         message: detailedMessage,
                         type: errorBody.conflict_type,
                     })
+                } else if (response.status === 400 && errorBody.code === 'OUTSIDE_SCHEDULE') {
+                    setShowScheduleWarning(true)
+                    setScheduleWarningMessage(detailedMessage)
+                    setManualConflict({
+                        message: detailedMessage,
+                        type: 'OUTSIDE_SCHEDULE',
+                    })
                 }
                 throw new Error(detailedMessage)
             }
@@ -764,6 +785,8 @@ export function ManualAppointmentModal({
         setRecurringConflicts([])
         setRecurringAvailableCount(0)
         setManualConflict(null)
+        setShowScheduleWarning(false)
+        setScheduleWarningMessage(null)
         submitLockRef.current = false
         form.reset()
         onOpenChange(false)
@@ -1069,35 +1092,51 @@ export function ManualAppointmentModal({
                     {/* Step: Appointment Form */}
                     {step === 'form' && (
                         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                            {/* Alerta de Conflito em Agendamento Manual */}
+                            {/* Alerta de Conflito ou Horário Fora do Expediente em Agendamento Manual */}
                             {manualConflict && (
                                 <div
+                                    ref={conflictAlertRef}
                                     role="alert"
                                     aria-live="polite"
-                                    className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg space-y-2"
+                                    className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg space-y-2.5"
                                 >
-                                    <div className="flex items-start gap-2 text-amber-950 dark:text-amber-100 text-xs">
+                                    <div className="flex items-start gap-2.5 text-amber-950 dark:text-amber-100 text-xs">
                                         <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
-                                        <div className="space-y-1">
-                                            <p className="font-semibold">Conflito de horário</p>
-                                            <p className="text-amber-900/90 dark:text-amber-200/90">{manualConflict.message}</p>
+                                        <div className="space-y-1 min-w-0">
+                                            <p className="font-semibold">
+                                                {manualConflict.type === 'OUTSIDE_SCHEDULE'
+                                                    ? 'Horário fora do expediente configurado'
+                                                    : 'Conflito de horário'}
+                                            </p>
+                                            <p className="text-amber-900/90 dark:text-amber-200/90 break-words">
+                                                {manualConflict.message}
+                                            </p>
                                         </div>
                                     </div>
-                                    {manualConflict.type === 'BLOCK' && (
+                                    {(manualConflict.type === 'BLOCK' || manualConflict.type === 'OUTSIDE_SCHEDULE') && (
                                         <div className="flex justify-end pt-1">
                                             <Button
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                className="min-h-[44px] sm:min-h-[36px] rounded-md border-amber-300 text-amber-900 hover:bg-amber-100/70"
+                                                className="min-h-[44px] sm:min-h-[36px] rounded-md border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-100 hover:bg-amber-100/70 dark:hover:bg-amber-900/40"
                                                 disabled={isPending}
                                                 onClick={() => {
+                                                    if (submitLockRef.current || isPending) return
                                                     setValue('ignore_schedule_constraints', true)
-                                                    setValue('override_reason', 'Encaixe autorizado sobre bloqueio interno')
+                                                    setValue(
+                                                        'override_reason',
+                                                        manualConflict.type === 'OUTSIDE_SCHEDULE'
+                                                            ? 'Encaixe autorizado fora do expediente'
+                                                            : 'Encaixe autorizado sobre bloqueio interno'
+                                                    )
                                                     setManualConflict(null)
+                                                    setShowScheduleWarning(false)
+                                                    setScheduleWarningMessage(null)
                                                     handleSubmit(onSubmit)()
                                                 }}
                                             >
+                                                {isPending && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
                                                 Confirmar como encaixe autorizado
                                             </Button>
                                         </div>
@@ -1736,26 +1775,34 @@ export function ManualAppointmentModal({
 
                             {/* Schedule Override Warning */}
                             {showScheduleWarning && (
-                                <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                                    <div className="flex items-start gap-2">
-                                        <AlertTriangle className="h-5 w-5 text-yellow-600 shrink-0 mt-0.5" />
-                                        <div>
-                                            <p className="font-medium text-yellow-800">
-                                                Atenção: Horário fora do expediente
+                                <div
+                                    role="alert"
+                                    aria-live="polite"
+                                    className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg space-y-2.5"
+                                >
+                                    <div className="flex items-start gap-2.5">
+                                        <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                                        <div className="space-y-1.5 min-w-0">
+                                            <p className="text-xs font-semibold text-amber-950 dark:text-amber-100">
+                                                Horário fora do expediente padrão
                                             </p>
-                                            <p className="text-sm text-yellow-700">
-                                                Este horário está fora do expediente padrão do {profLabel.singular.toLowerCase()}.
+                                            <p className="text-xs text-amber-900/90 dark:text-amber-200/90 break-words">
+                                                {scheduleWarningMessage || `Este horário está fora do expediente padrão do ${profLabel.singular.toLowerCase()}.`}
                                             </p>
-                                            <div className="flex items-center gap-2 mt-2">
+                                            <div className="flex items-center gap-2.5 pt-1 min-h-[44px] sm:min-h-[32px]">
                                                 <Checkbox
                                                     id="override"
                                                     checked={form.watch('ignore_schedule_constraints')}
-                                                    onCheckedChange={(checked) =>
-                                                        setValue('ignore_schedule_constraints', checked as boolean)
-                                                    }
+                                                    onCheckedChange={(checked) => {
+                                                        const isChecked = checked === true
+                                                        setValue('ignore_schedule_constraints', isChecked)
+                                                        if (isChecked) {
+                                                            setValue('override_reason', 'Encaixe autorizado fora do expediente')
+                                                        }
+                                                    }}
                                                 />
-                                                <Label htmlFor="override" className="text-sm cursor-pointer">
-                                                    Sim, é um encaixe autorizado
+                                                <Label htmlFor="override" className="text-xs font-medium text-amber-950 dark:text-amber-100 cursor-pointer">
+                                                    Sim, autorizar encaixe fora do expediente
                                                 </Label>
                                             </div>
                                         </div>

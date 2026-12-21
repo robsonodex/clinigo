@@ -10,6 +10,26 @@
 
 ## Módulos
 
+### [21/12/2026] - Hardening de Agendamento Manual (Observabilidade `400`/`409` sem PII, LGPD em Logs e Correção `OUTSIDE_SCHEDULE` no Modal)
+- **Data**: 21/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), somente código — zero alteração de esquema SQL, zero alteração de RLS e zero alteração em `middleware.ts`, `next.config.js` ou `.vercelignore`.
+- **Caminho das alterações**:
+  - Recepção → Agenda → `app/api/appointments/manual/route.ts` → `logManualRejection()` e `POST()`
+  - Recepção → Agenda → `components/appointments/ManualAppointmentModal.tsx` → `saveAppointment()`, `handleClose()` e alertas de horário fora do expediente
+  - Agenda → Componente legado → `components/agenda/booking-form-premium.tsx` → `handleConfirm()`, `SlotLockIndicator` e `PlanLimitWarning`
+- **Arquivos criados**:
+  - `__tests__/appointments/manual-appointment-hardening.test.ts`: suíte Jest validando seleção de `email` em `users`, logs `WARN [APPOINTMENTS_MANUAL]` para os 12 códigos `400`/`409` sem PII, ausência de `patient.email` e `patient.phone` em `console.*`, tratamento de `23505` como `WARN 409`, acionamento e reset de `showScheduleWarning` / `OUTSIDE_SCHEDULE` em `ManualAppointmentModal.tsx` e payload corrigido em `booking-form-premium.tsx`.
+- **Arquivos modificados**:
+  - `app/api/appointments/manual/route.ts`: adicionado helper `logManualRejection` emitindo linha `WARN [APPOINTMENTS_MANUAL]` com código de motivo, modalidade, `clinic`, `doctor`, `date` e `time` (zero dados pessoais de paciente) em todas as recusas `400` e `409`; substituído `console.error` por `WARN` em conflito `23505`; removidos `patient.email` e `patient.phone` dos logs de notificação por e-mail e WhatsApp (conformidade LGPD); incluída a coluna `email` na consulta de perfil em `users`.
+  - `components/appointments/ManualAppointmentModal.tsx`: corrigido o bug no qual `setShowScheduleWarning` nunca era acionado quando a API retornava `400` com `code === 'OUTSIDE_SCHEDULE'`; adicionado alerta persistente acessível (`role="alert"`, `aria-live="polite"`) no topo e no bloco de aviso de horário com os horários disponíveis do profissional e ação direta `Confirmar como encaixe autorizado` (`rounded-md`, `min-h-[44px]` no mobile, trava contra duplo clique e limpeza automática ao alterar médico, data, horário ou fechar o modal).
+  - `components/agenda/booking-form-premium.tsx`: corrigido o payload enviado para `POST /api/appointments/manual` (`appointment_date`, `appointment_time`, `duration_minutes`), preservada a renderização durante o estado `confirming` e removidos emojis, `canvas-confetti` e `animate-pulse` em conformidade com o Padrão Premium.
+  - `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Validação local**: `node node_modules/jest/bin/jest.js --runInBand --no-coverage` (`3` suítes, `20/20` testes aprovados), `npx eslint` (`0` erros novos nos 4 arquivos), varredura anti-IA no diff (`0` ocorrências em `267` linhas), `npm run build` (`Exit code 0`, `515/515` páginas geradas) e `node scripts/deploy-guard.mjs pre` (`Aprovado`).
+- **Como reverter (Rollback)**:
+  - `git revert <commit>` (ponto anterior na branch `emergency-fix`: `db02f21142b6ba9df2ef36575760a0f134f359b5`).
+
+---
+
 ### [16/12/2026] - Correção `42703` em `system_logs` (`target_clinic_id`), Saneamento de Exclusão de Clínicas e Paridade de Esquema nas 4 APIs Financeiras (`entries`, `entries/[id]`, `pay`, `summary`)
 - **Data**: 16/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), somente código — zero alteração de esquema SQL, zero alteração de RLS e zero alteração em `middleware.ts` ou `next.config.js`.
