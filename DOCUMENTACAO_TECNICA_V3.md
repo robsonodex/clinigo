@@ -10,6 +10,24 @@
 
 ## Módulos
 
+### [23/12/2026] - Redução de Ruído WARN em Sondas Externas `401` em `/api/device/queue` com Preservação de Alerta para Tokens Revogados
+- **Data**: 23/12/2026
+- **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), somente código de observabilidade — zero alteração de resposta HTTP, zero alteração de autenticação/RLS, zero alteração de banco de dados e zero alteração em `middleware.ts`, `next.config.js` ou `.vercelignore`.
+- **Caminho das alterações**:
+  - Observabilidade → Logs Dozzle → `lib/utils/compact-log-formatter.ts` → `isExpectedUnauthenticatedProbe()` e `formatNextAxiomConsoleCall()`
+  - Terminal → Fila do Dispositivo → `app/api/device/queue/route.ts` → `GET()`
+- **Arquivos criados**:
+  - `__tests__/api/device/device-queue-log-level.test.ts`: suíte Jest (5 testes) validando o rebaixamento exclusivo de `401` em `/api/device/queue` para `INFO`, manutenção de `WARN` para outros `4xx` e para `401` em demais rotas (incluindo prefixos semelhantes), manutenção de `ERROR` para `5xx` e emissão de `WARN [DEVICE_QUEUE] 401` sem registrar o token em texto plano.
+- **Arquivos modificados**:
+  - `lib/utils/compact-log-formatter.ts`: adicionada lista controlada `EXPECTED_UNAUTHENTICATED_PATHS = ['/api/device/queue']` e função `isExpectedUnauthenticatedProbe(path, statusCode)` classificando o relatório HTTP `401` dessa rota como `INFO` (removendo falso alarme amarelo no Dozzle gerado por varreduras externas sem cabeçalho `x-clinigo-device-token`).
+  - `app/api/device/queue/route.ts`: adicionado `console.warn` estruturado (`WARN [DEVICE_QUEUE] 401 | code=INVALID_OR_REVOKED_TOKEN` ou `DEVICE_LOOKUP_ERROR`, sem vazar `deviceToken`) quando um tablet real envia token inválido ou revogado, garantindo visibilidade de alertas reais no Dozzle.
+  - `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Validação local**: `npx eslint` (`0` erros nos 3 arquivos), `node node_modules/jest/bin/jest.js --runInBand --no-coverage` (`2` suítes, `12/12` testes aprovados), varredura anti-IA (`0` ocorrências em `70` linhas), `npm run build` (`Exit code 0`, `515/515` páginas) e `node scripts/deploy-guard.mjs pre` (`Aprovado`).
+- **Como reverter (Rollback)**:
+  - `git revert <commit>` (ponto anterior em produção: `e77d756c75e15d4f40182d0519bc2aac9560b5cb`) + redeploy da tag de rollback na Hetzner.
+
+---
+
 ### [21/12/2026] - Hardening de Agendamento Manual (Observabilidade `400`/`409` sem PII, LGPD em Logs e Correção `OUTSIDE_SCHEDULE` no Modal)
 - **Data**: 21/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), somente código — zero alteração de esquema SQL, zero alteração de RLS e zero alteração em `middleware.ts`, `next.config.js` ou `.vercelignore`.

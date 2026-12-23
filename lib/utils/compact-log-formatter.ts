@@ -28,6 +28,15 @@ function stripUrlOrigin(rawUrl: unknown): string {
     return str.replace(/^https?:\/\/[^/]+/, '')
 }
 
+// Rotas públicas cujo 401 sem credencial é tráfego esperado de varredura externa (sem custo de banco).
+// Recusas com credencial inválida continuam visíveis via WARN emitido pela própria rota.
+const EXPECTED_UNAUTHENTICATED_PATHS = ['/api/device/queue']
+
+function isExpectedUnauthenticatedProbe(path: string, statusCode: number): boolean {
+    if (statusCode !== 401) return false
+    return EXPECTED_UNAUTHENTICATED_PATHS.some((prefix) => path === prefix || path.startsWith(`${prefix}?`))
+}
+
 function mapRawLevel(raw: string): CompactLogLevel {
     const lower = raw.trim().toLowerCase()
     if (lower === 'error' || lower === 'fatal') return 'ERROR'
@@ -75,10 +84,14 @@ export function formatNextAxiomConsoleCall(args: unknown[]): CompactLogOutput | 
     )
     if (httpReport) {
         const statusCode = Number(httpReport.statusCode)
-        const level: CompactLogLevel =
-            statusCode >= 500 ? 'ERROR' : statusCode >= 400 ? 'WARN' : 'INFO'
         const method = cleanInlineText(httpReport.method, 12).toUpperCase()
         const path = cleanInlineText(httpReport.path, 140)
+        const level: CompactLogLevel =
+            statusCode >= 500
+                ? 'ERROR'
+                : statusCode >= 400 && !isExpectedUnauthenticatedProbe(path, statusCode)
+                    ? 'WARN'
+                    : 'INFO'
         const duration =
             typeof httpReport.durationMs === 'number' ? `${Math.round(httpReport.durationMs)}ms` : '-'
         const host = cleanInlineText(httpReport.host || 'clinigo.app', 60)

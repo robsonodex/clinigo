@@ -34,6 +34,7 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
             .maybeSingle()
 
         if (devError || !device) {
+            console.warn(`WARN [DEVICE_QUEUE] 401 | code=${devError ? 'DEVICE_LOOKUP_ERROR' : 'INVALID_OR_REVOKED_TOKEN'}`)
             return NextResponse.json({ error: 'Dispositivo nao autorizado ou revogado' }, { status: 401 })
         }
 
