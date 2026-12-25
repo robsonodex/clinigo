@@ -15,6 +15,7 @@ import {
     getOrInitSentinelState,
 } from '@/lib/whatsapp/clin-sentinel'
 import type { LeadData } from './clin-engine'
+import { getHumanSupportAvailability } from './business-hours'
 import { MSG_INATIVIDADE, MSG_MENU, MSG_RECUPERACAO_24H } from './clin-messages'
 
 const EMOJI_REGEX = /[\p{Extended_Pictographic}]/gu
@@ -53,7 +54,8 @@ function sanitizeAiText(raw: string): string {
 
 export async function callClinAiFallbackCascade(
     systemPrompt: string,
-    history: ChatHistoryMessage[]
+    history: ChatHistoryMessage[],
+    fallbackMessages: string[] = MSG_MENU
 ): Promise<{ messages: string[]; provider: string }> {
     const messages = [
         { role: 'system' as const, content: systemPrompt },
@@ -180,7 +182,7 @@ export async function callClinAiFallbackCascade(
         }
     }
 
-    return { messages: MSG_MENU, provider: 'deterministic-menu-fallback' }
+    return { messages: fallbackMessages, provider: 'deterministic-menu-fallback' }
 }
 
 /**
@@ -366,6 +368,8 @@ export async function syncQualifiedLeadToSalesHq(
         transferred: boolean
     }
 ): Promise<boolean> {
+    if (params.transferTag === 'administrativo_institucional') return false
+
     const isQualified = Boolean(
         params.transferred ||
         params.transferTag === 'nova_contratacao_encerrada' ||
@@ -446,14 +450,19 @@ export async function notifyHotLeadAlert(
         lead: LeadData
         phone: string | null
         transfer: boolean
+        specialistRequested?: boolean
+        outOfHoursTag?: string
         transferTag?: string
     }
 ): Promise<boolean> {
     if (params.lead.hotAlertSent) return false
 
     const isReactivation = params.transferTag === 'nova_contratacao_encerrada'
+    const isAdminNotice = params.transferTag === 'administrativo_institucional'
     const isLargeClinic = Boolean(params.lead.numProfissionais && params.lead.numProfissionais >= 6)
-    const shouldAlert = Boolean(isReactivation || params.transfer || isLargeClinic)
+    const shouldAlert = Boolean(
+        isReactivation || isAdminNotice || params.transfer || params.specialistRequested || isLargeClinic
+    )
 
     if (!shouldAlert) return false
 
@@ -468,11 +477,15 @@ export async function notifyHotLeadAlert(
             params.lead.nome ||
             (validPhone ? `+${validPhone}` : 'Novo contato via WhatsApp')
 
-        const title = isReactivation
-            ? `Recontratacao (Conta Encerrada): ${contactLabel}`
-            : params.transfer
-                ? `Novo Lead Qualificado no Bot Clin: ${contactLabel}`
-                : `Clinica Grande (${params.lead.numProfissionais} prof.): ${contactLabel}`
+        const outPrefix = params.outOfHoursTag ? `${params.outOfHoursTag} ` : ''
+
+        const title = isAdminNotice
+            ? `${outPrefix}Contato Administrativo/Institucional: ${contactLabel}`
+            : isReactivation
+                ? `${outPrefix}Recontratacao (Conta Encerrada): ${contactLabel}`
+                : params.transfer || params.specialistRequested
+                    ? `${outPrefix}Novo Lead Qualificado no Bot Clin: ${contactLabel}`
+                    : `${outPrefix}Clinica Grande (${params.lead.numProfissionais} prof.): ${contactLabel}`
 
         const phoneDisplay = validPhone
             ? `+${validPhone}`
@@ -497,14 +510,20 @@ export async function notifyHotLeadAlert(
 
         try {
             const { sendMail } = await import('@/lib/services/mail-service')
-            const accentColor = isReactivation ? '#0F1F1B' : '#155E4B'
-            const badgeLabel = isReactivation
-                ? 'RECONTRATACAO · CONTA ENCERRADA'
-                : 'NOVO LEAD QUALIFICADO · BOT CLIN'
+            const accentColor = isReactivation || isAdminNotice ? '#0F1F1B' : '#155E4B'
+            const badgeLabel = isAdminNotice
+                ? 'CONTATO INSTITUCIONAL · BOT CLIN'
+                : isReactivation
+                    ? 'RECONTRATACAO · CONTA ENCERRADA'
+                    : 'NOVO LEAD QUALIFICADO · BOT CLIN'
+            const subjectPrefix = isAdminNotice ? '[CliniGo Institucional]' : '[CliniGo Comercial]'
+            const outOfHoursBanner = params.outOfHoursTag
+                ? `<div style="background: #F4F6F5; border: 1px solid #D8DFDC; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #0F1F1B; margin-bottom: 18px;"><strong>${params.outOfHoursTag}</strong> — O contato já foi informado automaticamente sobre o retorno no próximo horário de atendimento humano.</div>`
+                : ''
 
             await sendMail({
                 to: recipients.join(', '),
-                subject: `[CliniGo Comercial] ${title}`,
+                subject: `${subjectPrefix} ${title}`,
                 html: `
                     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #FAFAF8; padding: 24px;">
                         <div style="background: #FFFFFF; border: 1px solid #E6E8E5; border-radius: 10px; overflow: hidden;">
@@ -514,6 +533,7 @@ export async function notifyHotLeadAlert(
                                     ${badgeLabel}
                                 </div>
                                 <h1 style="margin: 0 0 14px 0; font-size: 20px; color: #0F1F1B;">${title}</h1>
+                                ${outOfHoursBanner}
                                 <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #0F1F1B; margin-bottom: 20px;">
                                     <tr><td style="padding: 6px 0; color: #4B5B56; width: 140px;">Contato:</td><td style="padding: 6px 0; font-weight: 600;">${params.lead.nome || 'Não informado'}</td></tr>
                                     <tr><td style="padding: 6px 0; color: #4B5B56;">Clínica:</td><td style="padding: 6px 0; font-weight: 600;">${params.lead.clinica || 'Não informada'}</td></tr>
@@ -565,18 +585,7 @@ export async function notifyHotLeadAlert(
 }
 
 export function isWithinBrtBusinessHours(referenceDate: Date = new Date()): boolean {
-    const brtFormatter = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/Sao_Paulo',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-    })
-    const parts = brtFormatter.formatToParts(referenceDate)
-    const hour = Number(parts.find((p) => p.type === 'hour')?.value || 0)
-    const minute = Number(parts.find((p) => p.type === 'minute')?.value || 0)
-    const totalMinutes = hour * 60 + minute
-    // Janela comercial elegante: 08:30 às 19:30 BRT
-    return totalMinutes >= 8 * 60 + 30 && totalMinutes <= 19 * 60 + 30
+    return getHumanSupportAvailability(referenceDate).isOpen
 }
 
 const EXCLUDED_FOLLOWUP_STEP_PREFIXES = ['fluxo_6', 'fluxo_encerrada', 'transferred', 'encerrado']

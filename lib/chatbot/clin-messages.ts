@@ -14,6 +14,9 @@
  * - Zero emojis, zero e comercial, zero promessas fora do escopo.
  */
 
+import type { HumanSupportAvailability } from './business-hours'
+import type { LeadData } from './clin-engine'
+
 // ========== MENU INICIAL ==========
 export const MSG_MENU = [
   `Olá! Seja bem-vindo(a) ao *CliniGo* — plataforma especializada em *clínicas de terapias multidisciplinares*.
@@ -31,6 +34,72 @@ Escolha o assunto digitando o número correspondente:
 
 _(Responda com o número da opção desejada ou escreva sua dúvida)_`,
 ]
+
+export function buildMenuMessages(availability?: HumanSupportAvailability): string[] {
+  if (!availability || availability.isOpen) {
+    return MSG_MENU
+  }
+
+  return [
+    `Olá! Seja bem-vindo(a) ao *CliniGo* — plataforma especializada em *clínicas de terapias multidisciplinares*.
+
+Sou a *Clin*, assistente virtual do CliniGo (disponível 24h).
+
+Escolha o assunto digitando o número correspondente:
+
+*1* — O que é o CliniGo e especialidades atendidas
+*2* — Planos, preços e Simulador de Economia (a partir de R$ 149/mês)
+*3* — Teste grátis de 7 dias ou demonstração consultiva
+*4* — Conhecer módulos (ABA/Tatame, CliniGo IA, Família, TISS, Repasse)
+*5* — Solicitar retorno de um especialista (${availability.nextAvailableLabel})
+*6* — Problema de acesso, suspensão ou conta encerrada
+
+_(Atendimento humano: ${availability.scheduleLabel}. Responda com o número da opção desejada ou escreva sua dúvida)_`,
+  ]
+}
+
+export function buildOutOfHoursSpecialistMessage(params: {
+  availability: HumanSupportAvailability
+  lead?: LeadData
+  context?: 'vendas' | 'suporte' | 'cliente' | 'financeiro' | 'admin'
+}): string[] {
+  const { availability, lead, context = 'vendas' } = params
+
+  if (context === 'admin') {
+    const timingLine = availability.isOpen
+      ? 'Nossa equipe responsável analisará o conteúdo e retornará por este canal ou pelo e-mail contato@clinigo.app.'
+      : `${availability.contextSentence}\n\nSua mensagem já foi registrada com prioridade. Caso deseje enviar documentos adicionais, utilize também o e-mail contato@clinigo.app.`
+
+    return [
+      `Recebemos sua mensagem e já encaminhamos para a equipe responsável do CliniGo.\n\n${timingLine}`,
+    ]
+  }
+
+  const hasSummary = Boolean(lead && (lead.nome || lead.clinica || lead.numProfissionais))
+  const summaryBlock = hasSummary
+    ? `\n\nResumo registrado para retorno prioritário:\n------------------\n*Nome:* ${lead?.nome || 'Não informado'}\n*Clínica:* ${lead?.clinica || 'Não informada'}\n*Equipe:* ${lead?.numProfissionais || 'A confirmar'} profissional(is)\n*Plano indicado:* ${lead?.planoIndicado || 'A definir'}\n*Assunto:* ${lead?.dorPrincipal || 'Atendimento especializado'}\n------------------`
+    : ''
+
+  const contextIntro =
+    context === 'financeiro'
+      ? '*Solicitação de Regularização Financeira Registrada*\n\n'
+      : context === 'cliente'
+        ? '*Solicitação de Suporte Técnico Registrada*\n\n'
+        : ''
+
+  return [
+    `${contextIntro}${availability.contextSentence}${summaryBlock}
+
+Sua solicitação já foi registrada com prioridade para nossa equipe retornar assim que o expediente iniciar.
+
+Enquanto isso, posso te ajudar agora mesmo por aqui:
+
+*1* — Criar conta de teste grátis de 7 dias (https://clinigo.app/trial)
+*2* — Ver planos e simular economia (ROI)
+*3* — Conhecer os módulos da plataforma
+*0* — Voltar ao menu principal`,
+  ]
+}
 
 // ========== FLUXO 1 — O QUE É O CLINIGO ==========
 export const MSG_FLUXO_1_INTRO = [
@@ -487,6 +556,22 @@ Antes de transferir, me informe rapidamente:
 *0* — Voltar ao menu principal`,
 ]
 
+export function buildFluxo5NomeMessage(availability?: HumanSupportAvailability): string[] {
+  if (!availability || availability.isOpen) {
+    return MSG_FLUXO_5_NOME
+  }
+
+  return [
+    `Vou registrar seus dados para que um especialista do CliniGo retorne seu contato (${availability.nextAvailableLabel}).
+
+Para agilizar o retorno, me informe rapidamente:
+
+*Qual é o seu nome?*
+
+*0* — Voltar ao menu principal`,
+  ]
+}
+
 export const MSG_FLUXO_5_CLINICA = [
   `*Qual é o nome da sua clínica ou consultório?*
 
@@ -617,6 +702,21 @@ Posso transferir você para um especialista agora?
 *0* — Voltar ao menu principal`,
 ]
 
+export function buildFluxo5OutroConfirmacaoMessage(availability?: HumanSupportAvailability): string[] {
+  if (!availability || availability.isOpen) {
+    return MSG_FLUXO_5_OUTRO_ASSUNTO_CONFIRMACAO
+  }
+
+  return [
+    `Perfeito, já registrei sua solicitação para nossa equipe.
+
+Posso confirmar o registro prioritário para retorno ${availability.nextAvailableLabel}?
+
+*1* — Sim, registrar solicitação prioritária
+*0* — Voltar ao menu principal`,
+  ]
+}
+
 // ========== RECUPERAÇÃO 24H ==========
 export const MSG_RECUPERACAO_24H = [
   `Olá! Tudo bem?
@@ -646,7 +746,16 @@ export const MSG_CONTA_ENCERRADA_RESPONSAVEL = [
   `Obrigado. Agora informe por gentileza o *seu nome completo* e a sua *função ou cargo* na clínica (ex.: Diretora, Sócia, Administradora).`,
 ]
 
-export function buildContaEncerradaHandoff(clinica: string, responsavelCargo: string): string[] {
+export function buildContaEncerradaHandoff(
+  clinica: string,
+  responsavelCargo: string,
+  availability?: HumanSupportAvailability
+): string[] {
+  const outOfHoursLine =
+    availability && !availability.isOpen
+      ? `\n\n${availability.contextSentence}`
+      : ''
+
   return [
     `*Protocolo de Nova Contratação Registrado*
 
@@ -658,7 +767,7 @@ export function buildContaEncerradaHandoff(clinica: string, responsavelCargo: st
 
 Sua solicitação foi encaminhada com prioridade para a *Administração Comercial do CliniGo*.
 
-Nosso responsável comercial entrará em contato diretamente por aqui para apresentar as condições do novo contrato e os próximos passos. Este atendimento automático foi pausado para não interferir na conversa humana.`,
+Nosso responsável comercial entrará em contato diretamente por aqui para apresentar as condições do novo contrato e os próximos passos.${outOfHoursLine} Este atendimento automático foi pausado para não interferir na conversa humana.`,
   ]
 }
 

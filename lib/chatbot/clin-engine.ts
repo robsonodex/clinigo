@@ -8,7 +8,13 @@
  */
 
 import {
-  MSG_MENU, MSG_FLUXO_1_INTRO, MSG_FLUXO_1A_SOLO, MSG_FLUXO_1B_EQUIPE,
+  getHumanSupportAvailability,
+  type HumanSupportAvailability,
+} from './business-hours'
+import {
+  buildMenuMessages, buildOutOfHoursSpecialistMessage,
+  buildFluxo5NomeMessage, buildFluxo5OutroConfirmacaoMessage,
+  MSG_FLUXO_1_INTRO, MSG_FLUXO_1A_SOLO, MSG_FLUXO_1B_EQUIPE,
   MSG_FLUXO_1C_REDE, MSG_FLUXO_1C_RECOMENDACAO_ENTERPRISE,
   MSG_FLUXO_2_PLANOS, MSG_FLUXO_3_DEMO, MSG_ENVIAR_TRIAL, MSG_TRIAL_FOLLOWUP,
   MSG_FLUXO_4_FUNCIONALIDADES, MSG_FUNC_FOOTER, MSG_FUNC_4A, MSG_FUNC_4B, MSG_FUNC_4C,
@@ -18,12 +24,11 @@ import {
   MSG_INTENT_CLINIGO_IA, MSG_INTENT_FAMILIA, MSG_INTENT_MIGRACAO,
   MSG_INTENT_CONTRATO_IMPLANTACAO,
   MSG_ROI_PERGUNTA_NUM, buildRoiCalculationMessage,
-  MSG_FLUXO_5_NOME, MSG_FLUXO_5_CLINICA, MSG_FLUXO_5_NUM, MSG_FLUXO_5_DOR,
+  MSG_FLUXO_5_CLINICA, MSG_FLUXO_5_NUM, MSG_FLUXO_5_DOR,
   MSG_OBJECAO_PRECO, MSG_OBJECAO_LGPD, MSG_INATIVIDADE,
   MSG_ENVIAR_INFO_ENTERPRISE, DOR_MAP,
   MSG_SAUDACAO_ACOLHIMENTO,
   MSG_TRIAL_DIRETO_FLUXO3, MSG_FLUXO_5_OUTRO_ASSUNTO,
-  MSG_FLUXO_5_OUTRO_ASSUNTO_CONFIRMACAO,
   MSG_CONTA_ENCERRADA_INTRO, MSG_CONTA_ENCERRADA_RESPONSAVEL, buildContaEncerradaHandoff,
   MSG_FLUXO_6_BLOQUEIO_MENU, MSG_FLUXO_6_PROBLEMA_ACESSO,
   MSG_FLUXO_6_MOTIVO_BLOQUEIO, MSG_FLUXO_6_GESTOR_FINANCEIRO,
@@ -55,6 +60,9 @@ export interface EngineResult {
   newState: ConversationState
   transfer: boolean
   transferTag?: string
+  specialistRequested?: boolean
+  outOfHours?: boolean
+  outOfHoursTag?: string
   leadToSave?: LeadData
   sendFollowUp?: boolean // Para enviar follow-up após 30s (trial)
   pauseHours?: number // Para silenciar o bot após handoff sensível
@@ -292,10 +300,14 @@ Como prefere seguir?
 export function processStep(
   state: ConversationState,
   userMessage: string,
+  referenceDate: Date = new Date(),
 ): EngineResult {
   const input = normalizeInput(userMessage)
   const currentStep = state.step
   const lead = { ...state.leadData }
+  const availability = getHumanSupportAvailability(referenceDate)
+  const menuMessages = buildMenuMessages(availability)
+  const fluxo5NomeMessages = buildFluxo5NomeMessage(availability)
 
   // Helper para retornar resultado
   const result = (
@@ -307,14 +319,52 @@ export function processStep(
     newState: { step: nextStep, leadData: lead, awaitingField: extra?.newState?.awaitingField },
     transfer: extra?.transfer || false,
     transferTag: extra?.transferTag,
+    specialistRequested: extra?.specialistRequested,
+    outOfHours: extra?.outOfHours,
+    outOfHoursTag: extra?.outOfHoursTag,
     leadToSave: extra?.leadToSave,
     sendFollowUp: extra?.sendFollowUp,
     pauseHours: extra?.pauseHours,
   })
 
+  // Helper unificado de transferência para especialista respeitando horário comercial e feriados
+  const specialistHandoff = (
+    transferTag: string,
+    openMessages: string[],
+    context: 'vendas' | 'suporte' | 'cliente' | 'financeiro',
+    extraPrefixMessages: string[] = []
+  ): EngineResult => {
+    if (availability.isOpen) {
+      return result(
+        [...extraPrefixMessages, ...openMessages],
+        'transferred',
+        {
+          transfer: true,
+          specialistRequested: true,
+          outOfHours: false,
+          transferTag,
+          leadToSave: lead,
+        }
+      )
+    }
+
+    return result(
+      [...extraPrefixMessages, ...buildOutOfHoursSpecialistMessage({ availability, lead, context })],
+      'fora_expediente_menu',
+      {
+        transfer: false,
+        specialistRequested: true,
+        outOfHours: true,
+        outOfHoursTag: availability.alertTag,
+        transferTag,
+        leadToSave: lead,
+      }
+    )
+  }
+
   // SE DIGITAR 0, VOLTAR, MENU OU REINICIAR -> MOSTRAR MENU PRINCIPAL INSTANTANEAMENTE
   if (input === '0' || input === 'voltar' || input === 'menu' || input === 'reiniciar') {
-    return result(MSG_MENU, 'menu')
+    return result(menuMessages, 'menu')
   }
 
   const isPureGreeting = (raw: string): boolean => {
@@ -354,10 +404,13 @@ export function processStep(
     lead.cargo = userMessage.trim()
     lead.dorPrincipal = 'Avaliação de nova contratação (conta encerrada)'
     return result(
-      buildContaEncerradaHandoff(lead.clinica || 'Não informada', userMessage.trim()),
+      buildContaEncerradaHandoff(lead.clinica || 'Não informada', userMessage.trim(), availability),
       'transferred',
       {
         transfer: true,
+        specialistRequested: true,
+        outOfHours: !availability.isOpen,
+        outOfHoursTag: availability.alertTag || undefined,
         transferTag: 'nova_contratacao_encerrada',
         leadToSave: lead,
         pauseHours: 24,
@@ -386,7 +439,15 @@ export function processStep(
     input === 'iniciar' || input === 'start' || input === 'ajuda' || input === 'hey' || input === 'hello' || input === 'salve'
 
   if (isGreeting) {
-    return result(MSG_MENU, 'menu')
+    return result(menuMessages, 'menu')
+  }
+
+  // ===== STEP: FORA DO EXPEDIENTE (BOT CONTINUA INTERATIVO) =====
+  if (currentStep === 'fora_expediente_menu') {
+    if (input === '1') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true, leadToSave: lead })
+    if (input === '2') return result(MSG_FLUXO_2_PLANOS, 'fluxo_2_aguarda_num', { leadToSave: lead })
+    if (input === '3') return result(MSG_FLUXO_4_FUNCIONALIDADES, 'fluxo_4_funcionalidades', { leadToSave: lead })
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: MENU =====
@@ -395,7 +456,7 @@ export function processStep(
     if (input === '2') return result(MSG_FLUXO_2_PLANOS, 'fluxo_2_aguarda_num')
     if (input === '3') return result(MSG_FLUXO_3_DEMO, 'fluxo_3_demo')
     if (input === '4') return result(MSG_FLUXO_4_FUNCIONALIDADES, 'fluxo_4_funcionalidades')
-    if (input === '5') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
+    if (input === '5') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
     if (input === '6') return result(MSG_FLUXO_6_BLOQUEIO_MENU, 'fluxo_6_bloqueio')
 
     // Frases padrão vindas dos botões do site, Google e links wa.me
@@ -407,7 +468,7 @@ export function processStep(
       input.includes('gostaria de falar com um especialista') ||
       input.includes('quero saber mais sobre o clinigo')
     ) {
-      return result(MSG_MENU, 'menu')
+      return result(menuMessages, 'menu')
     }
 
     // Pergunta direta sobre o que a empresa faz
@@ -422,15 +483,15 @@ export function processStep(
     }
 
     // Não reconheceu → tentar intenção
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: RESPOSTA DE INTENÇÃO POR ESPECIALIDADE / MÓDULO =====
   if (currentStep === 'intent_response') {
     if (input === '1') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true })
     if (input === '2') return result(MSG_FLUXO_2_PLANOS, 'fluxo_2_aguarda_num')
-    if (input === '3') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '3') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: SIMULADOR DE ROI =====
@@ -448,8 +509,8 @@ export function processStep(
 
   if (currentStep === 'fluxo_roi_resultado') {
     if (input === '1') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true, leadToSave: lead })
-    if (input === '2') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '2') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 1 INTRO (perfil) =====
@@ -457,15 +518,15 @@ export function processStep(
     if (input === 'a') return result(MSG_FLUXO_1A_SOLO, 'fluxo_1a_solo')
     if (input === 'b') return result(MSG_FLUXO_1B_EQUIPE, 'fluxo_1b_aguarda_num')
     if (input === 'c') return result(MSG_FLUXO_1C_REDE, 'fluxo_1c_aguarda_resposta')
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 1A SOLO (opções 1/2/0) =====
   if (currentStep === 'fluxo_1a_solo') {
     if (input === '1') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true })
-    if (input === '2') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
-    if (input === '3') return result(MSG_MENU, 'menu')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '2') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
+    if (input === '3') return result(menuMessages, 'menu')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 1B — AGUARDA NÚMERO DE PROFISSIONAIS =====
@@ -490,8 +551,8 @@ export function processStep(
         leadToSave: lead,
       })
     }
-    if (input === '3') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '3') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 1C — AGUARDA RESPOSTA =====
@@ -509,9 +570,9 @@ export function processStep(
 
   // ===== STEP: FLUXO 1C RECOMENDAÇÃO =====
   if (currentStep === 'fluxo_1c_recomendacao_enterprise') {
-    if (input === '1') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
+    if (input === '1') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
     if (input === '2') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true })
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 2 — AGUARDA NÚMERO =====
@@ -546,50 +607,58 @@ Como prefere seguir?
         leadToSave: lead,
       })
     }
-    if (input === '3') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
+    if (input === '3') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
     if (input === '4') return result(MSG_FLUXO_4_FUNCIONALIDADES, 'fluxo_4_funcionalidades')
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 3 DEMO =====
   if (currentStep === 'fluxo_3_demo') {
     if (input === 'a') {
-      return result([
-        `Perfeito! Vou conectar você com um especialista para apresentar o CliniGo para a sua clínica de terapias.
+      const demoLeadPrompt = availability.isOpen
+        ? `Perfeito! Vou conectar você com um especialista para apresentar o CliniGo para a sua clínica de terapias.
 
 Antes de transferir, me informe rapidamente:
 
 *Qual é o seu nome?*
 
-*0* — Voltar ao menu principal`,
-      ], 'fluxo_5_aguarda_nome')
+*0* — Voltar ao menu principal`
+        : `Perfeito! Vou registrar seus dados para um especialista apresentar o CliniGo para a sua clínica de terapias (${availability.nextAvailableLabel}).
+
+Para agilizar o retorno, me informe rapidamente:
+
+*Qual é o seu nome?*
+
+*0* — Voltar ao menu principal`
+
+      return result([demoLeadPrompt], 'fluxo_5_aguarda_nome')
     }
     if (input === 'b') return result(MSG_TRIAL_DIRETO_FLUXO3, 'enviar_trial_fluxo3', { sendFollowUp: true })
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: ENVIAR TRIAL =====
   if (currentStep === 'enviar_trial') {
     if (input === '1' || input === '2') {
-      return result(
+      return specialistHandoff(
+        'suporte',
         [`Entendido! Estou transferindo você para um especialista da equipe CliniGo que vai te auxiliar agora.`],
-        'transferred',
-        { transfer: true, transferTag: 'suporte', leadToSave: lead }
+        'suporte'
       )
     }
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: TRIAL FOLLOWUP (após 30s) =====
   if (currentStep === 'trial_followup') {
     if (input === '1' || input === '2') {
-      return result(
+      return specialistHandoff(
+        'suporte',
         [`Entendido! Estou transferindo você para um especialista da nossa equipe.`],
-        'transferred',
-        { transfer: true, transferTag: 'suporte', leadToSave: lead }
+        'suporte'
       )
     }
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 4 FUNCIONALIDADES =====
@@ -602,15 +671,15 @@ Antes de transferir, me informe rapidamente:
     if (funcMap[input]) {
       return result(funcMap[input], 'func_detail')
     }
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: DETALHE DE FUNCIONALIDADE (footer 1/2/3/0) =====
   if (currentStep === 'func_detail') {
     if (input === '1') return result(MSG_FLUXO_4_FUNCIONALIDADES, 'fluxo_4_funcionalidades')
     if (input === '2') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true })
-    if (input === '3') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '3') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 5 — COLETA NOME =====
@@ -676,17 +745,8 @@ Antes de transferir, me informe rapidamente:
       return result(responseMessages, 'fluxo_5_aguarda_telefone', { leadToSave: lead })
     }
 
-    const responseMessages: string[] = []
-    if (explicacaoDor) {
-      responseMessages.push(explicacaoDor)
-    }
-    responseMessages.push(...buildHandoffMessage(lead))
-
-    return result(
-      responseMessages,
-      'transferred',
-      { transfer: true, transferTag: 'vendas', leadToSave: lead }
-    )
+    const prefixMessages = explicacaoDor ? [explicacaoDor] : []
+    return specialistHandoff('vendas', buildHandoffMessage(lead), 'vendas', prefixMessages)
   }
 
   // ===== STEP: FLUXO 5 — COLETA TELEFONE =====
@@ -698,69 +758,61 @@ Antes de transferir, me informe rapidamente:
 
     if (digits.length >= 12 && digits.length <= 13) {
       lead.telefone = digits
-      return result(
-        buildHandoffMessage(lead),
-        'transferred',
-        { transfer: true, transferTag: 'vendas', leadToSave: lead }
-      )
+      return specialistHandoff('vendas', buildHandoffMessage(lead), 'vendas')
     }
 
-    return result([`Por favor, digite seu *número de WhatsApp com DDD* completo (ex: 21 99999-8888) para conectar você ao especialista.`], currentStep)
+    return result([`Por favor, digite seu *número de WhatsApp com DDD* completo (ex: 21 99999-8888) para registrar seu contato com o especialista.`], currentStep)
   }
 
   // ===== STEP: OBJEÇÃO PREÇO =====
   if (currentStep === 'objecao_preco') {
     if (input === '1') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true })
     if (input === '2') return result(MSG_ROI_PERGUNTA_NUM, 'fluxo_roi_aguarda_num')
-    if (input === '3') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '3') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: OBJEÇÃO LGPD =====
   if (currentStep === 'objecao_lgpd') {
     if (input === '1') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true })
-    if (input === '2') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
-    if (input === '3') return result(MSG_MENU, 'menu')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '2') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
+    if (input === '3') return result(menuMessages, 'menu')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: ENVIAR TRIAL FLUXO 3 =====
   if (currentStep === 'enviar_trial_fluxo3') {
     if (input === '1' || input === '2') {
-      return result(
+      return specialistHandoff(
+        'suporte',
         [`Entendido! Estou transferindo você para um especialista da equipe CliniGo.`],
-        'transferred',
-        { transfer: true, transferTag: 'suporte', leadToSave: lead }
+        'suporte'
       )
     }
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 5 — OUTRO ASSUNTO =====
   if (currentStep === 'fluxo_5_outro_assunto') {
     lead.dorPrincipal = `Outro: ${userMessage.trim()}`
-    return result(MSG_FLUXO_5_OUTRO_ASSUNTO_CONFIRMACAO, 'fluxo_5_outro_assunto_confirmacao', { leadToSave: lead })
+    return result(buildFluxo5OutroConfirmacaoMessage(availability), 'fluxo_5_outro_assunto_confirmacao', { leadToSave: lead })
   }
 
   // ===== STEP: FLUXO 5 — OUTRO ASSUNTO CONFIRMAÇÃO =====
   if (currentStep === 'fluxo_5_outro_assunto_confirmacao') {
     if (input === '1') {
-      return result(
-        buildHandoffMessage(lead),
-        'transferred',
-        { transfer: true, transferTag: 'vendas', leadToSave: lead }
-      )
+      return specialistHandoff('vendas', buildHandoffMessage(lead), 'vendas')
     }
-    return handleIntentOrResentMenu(state, userMessage)
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: RECUPERACAO 24H =====
   if (currentStep === 'recuperacao_24h') {
-    if (input === '1') return result(MSG_FLUXO_5_NOME, 'fluxo_5_aguarda_nome')
+    if (input === '1') return result(fluxo5NomeMessages, 'fluxo_5_aguarda_nome')
     if (input === '2') return result(MSG_ENVIAR_TRIAL, 'enviar_trial', { sendFollowUp: true })
     if (input === '3') return result(MSG_ROI_PERGUNTA_NUM, 'fluxo_roi_aguarda_num')
-    if (input === '0') return result(MSG_MENU, 'menu')
-    return handleIntentOrResentMenu(state, userMessage)
+    if (input === '0') return result(menuMessages, 'menu')
+    return handleIntentOrResentMenu(state, userMessage, availability)
   }
 
   // ===== STEP: FLUXO 6 — PROBLEMA DE ACESSO / SUSPENSÃO / BLOQUEIO =====
@@ -810,11 +862,7 @@ Antes de transferir, me informe rapidamente:
       return result(MSG_CONTA_ENCERRADA_INTRO, 'fluxo_encerrada_clinica', { leadToSave: lead })
     }
     if (input === '1' || input.includes('sim') || input.includes('pagar') || input.includes('financeiro') || input.includes('regularizar')) {
-      return result(
-        MSG_FLUXO_6_TRANSFERENCIA_FINANCEIRO,
-        'transferred',
-        { transfer: true, transferTag: 'financeiro_desbloqueio', leadToSave: lead }
-      )
+      return specialistHandoff('financeiro_desbloqueio', MSG_FLUXO_6_TRANSFERENCIA_FINANCEIRO, 'financeiro')
     }
     if (input === '2') {
       return result(MSG_FLUXO_6_MOTIVO_BLOQUEIO, 'fluxo_6_bloqueio')
@@ -824,11 +872,11 @@ Antes de transferir, me informe rapidamente:
 
   // ===== STEP: ENCERRADO / TRANSFERRED =====
   if (currentStep === 'encerrado' || currentStep === 'transferred') {
-    return result(MSG_MENU, 'menu')
+    return result(menuMessages, 'menu')
   }
 
   // ===== FALLBACK: Step desconhecido → menu =====
-  return result(MSG_MENU, 'menu')
+  return result(menuMessages, 'menu')
 }
 
 // ========== HANDLER DE INTENÇÃO OU FALLBACK IA ==========
@@ -836,6 +884,7 @@ Antes de transferir, me informe rapidamente:
 function handleIntentOrResentMenu(
   state: ConversationState,
   userMessage: string,
+  availability: HumanSupportAvailability = getHumanSupportAvailability(),
 ): EngineResult {
   const intent = detectIntent(userMessage)
   const lead = { ...state.leadData }
@@ -862,17 +911,30 @@ function handleIntentOrResentMenu(
   const saudacoes = ['oi', 'ola', 'olá', 'bom dia', 'boa tarde', 'boa noite', 'tudo bem', 'opa', 'eae', 'hello', 'hi']
   if (saudacoes.includes(input)) {
     return {
-      messages: MSG_SAUDACAO_ACOLHIMENTO,
+      messages: [MSG_SAUDACAO_ACOLHIMENTO[0], ...buildMenuMessages(availability)],
       newState: { step: 'menu', leadData: lead },
       transfer: false,
     }
   }
 
   if (intent === 'jaECliente') {
+    if (availability.isOpen) {
+      return {
+        messages: [`Ótimo saber que você já é cliente CliniGo! Estou transferindo seu atendimento para o suporte técnico. Um momento...`],
+        newState: { step: 'transferred', leadData: lead },
+        transfer: true,
+        specialistRequested: true,
+        transferTag: 'suporte_cliente',
+        leadToSave: lead,
+      }
+    }
     return {
-      messages: [`Ótimo saber que você já é cliente CliniGo! Estou transferindo seu atendimento para o suporte técnico. Um momento...`],
-      newState: { step: 'transferred', leadData: lead },
-      transfer: true,
+      messages: buildOutOfHoursSpecialistMessage({ availability, lead, context: 'cliente' }),
+      newState: { step: 'fora_expediente_menu', leadData: lead },
+      transfer: false,
+      specialistRequested: true,
+      outOfHours: true,
+      outOfHoursTag: availability.alertTag,
       transferTag: 'suporte_cliente',
       leadToSave: lead,
     }

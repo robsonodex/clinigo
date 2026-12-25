@@ -10,6 +10,28 @@
 
 ## Módulos
 
+### [25/12/2026] - Bot Clin: Controle de Horário Comercial BRT, Feriados Nacionais (Fixos e Móveis), Pós-Expediente Interativo e Tom Institucional Neutro
+- **Data**: 25/12/2026
+- **Escopo**: Global (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), atuando no motor e na API do Bot Clin (`/api/chatbot` — consumida tanto pelo site quanto pelo microserviço `clinigo-clin-bot` na Hetzner) e no cron de follow-up automático (`lib/chatbot/clin-growth.ts`). Zero alteração em banco de dados, RLS, `middleware.ts`, `next.config.js` ou no microserviço `clinigo-clin-bot`.
+- **Caminho das alterações**:
+  - Chatbot Comercial (Bot Clin) → Horário e Feriados BRT → `lib/chatbot/business-hours.ts` → `getEasterSundayUtc()`, `getBrazilianNationalHolidayName()`, `getBrtDateParts()`, `getHumanSupportAvailability()`
+  - Chatbot Comercial (Bot Clin) → Templates Dinâmicos → `lib/chatbot/clin-messages.ts` → `buildMenuMessages()`, `buildFluxo5NomeMessage()`, `buildFluxo5OutroConfirmacaoMessage()`, `buildOutOfHoursSpecialistMessage()`, `buildContaEncerradaHandoff()`
+  - Chatbot Comercial (Bot Clin) → Motor Determinístico → `lib/chatbot/clin-engine.ts` → `processStep()` (parâmetro opcional `referenceDate`, helper unificado `specialistHandoff`, passo interativo `fora_expediente_menu`)
+  - Chatbot Comercial (Bot Clin) → API e Fallback IA → `app/api/chatbot/route.ts` → `POST()`, `GET()` (injeção do status de expediente em tempo real no prompt, comando `TRANSFER_TO_ADMIN` e proteção contra promessa de especialista imediato fora do expediente)
+  - Chatbot Comercial (Bot Clin) → Follow-up e Alertas → `lib/chatbot/clin-growth.ts` → `isWithinBrtBusinessHours()`, `syncQualifiedLeadToSalesHq()`, `notifyHotLeadAlert()`
+- **Regras de negócio implantadas**:
+  - **Horário oficial humano (BRT — `America/Sao_Paulo`, alinhado com `/contato`)**: Segunda a Sexta das `08h` às `18h`, Sábado das `09h` às `12h`, Domingo fechado.
+  - **Feriados nacionais automáticos**: todos os feriados fixos (`01/01`, `21/04`, `01/05`, `07/09`, `12/10`, `02/11`, `15/11`, `20/11`, `25/12`), feriados móveis calculados pelo algoritmo de Páscoa Meeus/Jones/Butcher (`Carnaval` seg/ter, `Sexta-Feira Santa` e `Corpus Christi`) e expediente reduzido até `12h` nas vésperas (`24/12` e `31/12`, exceto domingo), calculando automaticamente o próximo horário útil de retorno.
+  - **Pós-expediente sem silenciar o bot**: fora do expediente comercial (madrugada, noite, domingo, sábado após `12h` ou feriado), o Bot Clin nunca promete conexão imediata com especialista; registra o lead em `chatbot_leads`/`sales_prospects`, envia alerta por e-mail e push `ntfy.sh` prefixado com `[FORA DO EXPEDIENTE — ...]` e mantém a conversa interativa no passo `fora_expediente_menu` (teste grátis 7 dias, planos/ROI e módulos). Para `contaEncerrada`, preserva a pausa de `24h` adicionando o aviso de expediente.
+  - **Tom institucional neutro (`TRANSFER_TO_ADMIN`)**: mensagens jurídicas, administrativas, regulatórias, de imprensa ou parcerias no fallback IA são encaminhadas com resposta institucional neutra (sem chamar o remetente de "sua clínica" e indicando `contato@clinigo.app`), pausa de `24h`, alerta `[CliniGo Institucional]` e exclusão do funil de vendas `sales_prospects`.
+  - **Follow-up automático**: `isWithinBrtBusinessHours()` delega a `getHumanSupportAvailability()`, bloqueando disparos comerciais aos domingos, feriados nacionais e fora do expediente.
+- **Arquivos criados**:
+  - `lib/chatbot/business-hours.ts`
+  - `__tests__/chatbot/business-hours-and-after-hours.test.ts`
+- **Arquivos modificados**:
+  - `lib/chatbot/clin-messages.ts`, `lib/chatbot/clin-engine.ts`, `lib/chatbot/clin-growth.ts`, `app/api/chatbot/route.ts`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Como reverter**: `git revert <commit>` (ponto anterior em produção: `0a82da79`) + redeploy da tag de rollback na Hetzner. Sem migração de banco de dados.
+
 ### [25/12/2026] - Trava Permanente Anti-Recadastro por E-mail, CPF/CNPJ e Telefone (Hash SHA-256 LGPD)
 - **Data**: 25/12/2026
 - **Escopo**: Global multi-tenant (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), afetando os fluxos de cadastro (`/api/auth/register` e `/api/auth/pre-register`), ações administrativas de bloqueio/rejeição/exclusão (`/api/super-admin/clinics/[id]`, `/api/super-admin/clinics/delete`, `/api/super-admin/reject-clinic`) e nova tabela aditiva `public.account_registration_guard` na Hetzner (`db.clinigo.app`). Zero alteração em tabelas existentes, zero impacto em sessões ativas de clínicas.

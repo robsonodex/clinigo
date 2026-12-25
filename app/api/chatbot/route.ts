@@ -8,7 +8,11 @@ import {
   type ConversationState,
   type EngineResult,
 } from '@/lib/chatbot/clin-engine'
-import { MSG_MENU } from '@/lib/chatbot/clin-messages'
+import { getHumanSupportAvailability } from '@/lib/chatbot/business-hours'
+import {
+  buildMenuMessages,
+  buildOutOfHoursSpecialistMessage,
+} from '@/lib/chatbot/clin-messages'
 import {
   callClinAiFallbackCascade,
   normalizeValidWhatsappPhone,
@@ -64,9 +68,11 @@ TESTE GRÁTIS E LINKS:
 REGRA RÍGIDA DE RESPOSTA:
 - NUNCA pense em voz alta nem escreva em inglês.
 - Entregue APENAS a resposta final que o cliente deve ler no WhatsApp.
-- Se o usuário pedir algo comercial customizado, recontratação de conta encerrada ou suporte humano específico, responda "TRANSFER_TO_HUMAN".
+- NUNCA prometa transferência imediata ou atendimento humano agora se o status do atendimento humano abaixo indicar FECHADO.
+- Se a mensagem for uma notificação jurídica, administrativa, regulatória, de imprensa, de parceria ou de terceiro institucional (e não uma clínica interessada em usar o CliniGo), NUNCA chame o remetente de "sua clínica" nem ofereça planos; responda estritamente "TRANSFER_TO_ADMIN".
+- Se o usuário pedir algo comercial customizado, recontratação de conta encerrada ou suporte humano específico para a clínica, responda "TRANSFER_TO_HUMAN".
 
-Ao final da resposta, sugira escolher uma opção do menu:
+Ao final da resposta (exceto quando retornar TRANSFER_TO_HUMAN ou TRANSFER_TO_ADMIN), sugira escolher uma opção do menu:
 1 — O que é o CliniGo e especialidades
 2 — Planos, preços e Simulador de Economia
 3 — Teste grátis ou avaliação consultiva
@@ -265,10 +271,17 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
     })
 
     // ========== PROCESSAR COM O ENGINE ==========
-    const engineResult: EngineResult = processStep(convState, message)
+    const now = new Date()
+    const availability = getHumanSupportAvailability(now)
+    const engineResult: EngineResult = processStep(convState, message, now)
 
     let finalMessages: string[] = []
     let shouldTransfer = engineResult.transfer
+    let specialistRequested = Boolean(engineResult.specialistRequested || engineResult.transfer)
+    let outOfHours = Boolean(engineResult.outOfHours)
+    let outOfHoursTag = engineResult.outOfHoursTag
+    let effectiveTransferTag = engineResult.transferTag
+    let effectivePauseHours = engineResult.pauseHours
     let newState = engineResult.newState
 
     if (engineResult.messages.length > 0) {
@@ -286,23 +299,59 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         content: String(row.content || ''),
       }))
 
-      const aiFallback = await callClinAiFallbackCascade(AI_FALLBACK_PROMPT, history)
+      const scheduleContext = availability.isOpen
+        ? `\n\nSTATUS DO ATENDIMENTO HUMANO AGORA: ABERTO (${availability.scheduleLabel}).`
+        : `\n\nSTATUS DO ATENDIMENTO HUMANO AGORA: FECHADO. ${availability.contextSentence} NUNCA diga que vai transferir agora nem que um especialista atenderá em instantes.`
+
+      const aiFallback = await callClinAiFallbackCascade(
+        `${AI_FALLBACK_PROMPT}${scheduleContext}`,
+        history,
+        buildMenuMessages(availability)
+      )
       finalMessages = aiFallback.messages
 
       const joinedReply = finalMessages.join(' ')
-      if (joinedReply.includes('TRANSFER_TO_HUMAN')) {
+      if (joinedReply.includes('TRANSFER_TO_ADMIN')) {
         shouldTransfer = true
-        finalMessages = finalMessages
-          .map((m) => m.replace(/TRANSFER_TO_HUMAN/g, '').trim())
-          .filter(Boolean)
-        if (finalMessages.length === 0) {
-          finalMessages = [
-            'Perfeito! Vou conectar você agora com um especialista do CliniGo para atender sua clínica pessoalmente. Um momento.',
-          ]
+        specialistRequested = true
+        outOfHours = !availability.isOpen
+        outOfHoursTag = availability.alertTag || undefined
+        effectiveTransferTag = 'administrativo_institucional'
+        effectivePauseHours = 24
+        finalMessages = buildOutOfHoursSpecialistMessage({
+          availability,
+          context: 'admin',
+        })
+        newState = { ...newState, step: 'transferred' }
+      } else if (joinedReply.includes('TRANSFER_TO_HUMAN')) {
+        specialistRequested = true
+        if (availability.isOpen) {
+          shouldTransfer = true
+          outOfHours = false
+          finalMessages = finalMessages
+            .map((m) => m.replace(/TRANSFER_TO_HUMAN/g, '').trim())
+            .filter(Boolean)
+          if (finalMessages.length === 0) {
+            finalMessages = [
+              'Perfeito! Vou conectar você agora com um especialista do CliniGo para atender sua clínica pessoalmente. Um momento.',
+            ]
+          }
+          newState = { ...newState, step: 'transferred' }
+        } else {
+          shouldTransfer = false
+          outOfHours = true
+          outOfHoursTag = availability.alertTag
+          effectiveTransferTag = effectiveTransferTag || 'especialista_fora_expediente'
+          finalMessages = buildOutOfHoursSpecialistMessage({
+            availability,
+            lead: convState.leadData,
+            context: 'vendas',
+          })
+          newState = { ...newState, step: 'fora_expediente_menu' }
         }
+      } else {
+        newState = { ...newState, step: 'menu' }
       }
-
-      newState = { ...newState, step: 'menu' }
     }
 
     // ========== SALVAR RESPOSTAS DO ASSISTENTE ==========
@@ -320,14 +369,17 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
       ...rawLead,
       ...(verifiedSenderPhone && !rawLead.telefone ? { telefone: verifiedSenderPhone } : {}),
       ...(cleanSenderName && !rawLead.nome ? { nome: cleanSenderName } : {}),
+      ...(effectiveTransferTag === 'administrativo_institucional' && !rawLead.dorPrincipal
+        ? { dorPrincipal: 'Contato administrativo ou institucional (verificar conversa no Master Hub)' }
+        : {}),
     }
     try {
       const { phone } = await upsertProgressiveChatbotLead(supabaseAdmin, {
         sessionId,
         sourcePage: sourcePage || '/',
         lead: effectiveLead,
-        transferred: shouldTransfer,
-        transferTag: engineResult.transferTag,
+        transferred: shouldTransfer || specialistRequested,
+        transferTag: effectiveTransferTag,
         trialRequested: Boolean(engineResult.sendFollowUp),
       })
 
@@ -335,8 +387,8 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         sessionId,
         lead: effectiveLead,
         phone,
-        transferTag: engineResult.transferTag,
-        transferred: shouldTransfer,
+        transferTag: effectiveTransferTag,
+        transferred: shouldTransfer || specialistRequested,
       })
 
       const alertSent = await notifyHotLeadAlert(supabaseAdmin, {
@@ -344,7 +396,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         lead: effectiveLead,
         phone,
         transfer: shouldTransfer,
-        transferTag: engineResult.transferTag,
+        specialistRequested,
+        outOfHoursTag,
+        transferTag: effectiveTransferTag,
       })
 
       if (alertSent) {
@@ -371,9 +425,9 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
       updateData.transferred_at = new Date().toISOString()
     }
 
-    if (engineResult.pauseHours && engineResult.pauseHours > 0) {
+    if (effectivePauseHours && effectivePauseHours > 0) {
       updateData.bot_paused_until = new Date(
-        Date.now() + engineResult.pauseHours * 60 * 60 * 1000
+        Date.now() + effectivePauseHours * 60 * 60 * 1000
       ).toISOString()
     }
 
@@ -389,11 +443,13 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
       reply,
       messages: finalMessages,
       transfer: shouldTransfer,
-      transferTag: engineResult.transferTag,
+      transferTag: effectiveTransferTag,
+      specialistRequested,
+      outOfHours,
       leadToSave: effectiveLead,
       sendFollowUp: engineResult.sendFollowUp || false,
       followUpMessages: engineResult.sendFollowUp ? getTrialFollowUpMessage() : undefined,
-      ...(shouldTransfer
+      ...(shouldTransfer && effectiveTransferTag !== 'administrativo_institucional'
         ? {
           whatsappUrl: CLINIGO_WHATSAPP_SPECIALIST_URL,
         }
@@ -412,9 +468,10 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 // ========== PRIMEIRA MENSAGEM (GET) — Retorna menu inicial ==========
 
 export const GET = withAxiom(async () => {
+  const initialMessages = buildMenuMessages(getHumanSupportAvailability(new Date()))
   return NextResponse.json({
-    reply: MSG_MENU[0],
-    messages: MSG_MENU,
+    reply: initialMessages[0],
+    messages: initialMessages,
     transfer: false,
   })
 })
