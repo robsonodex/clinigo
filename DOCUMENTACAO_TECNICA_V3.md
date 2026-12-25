@@ -10,6 +10,28 @@
 
 ## Módulos
 
+### [25/12/2026] - Remoção Integral de Comparativos Nominais de Concorrentes, Correção do E-mail DPO/LGPD e Manutenção Preventiva na VPS Hetzner
+- **Data**: 25/12/2026
+- **Escopo**: Global multi-tenant (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), afetando exclusivamente páginas institucionais/SEO públicas (`/comparativo`, `/comparativo/[slug]`, `/contato`, `/termos`, `/booking-templates`, `/llms.txt`, `/llms-full.txt`, `/sitemap.xml`, `public/.well-known/ai-summary.json`) e manutenção operacional preventiva da VPS Hetzner (`clinigo-server-ubuntu-hel1-3`). Zero alteração em rotas autenticadas, RLS, banco de clientes (`postgres`), `middleware.ts`, `next.config.js` ou `.vercelignore`.
+- **Caminho das alterações**:
+  - Marketing e SEO → Comparativo → `lib/seo/comparisons-data.ts` → `COMPARISONS_DATA`
+  - Marketing e SEO → Comparativo → `app/comparativo/page.tsx` e `app/comparativo/[slug]/page.tsx` → `dynamicParams = false` e renderização condicional de links relacionados
+  - Marketing e SEO → Índices GEO/IndexNow → `app/llms.txt/route.ts`, `app/llms-full.txt/route.ts`, `scripts/ping-indexnow.mjs` e `public/.well-known/ai-summary.json`
+  - Marketing e Institucional → Contato, Termos e Templates → `app/contato/page.tsx`, `app/contato/layout.tsx`, `app/termos/page.tsx` e `app/(marketing)/booking-templates/page.tsx`
+  - Testes automatizados → `__tests__/marketing/public-pages-aba3-parity.test.ts`
+- **Arquivos modificados**:
+  - `lib/seo/comparisons-data.ts`: removidas definitivamente as 3 entradas comparativas nominais de concorrentes (`clinigo-vs-bluesmiles`, `clinigo-vs-psicomanager` e `clinigo-vs-cliniconect`) e removidas todas as citações a marcas terceiras em perguntas frequentes e palavras-chave, mantendo exclusivamente a página genérica `alternativa-software-medico-para-terapias`.
+  - `app/comparativo/[slug]/page.tsx`: ativado `export const dynamicParams = false` (garantindo retorno HTTP `404` estático imediato para os slugs removidos sem custo de SSR) e corrigida a coluna de links relacionados para exibir recursos complementares (`/comparativo`, `/solucoes`, `/ferramentas`) quando não houver comparativos irmãos.
+  - `app/comparativo/page.tsx`: ajustada a seção inferior para refletir exclusivamente o guia genérico de migração de softwares médicos e grade responsiva de 1 coluna quando há 1 item.
+  - `app/llms.txt/route.ts`, `app/llms-full.txt/route.ts` e `scripts/ping-indexnow.mjs`: removidas as 3 URLs nominais (paridade exata `39` URLs com `app/sitemap.ts`).
+  - `app/contato/page.tsx`, `app/contato/layout.tsx`, `app/termos/page.tsx`, `app/llms.txt/route.ts`, `app/llms-full.txt/route.ts` e `public/.well-known/ai-summary.json`: substituído o endereço inexistente `dpo.lgpd@clinigo.app` pelo endereço real ativo `contato@clinigo.app` (mantido o WhatsApp oficial `(21) 97512-9005`, confirmado como número pareado ativo do Bot Clin).
+  - `app/(marketing)/booking-templates/page.tsx`: removidos rótulos visíveis com marca de terceiro na prévia pública de templates de agendamento.
+  - `__tests__/marketing/public-pages-aba3-parity.test.ts`: atualizada a contagem de paridade para `39` URLs e adicionada trava permanente anti-regressão contra menções a marcas concorrentes e contra o e-mail inexistente `dpo.lgpd@clinigo.app`.
+  - `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Manutenção preventiva executada na VPS Hetzner (`clinigo-server-ubuntu-hel1-3`)**:
+  - Truncadas exclusivamente as tabelas internas `_analytics.log_events_*` no banco `_supabase` (`6.195 MB` para `13 MB`, sem tocar no banco `postgres` de `241 MB` e `225` tabelas), criado cron automático a cada 6 horas (`/etc/cron.d/clinigo-prune-supabase-logs` + `/usr/local/sbin/clinigo-prune-supabase-logs.sh`) com teto de `300 MB`, limitado `journald` em `100 MB` (`/etc/systemd/journald.conf.d/size-limit.conf`), aplicadas 22 atualizações de segurança Ubuntu 24.04 + Docker `29.10.2` + kernel `6.8.0-163-generic` e reinicialização validada (disco reduzido de `81%` para `62%` com `14 GB` livres, `23/23` containers saudáveis).
+- **Como reverter**: `git revert <commit>` (ponto anterior em produção: `a0c82ea56c240b276989cb6002ad5ffd37952062`) e redeploy da tag anterior no Coolify/Hetzner. Sem migração de banco de dados.
+
 ### [23/12/2026] - Redução de Ruído WARN em Sondas Externas `401` em `/api/device/queue` com Preservação de Alerta para Tokens Revogados
 - **Data**: 23/12/2026
 - **Escopo**: Global multi-tenant (`d:\clinigo\clinigo`), somente código de observabilidade — zero alteração de resposta HTTP, zero alteração de autenticação/RLS, zero alteração de banco de dados e zero alteração em `middleware.ts`, `next.config.js` ou `.vercelignore`.

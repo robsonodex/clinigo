@@ -224,8 +224,8 @@ export default function TermosPage() {
                                 </div>
                                 <div className="bg-[#FAFAF8] border border-[#E6E8E5] p-4 rounded-lg">
                                     <p className="font-semibold text-[#0F1F1B] mb-1">DPO / LGPD</p>
-                                    <a href="mailto:dpo.lgpd@clinigo.app" className="text-[#155E4B] hover:underline break-all">
-                                        dpo.lgpd@clinigo.app
+                                    <a href="mailto:contato@clinigo.app?subject=LGPD%20%2F%20DPO%20-%20CliniGo" className="text-[#155E4B] hover:underline break-all">
+                                        contato@clinigo.app
                                     </a>
                                 </div>
                                 <div className="bg-[#FAFAF8] border border-[#E6E8E5] p-4 rounded-lg">

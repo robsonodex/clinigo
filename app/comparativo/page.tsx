@@ -270,19 +270,19 @@ export default function ComparativoPage() {
                     </div>
                 </section>
 
-                {/* Comparativos Individuais */}
+                {/* Guia de Migração */}
                 <section className="py-14 px-5 sm:px-8 bg-[#FAFAF8] border-b border-[#E6E8E5]">
                     <div className="max-w-5xl mx-auto">
                         <p className="font-tech-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#155E4B] mb-2">
-                            COMPARATIVOS DIRETOS POR PLATAFORMA
+                            GUIA DE MIGRAÇÃO POR ARQUITETURA
                         </p>
                         <h2 className="text-2xl font-semibold text-[#0F1F1B] mb-2">
-                            Análises específicas frente a sistemas conhecidos do mercado
+                            Aprofunde a comparação com softwares médicos genéricos
                         </h2>
                         <p className="text-sm text-[#4B5B56] mb-6 max-w-3xl leading-relaxed">
-                            Escolha o comparativo mais próximo da sua realidade atual para ver matriz técnica, critérios de migração e perguntas frequentes.
+                            Veja em detalhes os gargalos de sistemas voltados a consultas avulsas, o roteiro de migração em 4 passos e as perguntas frequentes.
                         </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className={COMPARISONS_DATA.length === 1 ? 'grid grid-cols-1 max-w-2xl gap-4' : 'grid grid-cols-1 md:grid-cols-2 gap-4'}>
                             {COMPARISONS_DATA.map((comp) => (
                                 <Link
                                     key={comp.slug}
@@ -291,7 +291,7 @@ export default function ComparativoPage() {
                                 >
                                     <div>
                                         <p className="font-tech-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#155E4B] mb-1.5">
-                                            COMPARATIVO DETALHADO
+                                            GUIA DETALHADO
                                         </p>
                                         <h3 className="text-base font-semibold text-[#0F1F1B] group-hover:text-[#155E4B] transition-colors mb-1.5">
                                             {comp.shortLabel}

@@ -11,19 +11,19 @@ import { DoctoraliaTpl6 } from './doctoralia-6'
 const templates = [
     {
         id: 1,
-        name: 'Doctoralia 1',
+        name: 'Clássico 1',
         desc: 'Perfil completo esquerda, calendario direita, visual limpo',
         Component: DoctoraliaTpl1
     },
     {
         id: 2,
-        name: 'Doctoralia 2',
+        name: 'Clássico 2',
         desc: 'Layout compacto, tabs presencial/online, denso',
         Component: DoctoraliaTpl2
     },
     {
         id: 3,
-        name: 'Doctoralia 3',
+        name: 'Clássico 3',
         desc: 'Seções expansíveis, badge verificado, stats',
         Component: DoctoraliaTpl3
     },
@@ -72,7 +72,7 @@ export default function BookingTemplatesPreview() {
             <div className="max-w-5xl mx-auto px-4">
                 <div className="mb-10">
                     <h1 className="text-2xl font-bold mb-1">Templates de Agendamento</h1>
-                    <p className="text-gray-500 text-sm">Estilo Doctoralia - Medico esquerda, agenda direita</p>
+                    <p className="text-gray-500 text-sm">Perfil do profissional à esquerda, agenda à direita</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

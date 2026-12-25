@@ -71,8 +71,8 @@ const CONTACT_CHANNELS = [
         id: 'dpo-lgpd',
         icon: Shield,
         title: 'Encarregado (DPO / LGPD)',
-        value: 'dpo.lgpd@clinigo.app',
-        href: 'mailto:dpo.lgpd@clinigo.app',
+        value: 'contato@clinigo.app',
+        href: 'mailto:contato@clinigo.app?subject=LGPD%20%2F%20DPO%20-%20CliniGo',
         description: 'Privacidade e proteção de dados',
         external: false,
     },
@@ -122,7 +122,7 @@ const CONTATO_FAQS = [
     },
     {
         question: 'Existe canal específico para solicitações de privacidade e LGPD?',
-        answer: 'Sim. Requisições relacionadas à proteção de dados, termos de tratamento e auditoria de privacidade são tratadas diretamente pelo Encarregado (DPO) no endereço dpo.lgpd@clinigo.app.',
+        answer: 'Sim. Requisições relacionadas à proteção de dados, termos de tratamento e auditoria de privacidade são tratadas diretamente pelo Encarregado (DPO) no endereço contato@clinigo.app.',
     },
 ]
 

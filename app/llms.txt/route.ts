@@ -12,7 +12,7 @@ const LLMS_TXT = `# CliniGo
 - Sitemap XML: https://clinigo.app/sitemap.xml
 - Idioma e atuação: Português (pt-BR), Brasil
 - Contato comercial e suporte: contato@clinigo.app | WhatsApp +55 (21) 97512-9005
-- Encarregado de dados (DPO / LGPD): dpo.lgpd@clinigo.app
+- Encarregado de dados (DPO / LGPD): contato@clinigo.app
 
 ## O que é o CliniGo
 
@@ -22,7 +22,7 @@ O CliniGo é um software SaaS (Web e PWA para Android e iOS) desenvolvido especi
 
 - [Página Inicial](https://clinigo.app): Visão geral da plataforma para clínicas de terapias multidisciplinares, psicologia e ABA.
 - [Soluções por Especialidade](https://clinigo.app/solucoes): Hub completo das soluções para 7 especialidades terapêuticas, consultório de psicologia, Modelo Denver ESDM e faturamento TISS.
-- [Comparativo Técnico](https://clinigo.app/comparativo): Comparação objetiva em 12 critérios entre CliniGo, softwares médicos genéricos, planilhas e principais sistemas do mercado.
+- [Comparativo Técnico](https://clinigo.app/comparativo): Comparação objetiva em 12 critérios entre CliniGo, softwares médicos genéricos e planilhas.
 - [Ferramentas Gratuitas](https://clinigo.app/ferramentas): Calculadora de Prejuízo com Glosas e Faltas, Simulador de Repasse por Terapeuta e Biblioteca de Modelos de Prontuário SOAP/ABA/PEI.
 - [Planos e Preços](https://clinigo.app/planos): Básico (R$ 149/mês, 1 licença), Avançado (R$ 249/mês, até 5 licenças) e Professional (R$ 449/mês, até 30 licenças), 1 unidade por assinatura, vigência contratual de 12 meses, taxa única de implantação e licença adicional a R$ 49,90/mês.
 - [Teste Grátis de 7 Dias](https://clinigo.app/trial): Conta de avaliação gratuita por 7 dias sem cartão de crédito.
@@ -44,11 +44,8 @@ O CliniGo é um software SaaS (Web e PWA para Android e iOS) desenvolvido especi
 - [Sistema para Fisioterapia](https://clinigo.app/solucoes/fisioterapia): Avaliação funcional, agenda por sala, controle de pacotes/reposições e convênios TISS.
 - [Faturamento TISS para Clínicas de Terapia sem Glosa](https://clinigo.app/solucoes/faturamento-tiss-terapias): Lotes XML ANS 4.01/4.02, gestão de glosas, dossiê probatório e biometria facial.
 
-## Comparativos Diretos (Fundo de Funil)
+## Guia Comparativo
 
-- [CliniGo vs PsicoManager](https://clinigo.app/comparativo/clinigo-vs-psicomanager)
-- [CliniGo vs BlueSmiles](https://clinigo.app/comparativo/clinigo-vs-bluesmiles)
-- [CliniGo vs Cliniconect](https://clinigo.app/comparativo/clinigo-vs-cliniconect)
 - [Alternativa a Softwares Médicos para Clínicas de Terapia](https://clinigo.app/comparativo/alternativa-software-medico-para-terapias)
 
 ## Ferramentas Gratuitas Interativas

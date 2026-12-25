@@ -10,6 +10,8 @@ interface PageProps {
     params: Promise<{ slug: string }>
 }
 
+export const dynamicParams = false
+
 export function generateStaticParams() {
     return COMPARISONS_DATA.map((item) => ({ slug: item.slug }))
 }
@@ -318,19 +320,45 @@ export default async function ComparisonDetailPage({ params }: PageProps) {
 
                         <div>
                             <p className="font-tech-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#155E4B] mb-3">
-                                OUTROS COMPARATIVOS TÉCNICOS
+                                {otherComparisons.length > 0 ? 'OUTROS COMPARATIVOS TÉCNICOS' : 'RECURSOS COMPLEMENTARES'}
                             </p>
                             <div className="space-y-2.5">
-                                {otherComparisons.map((comp) => (
-                                    <Link
-                                        key={comp.slug}
-                                        href={`/comparativo/${comp.slug}`}
-                                        className="min-h-[48px] px-4 py-2.5 rounded-lg border border-[#E6E8E5] hover:border-[#155E4B] bg-[#FAFAF8] flex items-center justify-between text-sm font-medium text-[#0F1F1B] transition-colors"
-                                    >
-                                        <span>{comp.shortLabel}</span>
-                                        <ArrowRight className="w-4 h-4 text-[#155E4B]" />
-                                    </Link>
-                                ))}
+                                {otherComparisons.length > 0 ? (
+                                    otherComparisons.map((comp) => (
+                                        <Link
+                                            key={comp.slug}
+                                            href={`/comparativo/${comp.slug}`}
+                                            className="min-h-[48px] px-4 py-2.5 rounded-lg border border-[#E6E8E5] hover:border-[#155E4B] bg-[#FAFAF8] flex items-center justify-between text-sm font-medium text-[#0F1F1B] transition-colors"
+                                        >
+                                            <span>{comp.shortLabel}</span>
+                                            <ArrowRight className="w-4 h-4 text-[#155E4B]" />
+                                        </Link>
+                                    ))
+                                ) : (
+                                    <>
+                                        <Link
+                                            href="/comparativo"
+                                            className="min-h-[48px] px-4 py-2.5 rounded-lg border border-[#E6E8E5] hover:border-[#155E4B] bg-[#FAFAF8] flex items-center justify-between text-sm font-medium text-[#0F1F1B] transition-colors"
+                                        >
+                                            <span>Matriz completa de 12 critérios</span>
+                                            <ArrowRight className="w-4 h-4 text-[#155E4B]" />
+                                        </Link>
+                                        <Link
+                                            href="/solucoes"
+                                            className="min-h-[48px] px-4 py-2.5 rounded-lg border border-[#E6E8E5] hover:border-[#155E4B] bg-[#FAFAF8] flex items-center justify-between text-sm font-medium text-[#0F1F1B] transition-colors"
+                                        >
+                                            <span>Todas as soluções por especialidade</span>
+                                            <ArrowRight className="w-4 h-4 text-[#155E4B]" />
+                                        </Link>
+                                        <Link
+                                            href="/ferramentas"
+                                            className="min-h-[48px] px-4 py-2.5 rounded-lg border border-[#E6E8E5] hover:border-[#155E4B] bg-[#FAFAF8] flex items-center justify-between text-sm font-medium text-[#0F1F1B] transition-colors"
+                                        >
+                                            <span>Calculadoras e modelos gratuitos</span>
+                                            <ArrowRight className="w-4 h-4 text-[#155E4B]" />
+                                        </Link>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>

@@ -67,7 +67,7 @@ const contatoJsonLd = {
                     name: 'Existe canal específico para solicitações de privacidade e LGPD?',
                     acceptedAnswer: {
                         '@type': 'Answer',
-                        text: 'Sim. Requisições relacionadas à proteção de dados, termos de tratamento e auditoria de privacidade são tratadas diretamente pelo Encarregado (DPO) no endereço dpo.lgpd@clinigo.app.',
+                        text: 'Sim. Requisições relacionadas à proteção de dados, termos de tratamento e auditoria de privacidade são tratadas diretamente pelo Encarregado (DPO) no endereço contato@clinigo.app.',
                     },
                 },
             ],

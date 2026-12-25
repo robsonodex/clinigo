@@ -134,13 +134,13 @@ Sim. Em https://clinigo.app/ferramentas qualquer clínica pode usar gratuitament
 
 - Website: https://clinigo.app
 - Soluções: https://clinigo.app/solucoes
-- Comparativos: https://clinigo.app/comparativo (e /comparativo/clinigo-vs-psicomanager, /comparativo/clinigo-vs-bluesmiles, /comparativo/clinigo-vs-cliniconect, /comparativo/alternativa-software-medico-para-terapias)
+- Comparativos: https://clinigo.app/comparativo (e /comparativo/alternativa-software-medico-para-terapias)
 - Ferramentas gratuitas: https://clinigo.app/ferramentas
 - Planos: https://clinigo.app/planos
 - Teste grátis (7 dias): https://clinigo.app/trial
 - Blog técnico: https://clinigo.app/blog
 - E-mail comercial e suporte: contato@clinigo.app
-- DPO / LGPD: dpo.lgpd@clinigo.app
+- DPO / LGPD: contato@clinigo.app
 - WhatsApp: +55 (21) 97512-9005
 `
 

@@ -32,16 +32,16 @@ const PUBLIC_FILES_TO_AUDIT = [
     'lib/chatbot/clin-messages.ts',
 ]
 
-describe('Fase 3 — Paridade Integral das 42 Páginas Públicas, SEO/GEO, Bot Clin e Padrão Premium', () => {
-    it('mantém paridade exata 1:1 entre as 42 URLs do app/sitemap.ts e scripts/ping-indexnow.mjs', () => {
+describe('Fase 3 — Paridade Integral das 39 Páginas Públicas, SEO/GEO, Bot Clin e Padrão Premium', () => {
+    it('mantém paridade exata 1:1 entre as 39 URLs do app/sitemap.ts e scripts/ping-indexnow.mjs', () => {
         const entries = sitemap()
-        expect(entries).toHaveLength(42)
+        expect(entries).toHaveLength(39)
 
         const indexNowSrc = fs.readFileSync(path.join(ROOT, 'scripts/ping-indexnow.mjs'), 'utf8')
         const urlsBlockMatch = indexNowSrc.match(/const URLS = \[([\s\S]*?)\]/)
         expect(urlsBlockMatch).not.toBeNull()
         const indexNowMatches = (urlsBlockMatch?.[1] || '').match(/`https:\/\/\$\{HOST\}[^`]*`/g) || []
-        expect(indexNowMatches).toHaveLength(42)
+        expect(indexNowMatches).toHaveLength(39)
 
         for (const entry of entries) {
             const pathOnly = entry.url.replace('https://clinigo.app', '') || '/'
@@ -158,5 +158,53 @@ describe('Fase 3 — Paridade Integral das 42 Páginas Públicas, SEO/GEO, Bot C
                 hasSingleAmp: false,
             })
         }
+    })
+
+    it('mantém páginas comparativas e índices SEO livres de menções nominais a concorrentes', () => {
+        const competitorNameRegex = /\b(bluesmiles|psicomanager|cliniconect|iclinic|feegow|doctoralia)\b/i
+        const filesWithoutCompetitorNames = [
+            'lib/seo/comparisons-data.ts',
+            'app/comparativo/page.tsx',
+            'app/comparativo/[slug]/page.tsx',
+            'app/llms.txt/route.ts',
+            'app/llms-full.txt/route.ts',
+            'scripts/ping-indexnow.mjs',
+        ]
+
+        for (const relPath of filesWithoutCompetitorNames) {
+            const content = fs.readFileSync(path.join(ROOT, relPath), 'utf8')
+            expect({ file: relPath, hasCompetitorName: competitorNameRegex.test(content) }).toEqual({
+                file: relPath,
+                hasCompetitorName: false,
+            })
+        }
+
+        const urls = sitemap().map((e) => e.url)
+        expect(urls).not.toContain('https://clinigo.app/comparativo/clinigo-vs-bluesmiles')
+        expect(urls).not.toContain('https://clinigo.app/comparativo/clinigo-vs-psicomanager')
+        expect(urls).not.toContain('https://clinigo.app/comparativo/clinigo-vs-cliniconect')
+        expect(urls).toContain('https://clinigo.app/comparativo')
+        expect(urls).toContain('https://clinigo.app/comparativo/alternativa-software-medico-para-terapias')
+
+        const contactAndDpoFiles = [
+            'app/contato/page.tsx',
+            'app/contato/layout.tsx',
+            'app/termos/page.tsx',
+            'app/llms.txt/route.ts',
+            'app/llms-full.txt/route.ts',
+            'public/.well-known/ai-summary.json',
+        ]
+        for (const relPath of contactAndDpoFiles) {
+            const content = fs.readFileSync(path.join(ROOT, relPath), 'utf8')
+            expect({ file: relPath, hasInvalidDpoEmail: content.includes('dpo.lgpd@clinigo.app') }).toEqual({
+                file: relPath,
+                hasInvalidDpoEmail: false,
+            })
+        }
+
+        const bookingTemplates = fs
+            .readFileSync(path.join(ROOT, 'app/(marketing)/booking-templates/page.tsx'), 'utf8')
+            .replace(/^import\s+.*$/gm, '')
+        expect(bookingTemplates).not.toMatch(/['"`][^'"`\r\n]*Doctoralia[^'"`\r\n]*['"`]|>[^<\r\n]*Doctoralia[^<\r\n]*</i)
     })
 })
