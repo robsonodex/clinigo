@@ -19,6 +19,10 @@ import {
     resetBillingBannerAddons,
 } from '@/lib/utils/billing-banner'
 import { revalidateAndBroadcastClinicBanner } from '@/lib/utils/billing-banner-server'
+import {
+    recordClinicIdentifiersInGuard,
+    snapshotClinicIdentifiers,
+} from '@/lib/auth/registration-guard'
 
 interface RouteParams {
     params: Promise<{ id: string }>
@@ -380,6 +384,23 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
                 return NextResponse.json({ error: 'Failed to block clinic' }, { status: 500 })
             }
 
+            // Registrar identificadores como SUSPENDED na trava permanente de recadastro
+            try {
+                const snap = await snapshotClinicIdentifiers(serviceSupabase, clinicId)
+                await recordClinicIdentifiersInGuard(serviceSupabase, {
+                    clinicId,
+                    status: 'SUSPENDED',
+                    reason,
+                    source: 'super_admin_block',
+                    updatedBy: user.id,
+                    emails: snap.emails,
+                    document: snap.document,
+                    phones: snap.phones,
+                })
+            } catch {
+                // Não bloqueia resposta de bloqueio já aplicado
+            }
+
             // Encerrar imediatamente todas as sessões ativas (active_sessions) de todos os usuários da clínica
             try {
                 const { data: clinicUsers } = await serviceSupabase
@@ -672,6 +693,23 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
                 return NextResponse.json({ error: 'Failed to unblock clinic' }, { status: 500 })
             }
 
+            // Atualiza trava permanente para ACTIVE ao reativar clínica (mantém bloqueio contra novo trial)
+            try {
+                const snap = await snapshotClinicIdentifiers(serviceSupabase, clinicId)
+                await recordClinicIdentifiersInGuard(serviceSupabase, {
+                    clinicId,
+                    status: 'ACTIVE',
+                    reason: null,
+                    source: 'super_admin_unblock',
+                    updatedBy: user.id,
+                    emails: snap.emails,
+                    document: snap.document,
+                    phones: snap.phones,
+                })
+            } catch {
+                // Não bloqueia resposta de desbloqueio
+            }
+
             // Notify clinic
             await serviceSupabase.from('billing_notifications').insert({
                 clinic_id: clinicId,
@@ -731,6 +769,22 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
                 return NextResponse.json({ error: updateErr.message }, { status: 500 })
             }
 
+            try {
+                const snap = await snapshotClinicIdentifiers(serviceSupabase, clinicId)
+                await recordClinicIdentifiersInGuard(serviceSupabase, {
+                    clinicId,
+                    status: 'TERMINATED',
+                    reason,
+                    source: 'super_admin_schedule_permanent_block',
+                    updatedBy: user.id,
+                    emails: snap.emails,
+                    document: snap.document,
+                    phones: snap.phones,
+                })
+            } catch {
+                // Não bloqueia resposta do agendamento
+            }
+
             await revalidateAndBroadcastClinicBanner(serviceSupabase, clinicId)
 
             return NextResponse.json({
@@ -770,6 +824,22 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
             if (rpcErr) {
                 console.error('[PATCH clinics/[id]] Manual unlock RPC error:', rpcErr)
                 return NextResponse.json({ error: rpcErr.message || 'Falha no desbloqueio manual' }, { status: 500 })
+            }
+
+            try {
+                const snap = await snapshotClinicIdentifiers(serviceSupabase, clinicId)
+                await recordClinicIdentifiersInGuard(serviceSupabase, {
+                    clinicId,
+                    status: 'ACTIVE',
+                    reason,
+                    source: 'super_admin_manual_unlock',
+                    updatedBy: user.id,
+                    emails: snap.emails,
+                    document: snap.document,
+                    phones: snap.phones,
+                })
+            } catch {
+                // Não bloqueia resposta do desbloqueio manual
             }
 
             await revalidateAndBroadcastClinicBanner(serviceSupabase, clinicId)
@@ -839,6 +909,24 @@ export const DELETE = withAxiom(async (request: AxiomRequest, { params }: RouteP
         // Use service role client to delete (bypasses RLS)  
         const serviceSupabase = createServiceRoleClient()
 
+        // STEP 0: Preservar hashes SHA-256 dos identificadores ANTES da exclusão física
+        // para impedir recadastro automático com o mesmo e-mail, CPF/CNPJ ou telefone
+        try {
+            const snap = await snapshotClinicIdentifiers(serviceSupabase, clinicId)
+            await recordClinicIdentifiersInGuard(serviceSupabase, {
+                clinicId,
+                status: 'DELETED',
+                reason: 'Clínica excluída pelo Super Admin',
+                source: 'super_admin_delete',
+                updatedBy: user.id,
+                emails: snap.emails,
+                document: snap.document,
+                phones: snap.phones,
+            })
+        } catch (guardErr) {
+            console.error('[DELETE clinics/[id]] Erro ao gravar trava anti-recadastro:', guardErr)
+        }
+
         // STEP 1: Get all user IDs from this clinic
         const { data: clinicUsers, error: usersError } = await serviceSupabase
             .from('users')
@@ -850,7 +938,7 @@ export const DELETE = withAxiom(async (request: AxiomRequest, { params }: RouteP
         }
 
         // STEP 2: Delete users from auth.users (using Admin API)
-        // This frees up the emails for re-registration
+        // Os hashes permanecem em account_registration_guard com status DELETED
         if (clinicUsers && clinicUsers.length > 0) {
             for (const clinicUser of clinicUsers) {
                 try {

@@ -10,6 +10,30 @@
 
 ## Módulos
 
+### [25/12/2026] - Trava Permanente Anti-Recadastro por E-mail, CPF/CNPJ e Telefone (Hash SHA-256 LGPD)
+- **Data**: 25/12/2026
+- **Escopo**: Global multi-tenant (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), afetando os fluxos de cadastro (`/api/auth/register` e `/api/auth/pre-register`), ações administrativas de bloqueio/rejeição/exclusão (`/api/super-admin/clinics/[id]`, `/api/super-admin/clinics/delete`, `/api/super-admin/reject-clinic`) e nova tabela aditiva `public.account_registration_guard` na Hetzner (`db.clinigo.app`). Zero alteração em tabelas existentes, zero impacto em sessões ativas de clínicas.
+- **Migração SQL aplicada na Hetzner**:
+  - `supabase/migrations/20261225184500_create_account_registration_guard.sql`: cria `public.account_registration_guard` (`identifier_type`, `identifier_hash`, `identifier_masked`, `status`, `allow_reregistration`, `reason`, `source`, `last_clinic_id`, `updated_by`), índices, RLS fechado (`REVOKE` de `PUBLIC`/`anon`/`authenticated`, `GRANT` para `service_role`, policy exclusiva `SUPER_ADMIN`), backfill inicial idempotente de clínicas e usuários existentes (`70` identificadores em hash SHA-256) e `NOTIFY pgrst, 'reload schema'`.
+- **Caminho das alterações**:
+  - Autenticação e Governança → Trava Anti-Recadastro → `lib/auth/registration-guard.ts` → `normalizeEmailForGuard()`, `hashGuardIdentifier()`, `checkRegistrationGuard()`, `recordClinicIdentifiersInGuard()`, `snapshotClinicIdentifiers()`, `buildGuardErrorMessage()`
+  - Autenticação → Cadastro Trial e Pago → `app/api/auth/register/route.ts` e `app/api/auth/pre-register/route.ts` → `POST()`
+  - Super Admin → Gestão de Clínicas → `app/api/super-admin/clinics/[id]/route.ts`, `app/api/super-admin/clinics/delete/route.ts` e `app/api/super-admin/reject-clinic/route.ts`
+- **Arquivos criados**:
+  - `supabase/migrations/20261225184500_create_account_registration_guard.sql`
+  - `lib/auth/registration-guard.ts`: normalização canônica (remoção de `+alias` e pontos no Gmail, padronização de CPF/CNPJ e telefone com/sem `+55`), hash SHA-256 compatível com `pgcrypto`, mascaramento LGPD e mensagens diferenciadas em pt-BR para conta ativa/trial, suspensa e encerrada/excluída.
+  - `__tests__/auth/registration-guard.test.ts`: suíte Jest validando normalização anti-burla, paridade SHA-256, mascaramento LGPD, prioridade de severidade, liberação manual (`allow_reregistration`), bloqueio pós-exclusão e integração nas rotas.
+- **Arquivos modificados**:
+  - `app/api/auth/register/route.ts`: checagem prévia em `account_registration_guard` (retorno HTTP `409` com mensagem diferenciada por status) e registro automático de hashes ao concluir novo trial.
+  - `app/api/auth/pre-register/route.ts`: checagem prévia em `account_registration_guard` (`mode: 'paid'`) bloqueando recadastro automático de contas suspensas, encerradas, excluídas ou já ativas.
+  - `app/api/super-admin/clinics/[id]/route.ts`: sincronização de `SUSPENDED` em `block_clinic`, `TERMINATED` em `schedule_permanent_block`, `ACTIVE` em `unblock_clinic`/`manual_unlock_terminated` e gravação de `DELETED` antes da exclusão física no `DELETE`.
+  - `app/api/super-admin/clinics/delete/route.ts`: gravação de hashes como `DELETED` antes da exclusão física de usuários e clínica.
+  - `app/api/super-admin/reject-clinic/route.ts`: gravação de hashes como `TERMINATED` ao rejeitar cadastro.
+  - `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Como reverter**:
+  - Código: `git revert <commit>` (ponto anterior em produção: `f5e71da468b6f43cdf8b7e33a1f4c4e69b822586`) + redeploy da imagem anterior (`rollback-pre-<sha>`).
+  - SQL reverso: `DROP TABLE IF EXISTS public.account_registration_guard CASCADE; NOTIFY pgrst, 'reload schema';`
+
 ### [25/12/2026] - Remoção Integral de Comparativos Nominais de Concorrentes, Correção do E-mail DPO/LGPD e Manutenção Preventiva na VPS Hetzner
 - **Data**: 25/12/2026
 - **Escopo**: Global multi-tenant (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), afetando exclusivamente páginas institucionais/SEO públicas (`/comparativo`, `/comparativo/[slug]`, `/contato`, `/termos`, `/booking-templates`, `/llms.txt`, `/llms-full.txt`, `/sitemap.xml`, `public/.well-known/ai-summary.json`) e manutenção operacional preventiva da VPS Hetzner (`clinigo-server-ubuntu-hel1-3`). Zero alteração em rotas autenticadas, RLS, banco de clientes (`postgres`), `middleware.ts`, `next.config.js` ou `.vercelignore`.

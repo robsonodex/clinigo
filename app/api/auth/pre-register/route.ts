@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { bancoInterService } from '@/lib/services/bancointer'
 import { PLANS, type PlanType } from '@/lib/constants/plans'
+import { checkRegistrationGuard } from '@/lib/auth/registration-guard'
 import { addDays, format } from 'date-fns'
 
 // =============================================================================
@@ -68,6 +69,22 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         }
 
         const supabase = createServiceRoleClient() as any
+
+        // Trava permanente contra recadastro de contas suspensas, encerradas, excluídas ou já ativas
+        const guardResult = await checkRegistrationGuard(supabase, {
+            email,
+            document: cnpj,
+            phone,
+            responsiblePhone: responsible_phone,
+            mode: 'paid',
+        })
+
+        if (guardResult.blocked) {
+            return NextResponse.json(
+                { error: guardResult.message, code: guardResult.code },
+                { status: 409 }
+            )
+        }
 
         // Check if email already exists in users
         const { data: existingUser } = await supabase

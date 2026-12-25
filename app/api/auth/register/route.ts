@@ -7,6 +7,12 @@ import {
     evaluatePasswordStrength,
     translateSupabaseAuthError,
 } from '@/lib/auth/password-policy'
+import {
+    buildGuardErrorMessage,
+    checkRegistrationGuard,
+    recordClinicIdentifiersInGuard,
+    resolveLiveClinicGuardStatus,
+} from '@/lib/auth/registration-guard'
 
 // Validation schema for clinic registration
 const registerSchema = z.object({
@@ -31,7 +37,8 @@ const registerSchema = z.object({
     plan_type: z.enum(['BASICO', 'AVANCADO', 'PROFESSIONAL', 'ENTERPRISE']).optional(),
 })
 
-const TRIAL_ALREADY_EXISTS_ERROR = 'Já existe ou esse e-mail, CPF, ou telefone já fez um teste grátis. Para usar adquira um plano.'
+const TRIAL_ALREADY_EXISTS_ERROR =
+    'Uma conta já foi registrada com este e-mail. Acesse o sistema pelo login ou fale com nossa equipe em contato@clinigo.app.'
 
 /**
  * Dispara alerta push instantâneo no celular do Super Admin (ntfy.sh) sem bloquear
@@ -109,31 +116,72 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         const supabaseAdmin = createServiceRoleClient()
 
         // ============================================
+        // 0. PERMANENT REGISTRATION GUARD CHECK (HASH SHA-256)
+        // ============================================
+        const guardResult = await checkRegistrationGuard(supabaseAdmin, {
+            email: data.email,
+            document: data.cnpj,
+            phone: data.phone,
+            responsiblePhone: data.responsible_phone,
+            mode: 'trial',
+        })
+
+        if (guardResult.blocked) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: {
+                        message: guardResult.message || TRIAL_ALREADY_EXISTS_ERROR,
+                        code: guardResult.code || 'REGISTRATION_BLOCKED',
+                    },
+                },
+                { status: 409 }
+            )
+        }
+
+        // ============================================
         // 1. EMAIL UNIQUENESS CHECK
         // ============================================
         const { data: existingUser } = await (supabaseAdmin as any)
             .from('users')
-            .select('id')
+            .select('id, clinic_id')
             .eq('email', data.email.toLowerCase())
             .maybeSingle()
 
         if (existingUser) {
+            let statusMessage = TRIAL_ALREADY_EXISTS_ERROR
+            let statusCode = 'ACCOUNT_ALREADY_EXISTS'
+            if (existingUser.clinic_id) {
+                const { data: userClinic } = await (supabaseAdmin as any)
+                    .from('clinics')
+                    .select('is_active, block_type, approval_status')
+                    .eq('id', existingUser.clinic_id)
+                    .maybeSingle()
+                if (userClinic) {
+                    const liveStatus = resolveLiveClinicGuardStatus(userClinic)
+                    const built = buildGuardErrorMessage(liveStatus, 'EMAIL')
+                    statusMessage = built.message
+                    statusCode = built.code
+                }
+            }
             return NextResponse.json(
-                { success: false, error: { message: TRIAL_ALREADY_EXISTS_ERROR } },
-                { status: 400 }
+                { success: false, error: { message: statusMessage, code: statusCode } },
+                { status: 409 }
             )
         }
 
         const { data: existingClinic } = await (supabaseAdmin as any)
             .from('clinics')
-            .select('id')
+            .select('id, is_active, block_type, approval_status')
             .eq('email', data.email.toLowerCase())
             .maybeSingle()
 
         if (existingClinic) {
+            const liveStatus = resolveLiveClinicGuardStatus(existingClinic)
+            const built = buildGuardErrorMessage(liveStatus, 'EMAIL')
             return NextResponse.json(
-                { success: false, error: { message: TRIAL_ALREADY_EXISTS_ERROR } },
-                { status: 400 }
+                { success: false, error: { message: built.message, code: built.code } },
+                { status: 409 }
             )
         }
 
@@ -158,14 +206,16 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
         const { data: existingCNPJ } = await (supabaseAdmin as any)
             .from('clinics')
-            .select('id')
+            .select('id, is_active, block_type, approval_status')
             .eq('cnpj', cleanCNPJ)
             .maybeSingle()
 
         if (existingCNPJ) {
+            const liveStatus = resolveLiveClinicGuardStatus(existingCNPJ)
+            const built = buildGuardErrorMessage(liveStatus, 'DOCUMENT')
             return NextResponse.json(
-                { success: false, error: { message: TRIAL_ALREADY_EXISTS_ERROR } },
-                { status: 400 }
+                { success: false, error: { message: built.message, code: built.code } },
+                { status: 409 }
             )
         }
 
@@ -181,14 +231,16 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
 
                 const { data: existingPhoneClinic } = await (supabaseAdmin as any)
                     .from('clinics')
-                    .select('id')
+                    .select('id, is_active, block_type, approval_status')
                     .or(`phone.eq.${cleanPhone},phone.eq.${formattedPhone1}`)
                     .maybeSingle()
 
                 if (existingPhoneClinic) {
+                    const liveStatus = resolveLiveClinicGuardStatus(existingPhoneClinic)
+                    const built = buildGuardErrorMessage(liveStatus, 'PHONE')
                     return NextResponse.json(
-                        { success: false, error: { message: TRIAL_ALREADY_EXISTS_ERROR } },
-                        { status: 400 }
+                        { success: false, error: { message: built.message, code: built.code } },
+                        { status: 409 }
                     )
                 }
             }
@@ -347,6 +399,20 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
             await supabaseAdmin.auth.admin.deleteUser(authUser.user.id)
             console.error('[Register] Profile create error:', profileError)
             return NextResponse.json({ success: false, error: { message: 'Erro ao criar perfil: ' + profileError.message } }, { status: 400 })
+        }
+
+        // Registra identificadores em hash SHA-256 para impedir recadastro de novo trial
+        try {
+            await recordClinicIdentifiersInGuard(supabaseAdmin, {
+                clinicId: clinic?.id,
+                status: 'TRIAL_USED',
+                source: 'register_trial',
+                emails: [data.email],
+                document: data.cnpj,
+                phones: [data.phone, data.responsible_phone],
+            })
+        } catch {
+            // Não interrompe cadastro já concluído
         }
 
         // ============================================

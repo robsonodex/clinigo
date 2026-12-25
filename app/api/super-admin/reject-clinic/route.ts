@@ -2,6 +2,10 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 import { verifySuperAdmin } from '@/lib/super-admin-middleware'
+import {
+    recordClinicIdentifiersInGuard,
+    snapshotClinicIdentifiers,
+} from '@/lib/auth/registration-guard'
 import { z } from 'zod'
 
 const rejectSchema = z.object({
@@ -55,6 +59,21 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
                 success: false,
                 error: { message: 'Erro ao rejeitar clínica' }
             }, { status: 500 })
+        }
+
+        try {
+            const snap = await snapshotClinicIdentifiers(supabase, clinicId)
+            await recordClinicIdentifiersInGuard(supabase, {
+                clinicId,
+                status: 'TERMINATED',
+                reason: reason || 'Cadastro não aprovado',
+                source: 'super_admin_reject',
+                emails: snap.emails,
+                document: snap.document,
+                phones: snap.phones,
+            })
+        } catch {
+            // Não bloqueia resposta da rejeição
         }
 
         // Send rejection email

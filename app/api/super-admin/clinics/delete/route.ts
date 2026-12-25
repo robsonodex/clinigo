@@ -7,6 +7,10 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceRoleClient } from '@/lib/supabase/service-role'
+import {
+    recordClinicIdentifiersInGuard,
+    snapshotClinicIdentifiers,
+} from '@/lib/auth/registration-guard'
 
 export const DELETE = withAxiom(async (request: AxiomRequest) => {
     console.log('[DELETE /api/super-admin/clinics/delete] HIT')
@@ -77,6 +81,23 @@ export const DELETE = withAxiom(async (request: AxiomRequest) => {
 
         const serviceSupabase = createServiceRoleClient()
         console.log('[DELETE CLINIC] Service role client created')
+
+        // STEP 0: Preservar hashes SHA-256 dos identificadores ANTES da exclusão física
+        try {
+            const snap = await snapshotClinicIdentifiers(serviceSupabase, clinicId)
+            await recordClinicIdentifiersInGuard(serviceSupabase, {
+                clinicId,
+                status: 'DELETED',
+                reason: 'Clínica excluída pelo Super Admin',
+                source: 'super_admin_delete_alt',
+                updatedBy: user.id,
+                emails: snap.emails,
+                document: snap.document,
+                phones: snap.phones,
+            })
+        } catch (guardErr) {
+            console.error('[DELETE CLINIC] Erro ao gravar trava anti-recadastro:', guardErr)
+        }
 
         // STEP 1: Get all user IDs from this clinic
         const { data: clinicUsers, error: usersError } = await serviceSupabase
