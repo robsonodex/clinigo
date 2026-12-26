@@ -207,4 +207,11 @@ describe('Fase 3 — Paridade Integral das 39 Páginas Públicas, SEO/GEO, Bot C
             .replace(/^import\s+.*$/gm, '')
         expect(bookingTemplates).not.toMatch(/['"`][^'"`\r\n]*Doctoralia[^'"`\r\n]*['"`]|>[^<\r\n]*Doctoralia[^<\r\n]*</i)
     })
+
+    it('evita NoFallbackError no Next.js 16 standalone em /comparativo/[slug] preservando 404 via notFound()', () => {
+        const compSlugPage = fs.readFileSync(path.join(ROOT, 'app/comparativo/[slug]/page.tsx'), 'utf8')
+        expect(compSlugPage).not.toMatch(/export\s+const\s+dynamicParams\s*=\s*false/)
+        expect(compSlugPage).toContain('export function generateStaticParams()')
+        expect(compSlugPage).toContain('if (!item) notFound()')
+    })
 })

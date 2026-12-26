@@ -10,6 +10,22 @@
 
 ## Módulos
 
+### [26/12/2026] - Eliminação de Ruído `NoFallbackError` em `/comparativo/[slug]` e Correção de Colisão do Middleware Traefik `redirect-to-https@docker` na VPS Hetzner
+- **Data**: 26/12/2026
+- **Escopo**: Global (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), atuando exclusivamente na rota pública `/comparativo/[slug]` e na configuração isolada do container `clinigo-dozzle` (`/opt/dozzle/docker-compose.yml`) na VPS Hetzner. Zero alteração em rotas autenticadas, APIs, banco de dados, RLS, `middleware.ts`, `next.config.js` ou `.vercelignore`.
+- **Caminho das alterações**:
+  - Marketing e SEO → Comparativo → `app/comparativo/[slug]/page.tsx` → remoção de `export const dynamicParams = false` (mantendo `generateStaticParams()` e retorno 404 via `notFound()`)
+  - Testes automatizados → `__tests__/marketing/public-pages-aba3-parity.test.ts` → nova trava de regressão para `/comparativo/[slug]`
+  - Infraestrutura Hetzner → Observabilidade → `/opt/dozzle/docker-compose.yml` → isolamento do middleware Traefik do Dozzle para `dozzle-redirect-to-https`
+- **Causa raiz e correções aplicadas**:
+  - **Rota `/comparativo/[slug]` (`Error: Internal: NoFallbackError` no Dozzle):** o commit `f5e71da4` (25/12/2026) havia removido os 3 slugs nominais antigos (`clinigo-vs-psicomanager`, `clinigo-vs-bluesmiles`, `clinigo-vs-cliniconect`) e adicionado `export const dynamicParams = false` em `app/comparativo/[slug]/page.tsx`. No Next.js `16.1.1` (`output: 'standalone'`), acessos de buscadores a slugs fora de `generateStaticParams()` devolviam HTTP `404`, mas vazavam `Error: Internal: NoFallbackError` no `stderr`. A remoção de `export const dynamicParams = false` alinha a rota ao padrão de `app/blog/[slug]/page.tsx` e `app/solucoes/[slug]/page.tsx`, preservando pré-renderização estática do slug ativo (`alternativa-software-medico-para-terapias`) e retorno HTTP `404` limpo via `if (!item) notFound()` sem erro nos logs.
+  - **Proxy Traefik (`coolify-proxy` na VPS Hetzner):** os 3 containers gerenciados pelo Coolify (`clinigo-web`, `bot.clinigo.app` e `supabase-kong`) definiam o middleware `redirect-to-https` apenas com `redirectscheme.scheme=https`, enquanto `/opt/dozzle/docker-compose.yml` reutilizava o mesmo nome adicionando `redirectscheme.permanent=true`. A divergência levava o Traefik v3.8 a descartar `redirect-to-https@docker`, devolvendo `503` em `http://logs.clinigo.app` e `http://db.clinigo.app`. Após backup em `/opt/dozzle/docker-compose.yml.bak-20261226`, o middleware do Dozzle foi isolado como `dozzle-redirect-to-https` com recriação exclusiva de `clinigo-dozzle`, zerando os erros do Traefik e restaurando os redirecionamentos HTTP para HTTPS (`308`/`307`).
+- **Arquivos modificados**:
+  - `app/comparativo/[slug]/page.tsx`, `__tests__/marketing/public-pages-aba3-parity.test.ts`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Como reverter**:
+  - Código: `git revert <commit>` (ponto anterior em produção: `01f478a51bb3a7e3e417e4d147d4af9d8fd306a3`) e redeploy da imagem anterior `ghcr.io/robsonodex/clinigo:01f478a51bb3a7e3e417e4d147d4af9d8fd306a3` na Hetzner.
+  - Infraestrutura Dozzle: `cp /opt/dozzle/docker-compose.yml.bak-20261226 /opt/dozzle/docker-compose.yml && cd /opt/dozzle && docker compose up -d`. Sem migração de banco de dados.
+
 ### [25/12/2026] - Bot Clin: Controle de Horário Comercial BRT, Feriados Nacionais (Fixos e Móveis), Pós-Expediente Interativo e Tom Institucional Neutro
 - **Data**: 25/12/2026
 - **Escopo**: Global (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), atuando no motor e na API do Bot Clin (`/api/chatbot` — consumida tanto pelo site quanto pelo microserviço `clinigo-clin-bot` na Hetzner) e no cron de follow-up automático (`lib/chatbot/clin-growth.ts`). Zero alteração em banco de dados, RLS, `middleware.ts`, `next.config.js` ou no microserviço `clinigo-clin-bot`.
