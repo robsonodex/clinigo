@@ -7,7 +7,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 
 import { type NextRequest } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ForbiddenError, BadRequestError } from '@/lib/utils/errors'
+import { handleApiError, UnauthorizedError, ForbiddenError, BadRequestError } from '@/lib/utils/errors'
 import { successResponse, paginatedResponse, parsePaginationParams, buildPaginatedData } from '@/lib/utils/responses'
 import {
     createHealthInsuranceSchema,
@@ -38,7 +38,12 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
         }
 
         if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+            throw new UnauthorizedError('Não autorizado')
+        }
+
+        const allowedReadRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST']
+        if (!allowedReadRoles.includes(userRole || '')) {
+            throw new ForbiddenError('Acesso negado a convênios')
         }
 
         const { searchParams } = new URL(request.url)
@@ -141,7 +146,7 @@ export const POST = withAxiom(async (request: AxiomRequest) => {
         }
 
         if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+            throw new UnauthorizedError('Não autorizado')
         }
 
         const allowedCreateRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST']

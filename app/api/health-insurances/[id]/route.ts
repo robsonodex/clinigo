@@ -8,7 +8,7 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
 
 import { type NextRequest } from 'next/server'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ForbiddenError, NotFoundError, BadRequestError } from '@/lib/utils/errors'
+import { handleApiError, UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from '@/lib/utils/errors'
 import { successResponse } from '@/lib/utils/responses'
 import { updateHealthInsuranceSchema } from '@/lib/validations/health-insurance'
 
@@ -41,7 +41,12 @@ export const GET = withAxiom(async (request: AxiomRequest, { params }: RoutePara
         }
 
         if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+            throw new UnauthorizedError('Não autorizado')
+        }
+
+        const allowedReadRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST']
+        if (!allowedReadRoles.includes(userRole || '')) {
+            throw new ForbiddenError('Acesso negado a convênios')
         }
 
         const supabase = createServiceRoleClient()
@@ -97,7 +102,7 @@ export const PATCH = withAxiom(async (request: AxiomRequest, { params }: RoutePa
         }
 
         if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+            throw new UnauthorizedError('Não autorizado')
         }
 
         const allowedRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST']
@@ -187,7 +192,7 @@ export const DELETE = withAxiom(async (request: AxiomRequest, { params }: RouteP
         }
 
         if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+            throw new UnauthorizedError('Não autorizado')
         }
 
         const allowedRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST']

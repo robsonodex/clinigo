@@ -141,7 +141,7 @@ export default function PacientesPage() {
     const router = useRouter()
     const queryClient = useQueryClient()
     const { user } = useUser()
-    const { role, isCoordinator, isSuperAdmin, isImpersonating, clinicId: roleClinicId } = useRole()
+    const { role, isCoordinator, isSuperAdmin, isImpersonating, clinicId: roleClinicId, isLoading: roleLoading } = useRole()
     const { user: authUser, profile } = useAuth()
     const { clinic } = useClinic()
     const effectiveRole = isSuperAdmin && !isImpersonating ? 'SUPER_ADMIN' : (role || user?.role)
@@ -149,6 +149,7 @@ export default function PacientesPage() {
     const accessEmail = profile?.email || authUser?.email || user?.email || null
     const isDoctor = effectiveRole === 'DOCTOR'
     const isReceptionist = effectiveRole === 'RECEPTIONIST'
+    const canAccessHealthInsurances = !roleLoading && Boolean(effectiveRole) && !isDoctor && effectiveRole !== 'READONLY'
     const canSeeMedicalRecords = evaluateDashboardPageAccess({
         pathname: '/dashboard/prontuarios',
         role: effectiveRole,
@@ -316,9 +317,12 @@ export default function PacientesPage() {
         setCurrentPage(1)
     }, [selectedLetter, billingFilter, search, pageSize])
 
-    // Buscar lista de convênios credenciados ativos da clínica
+    // Buscar lista de convênios credenciados ativos da clínica (bloqueado para DOCTOR/READONLY por sigilo RBAC)
     const { data: insurances = [] } = useQuery<any[]>({
         queryKey: ['health-insurances-active'],
+        enabled: canAccessHealthInsurances,
+        staleTime: 5 * 60 * 1000,
+        refetchOnWindowFocus: false,
         queryFn: async () => {
             try {
                 const res = await fetch('/api/health-insurances?status=ACTIVE&pageSize=100')

@@ -57,6 +57,7 @@ import { NoShowPatientBadge } from '@/components/patients/NoShowPatientBadge'
 import { formatCurrency, cn } from '@/lib/utils'
 import { api } from '@/lib/api-client'
 import { useProfessionalLabel } from '@/lib/hooks/use-professional-label'
+import { useRole } from '@/lib/hooks/use-auth'
 
 const MENTORING_DAYS_OF_WEEK = [
     { value: 1, label: 'Segunda-feira', short: 'Seg' },
@@ -223,6 +224,8 @@ export function ManualAppointmentModal({
     onOpenBlockSchedule,
 }: ManualAppointmentModalProps) {
     const profLabel = useProfessionalLabel()
+    const { role: currentUserRole, isDoctor: isDoctorRole, isReadOnly: isReadOnlyRole, isLoading: roleLoading } = useRole()
+    const canAccessHealthInsurances = !roleLoading && Boolean(currentUserRole) && !isDoctorRole && !isReadOnlyRole
     const queryClient = useQueryClient()
     const [step, setStep] = useState<'search' | 'register' | 'form'>('search')
     const [selectedPatient, setSelectedPatient] = useState<PatientSearchResult | null>(null)
@@ -447,14 +450,14 @@ export function ManualAppointmentModal({
         retry: 2,
     })
 
-    // Fetch health insurances for payment selector
+    // Fetch health insurances for payment selector (bloqueado para DOCTOR/READONLY por sigilo RBAC)
     const { data: healthInsurancesRes } = useQuery({
         queryKey: ['health-insurances', 'manual'],
         queryFn: async () => {
             const res = await api.getFull<HealthInsurance[]>('/health-insurances', { status: 'ACTIVE', pageSize: '100' })
             return res?.data || []
         },
-        enabled: open,
+        enabled: open && canAccessHealthInsurances,
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false,
     })

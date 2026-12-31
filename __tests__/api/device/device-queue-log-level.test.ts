@@ -50,4 +50,26 @@ describe('Nivel de log do 401 sem credencial em /api/device/queue', () => {
             expect(line).not.toContain('deviceToken')
         }
     })
+
+    test('nao duplica linha HTTP quando evento request.log.error tambem carrega objeto request do next-axiom', () => {
+        const childErr = formatNextAxiomConsoleCall([
+            '\x1b[31m%s\x1b[0m - %s %o %o',
+            'error',
+            'health-insurances',
+            { error: 'Não autorizado' },
+            {
+                path: '/api/health-insurances',
+                method: 'GET',
+                host: 'clinigo.app',
+                ip: '203.0.113.10',
+                statusCode: 401,
+                durationMs: 11,
+            },
+        ])
+
+        expect(childErr).toEqual({
+            level: 'ERROR',
+            line: 'ERROR [health-insurances] | error=Não autorizado',
+        })
+    })
 })

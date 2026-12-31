@@ -5,6 +5,7 @@ import {
     isSuspiciousServerActionHeader,
     isValidPublicClinicSlug,
 } from '@/lib/public/clinic-slug-guard'
+import { matchesRoutePrefix } from '@/lib/constants/dashboard-rbac'
 
 const ROOT = process.cwd()
 
@@ -242,6 +243,53 @@ describe('Blindagem de Fluid Active CPU Vercel, Bot Guard e Remoção da Página
             expect(strip).toContain('refetchOnWindowFocus: false')
             expect(strip).toContain('refetchOnReconnect: false')
             expect(strip).toContain('retry: false')
+        })
+    })
+
+    describe('Blindagem de prefixo /api/health no middleware.ts e isolamento RBAC de convênios', () => {
+        const middlewareSource = fs.readFileSync(path.join(ROOT, 'middleware.ts'), 'utf8')
+
+        it('usa matchesRoutePrefix em FAST_BYPASS_ROUTES e PUBLIC_ROUTES para nunca dar bypass em /api/health-insurances* ou /api/health-insurance-plans*', () => {
+            expect(middlewareSource).toContain('FAST_BYPASS_ROUTES.some(route => matchesRoutePrefix(pathname, route))')
+            expect(middlewareSource).toContain('AUTH_API_ROUTES.some(route => matchesRoutePrefix(pathname, route))')
+            expect(middlewareSource).not.toContain('FAST_BYPASS_ROUTES.some(route => pathname.startsWith(route))')
+            expect(middlewareSource).toContain('return matchesRoutePrefix(pathname, route)')
+            expect(middlewareSource).toContain("'/api/health-insurance-plans': ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST']")
+
+            // Comprova semanticamente que /api/health continua liberado sem capturar /api/health-insurances* nem /api/health-insurance-plans*
+            expect(matchesRoutePrefix('/api/health', '/api/health')).toBe(true)
+            expect(matchesRoutePrefix('/api/health/ready', '/api/health')).toBe(true)
+            expect(matchesRoutePrefix('/api/health-insurances', '/api/health')).toBe(false)
+            expect(matchesRoutePrefix('/api/health-insurances/123', '/api/health')).toBe(false)
+            expect(matchesRoutePrefix('/api/health-insurance-plans', '/api/health')).toBe(false)
+            expect(matchesRoutePrefix('/api/health-insurance-plans/123', '/api/health')).toBe(false)
+        })
+
+        it('garante 401 UnauthorizedError sem sessão, defesa RBAC no GET e trava de front-end contra DOCTOR/READONLY', () => {
+            const apiFiles = [
+                'app/api/health-insurances/route.ts',
+                'app/api/health-insurances/[id]/route.ts',
+                'app/api/health-insurance-plans/route.ts',
+                'app/api/health-insurance-plans/[id]/route.ts',
+            ]
+            for (const rel of apiFiles) {
+                const src = fs.readFileSync(path.join(ROOT, rel), 'utf8')
+                expect(src).toContain("throw new UnauthorizedError('Não autorizado')")
+                expect(src).toContain('allowedReadRoles')
+                expect(src).toContain('await createClient()')
+            }
+
+            const pacientesPage = fs.readFileSync(
+                path.join(ROOT, 'app', 'dashboard', '(clinic)', 'pacientes', 'page.tsx'),
+                'utf8'
+            )
+            expect(pacientesPage).toContain('enabled: canAccessHealthInsurances')
+
+            const manualModal = fs.readFileSync(
+                path.join(ROOT, 'components', 'appointments', 'ManualAppointmentModal.tsx'),
+                'utf8'
+            )
+            expect(manualModal).toContain('enabled: open && canAccessHealthInsurances')
         })
     })
 })

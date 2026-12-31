@@ -6,8 +6,8 @@ import { withAxiomRouteHandler as withAxiom, AxiomRequest } from 'next-axiom'
  */
 
 import { type NextRequest } from 'next/server'
-import { createServiceRoleClient } from '@/lib/supabase/server'
-import { handleApiError, ForbiddenError, BadRequestError, NotFoundError } from '@/lib/utils/errors'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
+import { handleApiError, UnauthorizedError, ForbiddenError, BadRequestError, NotFoundError } from '@/lib/utils/errors'
 import { successResponse, paginatedResponse, parsePaginationParams, buildPaginatedData } from '@/lib/utils/responses'
 import {
     createHealthInsurancePlanSchema,
@@ -16,12 +16,34 @@ import {
 
 export const GET = withAxiom(async (request: AxiomRequest) => {
     try {
-        const userId = request.headers.get('x-user-id')
-        const userRole = request.headers.get('x-user-role')
-        const userClinicId = request.headers.get('x-clinic-id')
+        let userId = request.headers.get('x-user-id')
+        let userRole = request.headers.get('x-user-role')
+        let userClinicId = request.headers.get('x-clinic-id')
 
         if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+            const authClient = await createClient()
+            const { data: { user } } = await authClient.auth.getUser()
+            if (user) {
+                userId = user.id
+                const { data: profile } = await authClient
+                    .from('users')
+                    .select('role, clinic_id')
+                    .eq('id', user.id)
+                    .single()
+                if (profile) {
+                    userRole = (profile as any).role
+                    userClinicId = (profile as any).clinic_id
+                }
+            }
+        }
+
+        if (!userId) {
+            throw new UnauthorizedError('Não autorizado')
+        }
+
+        const allowedReadRoles = ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST']
+        if (!allowedReadRoles.includes(userRole || '')) {
+            throw new ForbiddenError('Acesso negado a planos de convênio')
         }
 
         const { searchParams } = new URL(request.url)
@@ -100,12 +122,29 @@ export const GET = withAxiom(async (request: AxiomRequest) => {
 
 export const POST = withAxiom(async (request: AxiomRequest) => {
     try {
-        const userId = request.headers.get('x-user-id')
-        const userRole = request.headers.get('x-user-role')
-        const userClinicId = request.headers.get('x-clinic-id')
+        let userId = request.headers.get('x-user-id')
+        let userRole = request.headers.get('x-user-role')
+        let userClinicId = request.headers.get('x-clinic-id')
 
         if (!userId) {
-            throw new ForbiddenError('Não autorizado')
+            const authClient = await createClient()
+            const { data: { user } } = await authClient.auth.getUser()
+            if (user) {
+                userId = user.id
+                const { data: profile } = await authClient
+                    .from('users')
+                    .select('role, clinic_id')
+                    .eq('id', user.id)
+                    .single()
+                if (profile) {
+                    userRole = (profile as any).role
+                    userClinicId = (profile as any).clinic_id
+                }
+            }
+        }
+
+        if (!userId) {
+            throw new UnauthorizedError('Não autorizado')
         }
 
         if (userRole !== 'SUPER_ADMIN' && userRole !== 'CLINIC_ADMIN') {

@@ -204,6 +204,7 @@ const ROLE_PROTECTED_ROUTES: Record<string, string[]> = {
     '/api/tiss/settings': ['SUPER_ADMIN', 'CLINIC_ADMIN'],
     '/api/tiss': ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'],
     '/api/health-insurances': ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'],
+    '/api/health-insurance-plans': ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'],
     '/api/insurance': ['SUPER_ADMIN', 'CLINIC_ADMIN', 'FINANCIAL', 'RECEPTIONIST'],
     '/api/intake': ['SUPER_ADMIN', 'CLINIC_ADMIN', 'RECEPTIONIST'], // Pré-cadastros: apenas admin e recepção
     '/api/tasks': ['SUPER_ADMIN', 'CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'STAFF'], // Módulo de tarefas e projetos
@@ -400,7 +401,10 @@ export async function middleware(request: NextRequest) {
         '/api/send-email',
     ]
 
-    if (AUTH_API_ROUTES.some(route => pathname.startsWith(route)) || FAST_BYPASS_ROUTES.some(route => pathname.startsWith(route))) {
+    if (
+        AUTH_API_ROUTES.some(route => matchesRoutePrefix(pathname, route)) ||
+        FAST_BYPASS_ROUTES.some(route => matchesRoutePrefix(pathname, route))
+    ) {
         return nextSanitized(request)
     }
 
@@ -815,7 +819,7 @@ export async function middleware(request: NextRequest) {
             }
             return false
         }
-        return pathname === route || pathname.startsWith(route)
+        return matchesRoutePrefix(pathname, route)
     }) || (
         // Check-in por capture_token efêmero (celular do paciente /c/[token] e terminal pareado):
         // a própria rota valida o token de uso único em checkin_capture_tokens.

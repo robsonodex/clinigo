@@ -12,6 +12,11 @@ export interface CompactLogOutput {
 }
 
 const NEXT_AXIOM_PREFIX_REGEX = /^\x1b\[\d+m%s\x1b\[0m - %s/
+const HTTP_REPORT_MESSAGE_REGEX = /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S+\s+\d{3}\b/
+
+function isAxiomHttpReportObject(obj: Record<string, unknown>): boolean {
+    return typeof obj.path === 'string' && typeof obj.method === 'string' && typeof obj.statusCode === 'number'
+}
 
 function cleanInlineText(value: unknown, maxLen = 180): string {
     const cleaned = String(value ?? '')
@@ -78,11 +83,14 @@ export function formatNextAxiomConsoleCall(args: unknown[]): CompactLogOutput | 
         .slice(3)
         .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
 
-    // Caso 1: Relatório HTTP do withAxiomRouteHandler ({ method, path, statusCode, durationMs, host, ip })
-    const httpReport = objArgs.find(
-        (obj) => typeof obj.path === 'string' && typeof obj.method === 'string' && typeof obj.statusCode === 'number'
-    )
-    if (httpReport) {
+    const httpReport = objArgs.find(isAxiomHttpReportObject)
+    const fieldObjects = objArgs.filter((obj) => !isAxiomHttpReportObject(obj))
+
+    // Caso 1: Relatório HTTP puro do withAxiomRouteHandler (sem ev.fields próprio)
+    // Eventos filhos de request.log.* também carregam ev.request anexado pelo next-axiom;
+    // exigir ausência de fieldObjects e assinatura de mensagem HTTP evita duplicar a linha HTTP
+    // e preserva a mensagem real de erro/aviso no Caso 3.
+    if (httpReport && fieldObjects.length === 0 && HTTP_REPORT_MESSAGE_REGEX.test(rawMessage)) {
         const statusCode = Number(httpReport.statusCode)
         const method = cleanInlineText(httpReport.method, 12).toUpperCase()
         const path = cleanInlineText(httpReport.path, 140)
@@ -104,8 +112,8 @@ export function formatNextAxiomConsoleCall(args: unknown[]): CompactLogOutput | 
     }
 
     // Caso 2: Erro estruturado do wrapper Supabase (`supabase_error`)
-    if (rawMessage === 'supabase_error' && objArgs[0]) {
-        const payload = objArgs[0]
+    if (rawMessage === 'supabase_error' && fieldObjects[0]) {
+        const payload = fieldObjects[0]
         const status = Number(payload.status || 500)
         const level: CompactLogLevel = status >= 500 ? 'ERROR' : 'WARN'
         const code = cleanInlineText(payload.code || 'unknown', 40)
@@ -119,7 +127,7 @@ export function formatNextAxiomConsoleCall(args: unknown[]): CompactLogOutput | 
 
     // Caso 3: Outros logs estruturados do next-axiom (`request.log.error('rota', { error })`)
     const level = mapRawLevel(rawLevel)
-    if (objArgs.length === 0) {
+    if (fieldObjects.length === 0) {
         return {
             level,
             line: `${level} ${rawMessage}`,
@@ -127,7 +135,7 @@ export function formatNextAxiomConsoleCall(args: unknown[]): CompactLogOutput | 
     }
 
     const parts: string[] = []
-    for (const obj of objArgs) {
+    for (const obj of fieldObjects) {
         for (const [key, val] of Object.entries(obj)) {
             if (val === undefined || val === null || val === '') continue
             if (key === 'startTime' || key === 'endTime' || key === 'userAgent' || key === 'region' || key === 'scheme') {

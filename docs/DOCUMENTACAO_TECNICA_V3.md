@@ -10,6 +10,24 @@
 
 ## Módulos
 
+### [31/12/2026] - Correção de Colisão de Prefixo `/api/health` no `middleware.ts`, Blindagem RBAC/401 em Convênios e Planos e Eliminação de Log HTTP Duplicado no Dozzle
+- **Data**: 31/12/2026
+- **Escopo**: Global multi-tenant (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), atuando no `middleware.ts`, nas 4 rotas de API de operadoras e planos (`/api/health-insurances`, `/api/health-insurances/[id]`, `/api/health-insurance-plans`, `/api/health-insurance-plans/[id]`), nas consultas de front-end de `/dashboard/pacientes` e `ManualAppointmentModal`, e no formatador de logs `lib/utils/compact-log-formatter.ts`. Zero alteração em banco de dados, migrações ou políticas RLS.
+- **Caminho das alterações**:
+  - Segurança e Roteamento → Middleware → `middleware.ts` → `AUTH_API_ROUTES`, `FAST_BYPASS_ROUTES`, `PUBLIC_ROUTES` (`matchesRoutePrefix`) e `ROLE_PROTECTED_ROUTES` (`/api/health-insurance-plans`)
+  - Convênios e Planos → APIs → `app/api/health-insurances/route.ts`, `app/api/health-insurances/[id]/route.ts`, `app/api/health-insurance-plans/route.ts`, `app/api/health-insurance-plans/[id]/route.ts` → `GET()`, `POST()`, `PATCH()`, `DELETE()`
+  - Pacientes e Agenda → Front-end → `app/dashboard/(clinic)/pacientes/page.tsx` e `components/appointments/ManualAppointmentModal.tsx` → `canAccessHealthInsurances`
+  - Observabilidade → Logs de Produção → `lib/utils/compact-log-formatter.ts` → `isAxiomHttpReportObject()`, `formatNextAxiomConsoleCall()`
+  - Testes automatizados → `__tests__/security/cpu-shield-and-bot-guard.test.ts` e `__tests__/api/device/device-queue-log-level.test.ts`
+- **Causa raiz e correções aplicadas**:
+  - **Colisão de prefixo em `middleware.ts`**: `FAST_BYPASS_ROUTES` e `PUBLIC_ROUTES` comparavam `'/api/health'` com `pathname.startsWith(route)`, capturando indevidamente `/api/health-insurances`, `/api/health-insurances/[id]`, `/api/health-insurance-plans` e `/api/health-insurance-plans/[id]`. Com isso, essas 4 rotas ignoravam autenticação, lockdown de clínica e `ROLE_PROTECTED_ROUTES`, fazendo sessões expiradas atingirem o handler com erro `403` e deixando as rotas de `health-insurance-plans` (que dependiam de `x-user-id`) sem headers autenticados. A troca para `matchesRoutePrefix(pathname, route)` (provada sobre todas as 512 rotas sem alterar nenhuma outra rota do sistema) e a inclusão de `/api/health-insurance-plans` em `ROLE_PROTECTED_ROUTES` restauram a proteção integral.
+  - **Padronização `401` e defesa em profundidade nas 4 APIs**: substituído `ForbiddenError` por `UnauthorizedError` (`401`) quando não há usuário autenticado, adicionada checagem explícita `allowedReadRoles` (`SUPER_ADMIN`, `CLINIC_ADMIN`, `FINANCIAL`, `RECEPTIONIST`) no `GET` e adicionado fallback autenticado via `createClient()` em `health-insurance-plans` e `health-insurance-plans/[id]`.
+  - **Eliminação de chamadas indevidas de `DOCTOR`/`READONLY` no front-end**: `pacientes/page.tsx` (incluindo `refetchOnWindowFocus: false`) e `ManualAppointmentModal.tsx` passam a aguardar o carregamento do perfil e só consultar `/api/health-insurances` para perfis autorizados, alinhados à política de sigilo já aplicada em `pacientes/[id]/page.tsx`.
+  - **Fim da duplicação de relatório HTTP no Dozzle**: `formatNextAxiomConsoleCall()` agora distingue o relatório HTTP puro do `withAxiomRouteHandler` dos eventos filhos `request.log.*` (que também carregam `ev.request`), eliminando linhas HTTP duplicadas e exibindo a mensagem real do erro.
+- **Arquivos modificados**:
+  - `middleware.ts`, `app/api/health-insurances/route.ts`, `app/api/health-insurances/[id]/route.ts`, `app/api/health-insurance-plans/route.ts`, `app/api/health-insurance-plans/[id]/route.ts`, `app/dashboard/(clinic)/pacientes/page.tsx`, `components/appointments/ManualAppointmentModal.tsx`, `lib/utils/compact-log-formatter.ts`, `__tests__/security/cpu-shield-and-bot-guard.test.ts`, `__tests__/api/device/device-queue-log-level.test.ts`, `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Como reverter**: `git revert <commit>` (ponto anterior em produção: `1523d9ea2af7ba03737d14c8ecce603a311279ba`) e redeploy da imagem anterior `rollback-pre-<sha>` na Hetzner. Sem migração de banco de dados.
+
 ### [26/12/2026] - Eliminação de Ruído `NoFallbackError` em `/comparativo/[slug]` e Correção de Colisão do Middleware Traefik `redirect-to-https@docker` na VPS Hetzner
 - **Data**: 26/12/2026
 - **Escopo**: Global (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), atuando exclusivamente na rota pública `/comparativo/[slug]` e na configuração isolada do container `clinigo-dozzle` (`/opt/dozzle/docker-compose.yml`) na VPS Hetzner. Zero alteração em rotas autenticadas, APIs, banco de dados, RLS, `middleware.ts`, `next.config.js` ou `.vercelignore`.
