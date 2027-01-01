@@ -10,6 +10,24 @@
 
 ## Módulos
 
+### [01/01/2027] - Upgrade da VPS Hetzner para `CX33`, Tuning do PostgreSQL 17 e Rotinas Automáticas de Housekeeping e Guardião de Saúde 24/7
+- **Data**: 01/01/2027
+- **Escopo**: Infraestrutura de produção na VPS Hetzner (`clinigo-server-ubuntu-hel1-3`). Zero alteração em código da aplicação Next.js, schema de tabelas, migrações ou políticas RLS.
+- **Caminho das alterações**:
+  - Infraestrutura Hetzner → Hardware → Rescale limpo de `CX23` (`2 vCPUs / 4 GB RAM / 40 GB SSD`) para `CX33` (`4 vCPUs / 8 GB RAM / 80 GB SSD`, expandido automaticamente para `75 GB` utilizáveis com `50 GB` livres e `0 B` de Swap)
+  - Banco de Dados → PostgreSQL 17 → `/var/lib/docker/volumes/ko8iggy0skzeyacresmsnhhg_supabase-db-config/_data/conf.d/99-clinigo-cx33-tuning.conf`
+  - Operação Autônoma → Housekeeping Semanal → `/usr/local/sbin/clinigo-server-housekeeping.sh` e `/etc/cron.d/clinigo-server-housekeeping` (`0 4 * * 0`)
+  - Operação Autônoma → Guardião de Saúde 24/7 → `/usr/local/sbin/clinigo-vps-health-guard.sh`, `/etc/cron.d/clinigo-vps-health-guard` (`*/15 * * * *` e `0 9 * * 0`) e `/etc/clinigo/ntfy.conf` (`chmod 600`)
+- **Configurações implantadas na VPS**:
+  - **Tuning PostgreSQL 17 (`99-clinigo-cx33-tuning.conf`)**: `shared_buffers = '1GB'`, `effective_cache_size = '4GB'`, `work_mem = '8MB'`, `maintenance_work_mem = '256MB'`, `checkpoint_completion_target = 0.9`, `random_page_cost = 1.1`, `max_wal_size = '2GB'` e `min_wal_size = '512MB'`, validados em `pg_settings` após reinício controlado de `supabase-db`.
+  - **Housekeeping semanal seguro (`domingo 04:00 BRT`)**: limpa imagens Docker órfãs e cache de build antigo (preservando sempre a imagem ativa e as 2 tags `rollback-pre-*` mais recentes do CliniGo + 1 imagem reserva do bot, sem nunca tocar em volumes Docker), executa `apt-get clean`, remove temporários em `/tmp` com mais de 7 dias, aciona `clinigo-prune-supabase-logs.sh`, remove histórico antigo de `cron.job_run_details` (`> 14 dias`) e `public.active_sessions` inativas (`is_active = false AND last_active_at < now() - interval '30 days'`, preservando integralmente sessões ativas) e executa `VACUUM ANALYZE` não-bloqueante. Primeira passada executada e validada (`1.127` registros de cron e `3.501` sessões inativas antigas removidos; `121` sessões ativas preservadas).
+  - **Guardião de Saúde 24/7 (`a cada 15 minutos` + boletim semanal `domingo 09:00 BRT`)**: sincroniza o `ntfy_topic` ativo de `clin_bot_health_state` para cache local protegido `/etc/clinigo/ntfy.conf` (garantindo alertas mesmo se o banco cair), monitora disco (`>= 78%` alerta preventivo; `>= 82%` dispara limpeza automática de emergência), RAM disponível (`< 12%`) e Swap (`> 1024 MB`), CPU load 5 min (`> 6.0`), containers críticos (`clinigo-web`, `bot`, `supabase-db`, `kong`, `auth`, `rest`, `coolify-proxy`), idade/status do backup diário R2 (`> 28h` ou sem `BACKUP_OK`) e `https://clinigo.app/api/health`, com cooldown de 60 min por alerta e notificação automática de recuperação.
+- **Arquivos modificados no repositório**:
+  - `DOCUMENTACAO_TECNICA_V3.md`, `docs/DOCUMENTACAO_TECNICA_V3.md`, `DOCUMENTACAO_FUNCIONALIDADES.md`, `docs/DOCUMENTACAO_FUNCIONALIDADES.md`.
+- **Como reverter**:
+  - Tuning PostgreSQL: `rm -f /var/lib/docker/volumes/ko8iggy0skzeyacresmsnhhg_supabase-db-config/_data/conf.d/99-clinigo-cx33-tuning.conf && docker restart supabase-db-ko8iggy0skzeyacresmsnhhg`.
+  - Crons autônomos: `rm -f /etc/cron.d/clinigo-server-housekeeping /etc/cron.d/clinigo-vps-health-guard /usr/local/sbin/clinigo-server-housekeeping.sh /usr/local/sbin/clinigo-vps-health-guard.sh && rm -rf /etc/clinigo /var/lib/clinigo-health-guard`.
+
 ### [31/12/2026] - Correção de Colisão de Prefixo `/api/health` no `middleware.ts`, Blindagem RBAC/401 em Convênios e Planos e Eliminação de Log HTTP Duplicado no Dozzle
 - **Data**: 31/12/2026
 - **Escopo**: Global multi-tenant (`/run/media/robson/Arquivos 500 GB/clinigo/clinigo`), atuando no `middleware.ts`, nas 4 rotas de API de operadoras e planos (`/api/health-insurances`, `/api/health-insurances/[id]`, `/api/health-insurance-plans`, `/api/health-insurance-plans/[id]`), nas consultas de front-end de `/dashboard/pacientes` e `ManualAppointmentModal`, e no formatador de logs `lib/utils/compact-log-formatter.ts`. Zero alteração em banco de dados, migrações ou políticas RLS.
